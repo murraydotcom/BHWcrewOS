@@ -66,3 +66,40 @@ test('Patient 360 renders ICAP provenance and limits source links to official pa
   assert.match(html,/icap-clinical-associations-2026-11-09/);
   assert.doesNotMatch(html,/javascript:/);
 });
+
+
+test('Labcorp exact reported pattern names retain their own titers and do not assign an unreported ICAP subtype',async()=>{
+  const expected={
+    'LC-016279':'Homogeneous Pattern','LC-016295':'Speckled Pattern',
+    'LC-016287':'Nucleolar Pattern','LC-016303':'Centromere Pattern',
+    'LC-016264':'Spindle Apparatus Pattern','LC-016265':'Nuclear Membrane Pattern',
+    'LC-016266':'Midbody Pattern','LC-016267':'Nuclear Dot Pattern',
+    'LC-016268':'PCNA Pattern','LC-016269':'Centriole Pattern'
+  };
+  const page=await readFile(new URL('../bhw-positive-ana.html',import.meta.url),'utf8');
+  const literal=page.slice(page.indexOf('const ANA_PATTERNS=')+'const ANA_PATTERNS='.length,page.indexOf(';\nconst ANA_TITERS'));
+  const patterns=vm.runInNewContext(literal);
+  assert.equal(new Set(patterns.map(p=>p.k)).size,patterns.length);
+  for(const [code,name] of Object.entries(expected)){
+    const option=patterns.find(p=>p.k===code);
+    assert.equal(option?.label,name);
+    assert.equal(option?.group,'Labcorp report wording');
+    const entry=ICAP.review([{code,titer:160}])[0];
+    assert.equal(entry.name,name);
+    assert.equal(entry.code,code);
+    assert.equal(entry.titer,160);
+    assert.equal(entry.status,'association-reference');
+    assert.ok(entry.associations&&entry.antigens&&entry.followUp&&entry.resultCode&&entry.loinc);
+    assert.ok(entry.candidateCodes.every(candidate=>ICAP.catalog[candidate]));
+  }
+  const results=ICAP.review([{code:'LC-016287',titer:160},{code:'LC-016265',titer:320},{code:'AC-3',titer:640}]);
+  assert.deepEqual(results.map(r=>[r.code,r.titer]),[['LC-016287',160],['LC-016265',320],['AC-3',640]]);
+  assert.deepEqual(results[0].candidateCodes,['AC-8','AC-9','AC-10']);
+  assert.deepEqual(results[1].candidateCodes,['AC-11','AC-12']);
+  assert.match(ICAP.context(results).join(' '),/not a subtype assignment/);
+  assert.ok(ICAP.references(results).some(r=>r.author==='Labcorp'));
+  assert.ok(ICAP.references(results).some(r=>r.pages==='AC-12'));
+  assert.equal(ICAP.review([{code:'LC-016266',titer:0}])[0].status,'conflicting-result');
+  assert.equal(ICAP.review([{code:'peripheral',titer:80}])[0].status,'association-reference');
+  assert.equal(ICAP.review([{code:'cytoplasmic-unspecified',titer:320}])[0].status,'association-reference');
+});
