@@ -337,7 +337,14 @@ async function renderPortalAccess(bhwPatientId) {
   if (!panel) return;
   try {
     const result = isProofPreview
-      ? { invitationPreview: { message: "Synthetic BHW0000 preview. Invitations and consent proof storage are disabled." } }
+      ? {
+        access: {
+          consentStatus: "current",
+          consentedAt: "2026-10-19T14:00:00.000Z",
+          consentEvidenceReference: "SAMPLE-CHART-CONSENT-001",
+        },
+        invitationPreview: { message: "Synthetic BHW0000 preview. Invitations and consent proof storage are disabled." },
+      }
       : await client.portalAccess(bhwPatientId);
     if (selectedId !== bhwPatientId || !$("portalAccessPanel")) return;
     const access = result.access || {};
@@ -346,14 +353,43 @@ async function renderPortalAccess(bhwPatientId) {
     const pilotClass = !previewOnly && result.organizationPilotEnabled ? "complete" : "warning";
     const pilotLabel = previewOnly ? "Preview only" : result.organizationPilotEnabled ? "Organization access on" : "Organization access off";
     const evidenceReference = access.consentEvidenceReference || "";
-    panel.innerHTML = `<div class="card-head" style="padding:0 0 12px;border:0"><div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only · proxy and guardian access disabled.</div></div><span class="badge ${pilotClass}">${pilotLabel}</span></div><div class="formgrid">${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}${field("dPortalChannel", "Verified invitation channel", access.preferredChannel || "email", "select", ["email", "sms"])}${field("dPortalConsentStatus", "Portal consent", access.consentStatus || "", "select", ["", "current", "revoked"])}${field("dPortalConsentedAt", "Patient consented at", localDateTimeValue(access.consentedAt), "datetime-local")}<div class="field"><label>Protected consent proof</label><input id="dPortalConsentEvidence" value="${esc(evidenceReference)}" readonly aria-readonly="true"><input id="dPortalConsentFile" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png"><button class="btn" id="uploadPortalConsentEvidence" type="button">Attach and validate proof</button><div class="privacy" id="portalConsentEvidenceStatus">${evidenceReference ? "Protected evidence reference is attached. The server will revalidate it when access is saved." : "Attach a PDF, JPEG, or PNG up to 3 MB. The original filename is not stored. The system validates the file and protected storage; staff must confirm it documents the required consent."}</div></div>${field("dPortalDisableReason", "Pause / revoke reason", access.disableReason || "")}</div>${checked("dPortalAllowlisted", access.allowlisted === true)}Personally selected for the adult Primary Care pilot.</span></label>${checked("dPortalContactVerified", false)}I verified the selected email or phone against the current Patient Registry record.</span></label>${checked("dPortalInvitationConfirmed", false)}I confirm the patient invitation was delivered through the verified channel. This records the invitation; it does not send one.</span></label><div class="notice"><b>Invitation preview · not sent</b><br>${esc(result.invitationPreview?.message || "BHW Medical secure patient portal invitation.")}</div><div class="actions"><button class="btn primary" id="savePortalAccess">Save pilot access</button></div><div class="privacy">Current status: ${esc(status)} · ${access.exactContactBound ? "exact contact verified" : "exact contact not verified"}${access.portalInvitedAt ? ` · invited ${esc(new Date(access.portalInvitedAt).toLocaleString())}` : ""}${access.lastAuthenticatedAt ? ` · last authenticated ${esc(new Date(access.lastAuthenticatedAt).toLocaleString())}` : ""}. Clinical details are never included in the invitation.</div>`;
+    panel.innerHTML = `
+      <div class="card-head" style="padding:0 0 12px;border:0">
+        <div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only · proxy and guardian access disabled.</div></div>
+        <span class="badge ${pilotClass}">${pilotLabel}</span>
+      </div>
+      <div class="formgrid">
+        ${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}
+        ${field("dPortalChannel", "Verified invitation channel", access.preferredChannel || "email", "select", ["email", "sms"])}
+        ${field("dPortalConsentStatus", "Portal consent", access.consentStatus || "", "select", ["", "current", "revoked"])}
+        ${field("dPortalConsentedAt", "Original signed date and time", localDateTimeValue(access.consentedAt), "datetime-local")}
+        <div class="field">
+          <label for="dPortalConsentEvidence">Protected consent reference</label>
+          <input id="dPortalConsentEvidence" value="${esc(evidenceReference)}" maxlength="500" autocomplete="off" aria-describedby="portalConsentReferenceHelp">
+          <div class="privacy" id="portalConsentReferenceHelp">Use the protected chart document ID for consent already on file. Mark consent current only after confirming the signed form covers myBHW access. Enter the document ID only.</div>
+          <details>
+            <summary>Attach a consent file (optional)</summary>
+            <label for="dPortalConsentFile">PDF, JPEG, or PNG up to 3 MB</label>
+            <input id="dPortalConsentFile" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+            <button class="btn" id="uploadPortalConsentEvidence" type="button">Attach and validate proof</button>
+            <div class="privacy" id="portalConsentEvidenceStatus" role="status">An attached file fills in the protected reference above.</div>
+          </details>
+        </div>
+        ${field("dPortalDisableReason", "Pause / revoke reason", access.disableReason || "")}
+      </div>
+      ${checked("dPortalAllowlisted", access.allowlisted === true)}Personally selected for the adult Primary Care pilot.</span></label>
+      ${checked("dPortalContactVerified", false)}I verified the selected email or phone against the current Patient Registry record.</span></label>
+      ${checked("dPortalInvitationConfirmed", false)}I confirm the patient invitation was delivered through the verified channel. This records the invitation; it does not send one.</span></label>
+      <div class="notice"><b>Invitation preview · not sent</b><br>${esc(result.invitationPreview?.message || "BHW Medical secure patient portal invitation.")}</div>
+      <div class="actions"><button class="btn primary" id="savePortalAccess">Save pilot access</button></div>
+      <div class="privacy">Current status: ${esc(status)} · ${access.exactContactBound ? "exact contact verified" : "exact contact not verified"}${access.portalInvitedAt ? ` · invited ${esc(new Date(access.portalInvitedAt).toLocaleString())}` : ""}${access.lastAuthenticatedAt ? ` · last authenticated ${esc(new Date(access.lastAuthenticatedAt).toLocaleString())}` : ""}. Clinical details are never included in the invitation.</div>`;
     $("dPortalStatus").value = status;
     $("dPortalChannel").value = access.preferredChannel || "email";
     $("dPortalConsentStatus").value = access.consentStatus || "";
     if (previewOnly) {
       panel.querySelectorAll("input, select, button").forEach((control) => { control.disabled = true; });
       $("uploadPortalConsentEvidence").textContent = "Preview only — upload disabled";
-      $("portalConsentEvidenceStatus").textContent = "BHW0000 is a sample record for reviewing the consent-proof controls.";
+      $("portalConsentEvidenceStatus").textContent = "BHW0000 shows how a sample consent reference on file appears.";
       $("savePortalAccess").textContent = "Preview only — save disabled";
       return;
     }
@@ -381,7 +417,11 @@ async function renderPortalAccess(bhwPatientId) {
     $("savePortalAccess").onclick = async () => {
       const selectedStatus = $("dPortalStatus").value;
       if (selectedStatus === "active" && status !== "active") { showToast("Active status is created only after the patient's first verified sign-in."); return; }
-      if (!["not-invited", "paused", "revoked"].includes(selectedStatus) && !$("dPortalConsentEvidence").value.trim()) { showToast("Attach and validate protected consent proof first."); return; }
+      const consentReference = $("dPortalConsentEvidence").value.trim();
+      if (!["not-invited", "paused", "revoked"].includes(selectedStatus) && !consentReference) {
+        showToast("Enter the protected reference for the signed consent on file, or attach a consent file.");
+        return;
+      }
       try {
         const saved = await client.savePortalAccess(bhwPatientId, {
           portalAccessStatus: selectedStatus,
@@ -390,7 +430,7 @@ async function renderPortalAccess(bhwPatientId) {
           contactVerificationConfirmed: $("dPortalContactVerified").checked,
           consentStatus: $("dPortalConsentStatus").value,
           consentedAt: $("dPortalConsentedAt").value ? new Date($("dPortalConsentedAt").value).toISOString() : "",
-          consentEvidenceReference: $("dPortalConsentEvidence").value.trim(),
+          consentEvidenceReference: consentReference,
           invitationDeliveryConfirmed: $("dPortalInvitationConfirmed").checked,
           disableReason: $("dPortalDisableReason").value.trim(),
         });

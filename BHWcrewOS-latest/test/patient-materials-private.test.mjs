@@ -158,9 +158,10 @@ test("the PR preview opens with BHW0000 selected and proof controls disabled wit
     return elements.get(id);
   }
   const proofInput = element("dPortalConsentFile");
+  const consentReference = element("dPortalConsentEvidence");
   const uploadButton = element("uploadPortalConsentEvidence");
   const saveButton = element("savePortalAccess");
-  element("portalAccessPanel").querySelectorAll = () => [proofInput, uploadButton, saveButton];
+  element("portalAccessPanel").querySelectorAll = () => [consentReference, proofInput, uploadButton, saveButton];
   const browserGlobals = {
     document: { getElementById: element, querySelector: element, querySelectorAll: () => [] },
     location: { hostname: "deploy-preview-263--bhwcrewos.netlify.app" },
@@ -183,7 +184,10 @@ test("the PR preview opens with BHW0000 selected and proof controls disabled wit
 
   assert.match(element("patientRows").innerHTML, /data-id="BHW0000" class="on"/);
   assert.match(element("detail").innerHTML, /BHW0000 · Synthetic patient/);
-  assert.match(element("portalAccessPanel").innerHTML, /Protected consent proof/);
+  assert.match(element("portalAccessPanel").innerHTML, /Protected consent reference/);
+  assert.match(element("portalAccessPanel").innerHTML, /SAMPLE-CHART-CONSENT-001/);
+  assert.match(element("portalAccessPanel").innerHTML, /Attach a consent file \(optional\)/);
+  assert.equal(consentReference.disabled, true);
   assert.equal(proofInput.disabled, true);
   assert.equal(uploadButton.disabled, true);
   assert.equal(saveButton.disabled, true);
