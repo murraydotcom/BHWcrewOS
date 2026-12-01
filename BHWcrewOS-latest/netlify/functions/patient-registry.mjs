@@ -170,68 +170,9 @@ async function careRequest(path, session) {
   return result;
 }
 
-function isDeployPreview() {
-  return env("CONTEXT") === "deploy-preview";
-}
-
-function syntheticPreviewPatient() {
-  return {
-    bhwPatientId: "BHW0000",
-    legalFirstName: "Synthetic",
-    legalLastName: "Patient",
-    preferredName: "Preview only",
-    dateOfBirth: "",
-    phone: "",
-    email: "",
-    patientStatus: "active",
-    primaryPayer: "",
-    memberId: "",
-    coverageStatus: "needs-review",
-    referralSource: "Synthetic deploy preview",
-    responsibleStaff: "",
-    lastVerifiedAt: "",
-  };
-}
-
-function withSyntheticPreviewPatient(result = {}) {
-  if (!isDeployPreview()) return result;
-  const patients = Array.isArray(result.patients) ? result.patients : [];
-  return patients.some((patient) => patient?.bhwPatientId === "BHW0000")
-    ? result
-    : { ...result, patients: [syntheticPreviewPatient(), ...patients] };
-}
-
-function syntheticPreviewPortalAccess() {
-  return {
-    ok: true,
-    previewOnly: true,
-    organizationPilotEnabled: false,
-    access: {
-      portalAccessStatus: "not-invited",
-      preferredChannel: "email",
-      allowlisted: false,
-      consentStatus: "",
-      consentEvidenceReference: "",
-      exactContactBound: false,
-    },
-    invitationPreview: {
-      deliveryStatus: "not-sent",
-      message: "Preview only. No invitation, consent proof, or patient data will be sent or stored.",
-    },
-  };
-}
-
 function patientId(value) {
   const id = String(value || "").trim().toUpperCase();
   if (!/^BHW\d{4}$/.test(id) || id === "BHW0000") {
-    throw Object.assign(new Error("A verified BHW Patient ID is required"), { status: 400 });
-  }
-  return id;
-}
-
-function portalPatientId(value) {
-  const id = String(value || "").trim().toUpperCase();
-  if (!/^BHW\d{4}$/.test(id) || (id === "BHW0000" && !isDeployPreview())) {
     throw Object.assign(new Error("A verified BHW Patient ID is required"), { status: 400 });
   }
   return id;
@@ -348,9 +289,9 @@ export default async (request) => {
   try {
     switch (body.action) {
       case "list":
-        return response(200, withSyntheticPreviewPatient(await cloudRequest("/v1/patients", session)));
+        return response(200, await cloudRequest("/v1/patients", session));
       case "content-assignments": {
-        const id = portalPatientId(body.bhwPatientId);
+        const id = patientId(body.bhwPatientId);
         const limit = Math.min(100, Math.max(1, Number.parseInt(body.limit, 10) || 100));
         return response(200, await careRequest(`/v1/staff/content-assignments?patientId=${encodeURIComponent(id)}&limit=${limit}`, session));
       }
@@ -392,19 +333,16 @@ export default async (request) => {
         return response(200, await cloudRequest(`/v1/patients/${encodeURIComponent(id)}/recording-consent`, session, { method: "PUT", body: consent }));
       }
       case "portal-access": {
-        const id = portalPatientId(body.bhwPatientId);
-        if (id === "BHW0000" && isDeployPreview() && !env("CREWOS_OPERATIONS_TOKEN_SECRET")) {
-          return response(200, syntheticPreviewPortalAccess());
-        }
+        const id = patientId(body.bhwPatientId);
         return response(200, await operationsRequest(`/v1/patient-portal-access/${encodeURIComponent(id)}`, session));
       }
       case "save-portal-access": {
-        const id = portalPatientId(body.bhwPatientId);
+        const id = patientId(body.bhwPatientId);
         const access = body.access && typeof body.access === "object" && !Array.isArray(body.access) ? body.access : {};
         return response(200, await operationsRequest(`/v1/patient-portal-access/${encodeURIComponent(id)}`, session, { method: "PUT", body: access }));
       }
       case "upload-verification-evidence": {
-        const id = portalPatientId(body.bhwPatientId);
+        const id = patientId(body.bhwPatientId);
         const supplied = body.evidence && typeof body.evidence === "object" && !Array.isArray(body.evidence) ? body.evidence : {};
         const evidence = {
           bhwPatientId: id,

@@ -73,7 +73,6 @@ test("Patient Registry proxy verifies CrewOS and calls Google Cloud server-side"
     ["CREWOS_OPERATIONS_TOKEN_SECRET", "synthetic-operations-secret"],
     ["CREWHQ_CARE_TOKEN_SECRET", "synthetic-care-secret"],
     ["BHW_MEDICATION_API_URL", "https://care.example.test"],
-    ["CONTEXT", "deploy-preview"],
   ]);
   const priorNetlify = globalThis.Netlify;
   const priorFetch = globalThis.fetch;
@@ -109,8 +108,7 @@ test("Patient Registry proxy verifies CrewOS and calls Google Cloud server-side"
     const response = await registryHandler(request);
     const result = await response.json();
     assert.equal(response.status, 200);
-    assert.equal(result.patients[0].bhwPatientId, "BHW0000");
-    assert.equal(result.patients[1].bhwPatientId, "BHW9999");
+    assert.deepEqual(result.patients.map((patient) => patient.bhwPatientId), ["BHW9999"]);
     assert.equal(outbound[0].url, "https://rcm.example.test/v1/patients");
     const cloudClaims = JSON.parse(Buffer.from(outbound[0].options.headers.Authorization.replace("Bearer ", "").split(".")[0], "base64url").toString("utf8"));
     assert.equal(cloudClaims.aud, "bhw-rcm-cloud");
@@ -223,10 +221,10 @@ test("Patient Registry proxy verifies CrewOS and calls Google Cloud server-side"
     const assignmentsResponse = await registryHandler(new Request("https://bhwcrewos.example/.netlify/functions/patient-registry", {
       method: "POST",
       headers: { Authorization: `Bearer ${signedCrewToken()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "content-assignments", bhwPatientId: "BHW0000", limit: 500 }),
+      body: JSON.stringify({ action: "content-assignments", bhwPatientId: "BHW9999", limit: 500 }),
     }));
     assert.equal(assignmentsResponse.status, 200);
-    assert.equal(outbound[6].url, "https://care.example.test/v1/staff/content-assignments?patientId=BHW0000&limit=100");
+    assert.equal(outbound[6].url, "https://care.example.test/v1/staff/content-assignments?patientId=BHW9999&limit=100");
     const careClaims = JSON.parse(Buffer.from(outbound[6].options.headers.Authorization.replace("Bearer ", "").split(".")[0], "base64url").toString("utf8"));
     assert.equal(careClaims.aud, "bhw-care-cloud");
   } finally {
@@ -260,12 +258,14 @@ test("Patient Registry proxy rejects unauthenticated and unknown requests", asyn
   }
 });
 
-test("BHW0000 stays preview-only and is never injected into the production registry", async () => {
+test("the registry serves its original list and rejects BHW0000 portal writes even in a deploy preview", async () => {
   const environment = new Map([
     ["SESSION_SECRET", "synthetic-session-secret"],
     ["CREWHQ_CLOUD_TOKEN_SECRET", "synthetic-cloud-secret"],
     ["RCM_CLOUD_API_URL", "https://rcm.example.test"],
-    ["CONTEXT", "production"],
+    ["CREWOS_OPERATIONS_TOKEN_SECRET", "synthetic-operations-secret"],
+    ["OPERATIONS_CLOUD_API_URL", "https://operations.example.test"],
+    ["CONTEXT", "deploy-preview"],
   ]);
   const priorNetlify = globalThis.Netlify;
   const priorFetch = globalThis.fetch;
@@ -286,41 +286,15 @@ test("BHW0000 stays preview-only and is never injected into the production regis
     assert.deepEqual(listResult.patients.map((patient) => patient.bhwPatientId), ["BHW9999"]);
     assert.equal(externalCalls, 1);
 
-    const portalResponse = await registryHandler(new Request("https://bhwcrewos.example/.netlify/functions/patient-registry", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ action: "portal-access", bhwPatientId: "BHW0000" }),
-    }));
-    assert.equal(portalResponse.status, 400);
+    for (const action of ["portal-access", "save-portal-access", "upload-verification-evidence"]) {
+      const portalResponse = await registryHandler(new Request("https://bhwcrewos.example/.netlify/functions/patient-registry", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action, bhwPatientId: "BHW0000" }),
+      }));
+      assert.equal(portalResponse.status, 400);
+    }
     assert.equal(externalCalls, 1);
-  } finally {
-    globalThis.Netlify = priorNetlify;
-    globalThis.fetch = priorFetch;
-  }
-});
-
-test("BHW0000 preview shows portal controls without enabling storage", async () => {
-  const environment = new Map([
-    ["SESSION_SECRET", "synthetic-session-secret"],
-    ["CONTEXT", "deploy-preview"],
-  ]);
-  const priorNetlify = globalThis.Netlify;
-  const priorFetch = globalThis.fetch;
-  let externalCalls = 0;
-  globalThis.Netlify = { env: { get: (key) => environment.get(key) || "" } };
-  globalThis.fetch = async () => { externalCalls += 1; return Response.json({}); };
-  try {
-    const previewResponse = await registryHandler(new Request("https://bhwcrewos.example/.netlify/functions/patient-registry", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${signedCrewToken()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "portal-access", bhwPatientId: "BHW0000" }),
-    }));
-    const result = await previewResponse.json();
-    assert.equal(previewResponse.status, 200);
-    assert.equal(result.previewOnly, true);
-    assert.equal(result.access.portalAccessStatus, "not-invited");
-    assert.equal(result.invitationPreview.deliveryStatus, "not-sent");
-    assert.equal(externalCalls, 0);
   } finally {
     globalThis.Netlify = priorNetlify;
     globalThis.fetch = priorFetch;

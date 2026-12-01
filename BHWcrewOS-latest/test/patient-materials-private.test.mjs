@@ -146,9 +146,46 @@ test("Patient 360 displays Education and Interactive Communication history", () 
   assert.match(patientRegistryApp, /Education &amp; Interactive Communication/);
   assert.match(patientRegistryApp, /client\.contentAssignments\(bhwPatientId, 100\)/);
   assert.doesNotMatch(patientRegistryApp, /bhw-medication-api-[^"']+\.run\.app/);
-  assert.match(patientRegistryApp, /Preview only — upload disabled/);
-  assert.match(patientRegistryApp, /separate synthetic-storage test is authorized/);
   assert.match(patientRegistryApp, /Recorded sent means a staff member attested/);
   assert.match(patientRegistryApp, /Opened and submitted are system-recorded/);
   assert.match(patientRegistryPage, /communication-panel/);
+});
+
+test("the PR preview opens with BHW0000 selected and proof controls disabled without any registry request", async (t) => {
+  const elements = new Map();
+  function element(id) {
+    if (!elements.has(id)) elements.set(id, { value: "", innerHTML: "", textContent: "" });
+    return elements.get(id);
+  }
+  const proofInput = element("dPortalConsentFile");
+  const uploadButton = element("uploadPortalConsentEvidence");
+  const saveButton = element("savePortalAccess");
+  element("portalAccessPanel").querySelectorAll = () => [proofInput, uploadButton, saveButton];
+  const browserGlobals = {
+    document: { getElementById: element, querySelector: element, querySelectorAll: () => [] },
+    location: { hostname: "deploy-preview-263--bhwcrewos.netlify.app" },
+    localStorage: { getItem: () => "" },
+  };
+  for (const [name, value] of Object.entries(browserGlobals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete globalThis[name];
+    });
+  }
+  let outbound = 0;
+  t.mock.method(globalThis, "fetch", () => {
+    outbound += 1;
+    throw new Error("The synthetic preview must render without a network request");
+  });
+  await import("../provider/patient-registry-app.mjs");
+
+  assert.match(element("patientRows").innerHTML, /data-id="BHW0000" class="on"/);
+  assert.match(element("detail").innerHTML, /BHW0000 · Synthetic patient/);
+  assert.match(element("portalAccessPanel").innerHTML, /Protected consent proof/);
+  assert.equal(proofInput.disabled, true);
+  assert.equal(uploadButton.disabled, true);
+  assert.equal(saveButton.disabled, true);
+  assert.equal(outbound, 0);
 });

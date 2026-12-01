@@ -30,6 +30,15 @@ const esc = (value) => String(value ?? "").replace(/[&<>\"]/g, (character) => ({
 const STATUS_OPTIONS = ["active", "prospective", "inactive", "transferred", "deceased"];
 const CONSENT_SOURCES = ["previsit-form", "new-patient-packet"];
 const PORTAL_ACCESS_STATUSES = ["not-invited", "approved", "invited", "active", "paused", "revoked"];
+const isProofPreview = location.hostname === "deploy-preview-263--bhwcrewos.netlify.app";
+const PROOF_PREVIEW_PATIENT = {
+  bhwPatientId: "BHW0000",
+  legalFirstName: "Synthetic",
+  legalLastName: "Patient",
+  dateOfBirth: "",
+  patientStatus: "active",
+  coverageStatus: "needs-review",
+};
 
 let client = null;
 let patients = [];
@@ -327,10 +336,12 @@ async function renderPortalAccess(bhwPatientId) {
   const panel = $("portalAccessPanel");
   if (!panel) return;
   try {
-    const result = await client.portalAccess(bhwPatientId);
+    const result = isProofPreview
+      ? { invitationPreview: { message: "Synthetic BHW0000 preview. Invitations and consent proof storage are disabled." } }
+      : await client.portalAccess(bhwPatientId);
     if (selectedId !== bhwPatientId || !$("portalAccessPanel")) return;
     const access = result.access || {};
-    const previewOnly = result.previewOnly === true;
+    const previewOnly = isProofPreview;
     const status = PORTAL_ACCESS_STATUSES.includes(access.portalAccessStatus) ? access.portalAccessStatus : "not-invited";
     const pilotClass = !previewOnly && result.organizationPilotEnabled ? "complete" : "warning";
     const pilotLabel = previewOnly ? "Preview only" : result.organizationPilotEnabled ? "Organization access on" : "Organization access off";
@@ -339,6 +350,13 @@ async function renderPortalAccess(bhwPatientId) {
     $("dPortalStatus").value = status;
     $("dPortalChannel").value = access.preferredChannel || "email";
     $("dPortalConsentStatus").value = access.consentStatus || "";
+    if (previewOnly) {
+      panel.querySelectorAll("input, select, button").forEach((control) => { control.disabled = true; });
+      $("uploadPortalConsentEvidence").textContent = "Preview only — upload disabled";
+      $("portalConsentEvidenceStatus").textContent = "BHW0000 is a sample record for reviewing the consent-proof controls.";
+      $("savePortalAccess").textContent = "Preview only — save disabled";
+      return;
+    }
     $("uploadPortalConsentEvidence").onclick = async () => {
       const button = $("uploadPortalConsentEvidence");
       const file = $("dPortalConsentFile").files?.[0];
@@ -380,14 +398,6 @@ async function renderPortalAccess(bhwPatientId) {
         showToast(`Care Connect access saved as ${saved.access.portalAccessStatus}. No invitation was sent.`);
       } catch (error) { showToast(error.message || "Care Connect pilot access could not be saved."); }
     };
-    if (previewOnly) {
-      $("dPortalConsentFile").disabled = true;
-      $("uploadPortalConsentEvidence").disabled = true;
-      $("uploadPortalConsentEvidence").textContent = "Preview only — upload disabled";
-      $("portalConsentEvidenceStatus").textContent = "The protected proof control is shown for interface review. Upload remains disabled until a separate synthetic-storage test is authorized.";
-      $("savePortalAccess").disabled = true;
-      $("savePortalAccess").textContent = "Preview only — save disabled";
-    }
   } catch (error) {
     if (selectedId === bhwPatientId && $("portalAccessPanel")) {
       $("portalAccessPanel").innerHTML = `<div class="notice"><b>Care Connect pilot controls are unavailable.</b><br>${esc(error.message || "Try again after the protected services reconnect.")}</div>`;
@@ -435,6 +445,11 @@ function renderRows() {
 function renderDetail() {
   const patient = patients.find((item) => item.bhwPatientId === selectedId);
   if (!patient) { $("detail").innerHTML = '<div class="empty">Select a patient to review the master record.</div>'; return; }
+  if (isProofPreview) {
+    $("detail").innerHTML = `<div class="card-head"><h3>${esc(patient.bhwPatientId)} · Synthetic patient</h3></div><div class="detail" id="portalAccessPanel"></div>`;
+    void renderPortalAccess(patient.bhwPatientId);
+    return;
+  }
   const displayedLastName = `${patient.legalLastName}${patient.nameSuffix ? ` ${patient.nameSuffix}` : ""}`;
   $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
   registryFormDirty = false;
@@ -713,10 +728,28 @@ async function initialize() {
   }
 }
 
-initialize();
+function initializeProofPreview() {
+  patients = [PROOF_PREVIEW_PATIENT];
+  selectedId = PROOF_PREVIEW_PATIENT.bhwPatientId;
+  $("search").value = "";
+  $("statusFilter").value = "all";
+  $("insuranceImportCard").hidden = true;
+  $("kpis").hidden = true;
+  document.querySelector(".hero p").textContent = "Review the consent-proof controls using the synthetic BHW0000 record.";
+  document.querySelector(".hero .actions").hidden = true;
+  $("lastRegistrySync").hidden = true;
+  $("cloudStatus").textContent = "Synthetic preview";
+  renderRows();
+  renderDetail();
+}
 
-window.addEventListener("focus", () => { void refreshPatients(); });
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void refreshPatients();
-});
-setInterval(() => { void refreshPatients(); }, 60000);
+if (isProofPreview) {
+  initializeProofPreview();
+} else {
+  void initialize();
+  window.addEventListener("focus", () => { void refreshPatients(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshPatients();
+  });
+  setInterval(() => { void refreshPatients(); }, 60000);
+}
