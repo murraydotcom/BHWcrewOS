@@ -69,6 +69,7 @@ import {
 
 const QUEUE_KEY = "bhw_encounter_queue_v1";
 const NOTES_KEY = "bhw_encounter_session_notes_v1";
+const AUDIT_INPUTS_KEY = "bhw_provider_audit_inputs_v1";
 const ALERTS_KEY = "bhw_encounter_alert_levels_v1";
 const THEME_KEY = "bhw_provider_theme_v1";
 const PENDING_PATIENT_KEY = "bhw_pending_encounter_patient_v1";
@@ -820,6 +821,17 @@ function renderHistory(row) {
   return `<div class="audit">${row.auditTrail.length ? row.auditTrail.slice().reverse().map((entry) => `<div class="audit-row"><b>${esc(entry.text)}</b><div>${new Date(entry.at).toLocaleString()}</div></div>`).join("") : '<div class="privacy">No workflow activity recorded.</div>'}</div>`;
 }
 
+async function clinicalAuditInputHash(row) {
+  const inputs = [
+    row.id, row.completedAt, row.visitType, row.payer, row.codes, row.diagnoses, row.medications,
+    row.orders, row.referrals, row.followUp, row.patientInstructions, row.pendingResults,
+    row.returnPrecautions, row.note.trim(),
+  ];
+  const bytes = new TextEncoder().encode(JSON.stringify(inputs));
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {}) {
   if (analyzingId) return;
   processingErrors.delete(row.id);
@@ -829,6 +841,17 @@ async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {})
     showToast("Paste the Freed note before running the full analysis.");
     return;
   }
+  const savedAuditInputs = readJson(sessionStorage, AUDIT_INPUTS_KEY, {});
+  const previousInputs = savedAuditInputs[row.id];
+  if (previousAudit.rawReport && previousAudit.automationRunId
+      && previousInputs?.run === previousAudit.automationRunId
+      && previousInputs.hash === await clinicalAuditInputHash(row)) {
+    activeTab = "clinical";
+    render();
+    showToast("The note and audit inputs are unchanged. Showing your existing findings and decisions.");
+    return;
+  }
+  if (analyzingId) return;
   reports.set(row.id, analyzeNote(row.note, { codes: row.codes, dxCodes: row.diagnoses }));
   row.clinicalAudit = parseClinicalAuditReport("", row);
   row.providerApproved = false;
@@ -837,7 +860,7 @@ async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {})
   activeTab = "clinical";
   analyzingId = row.id;
   log(row, "Documentation, coding, and clinical audit started from the encounter packet");
-  persist();
+  persist({ cloud: false });
   render();
 
   try {
@@ -847,7 +870,12 @@ async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {})
     noteEditingIds.delete(row.id);
     persist({ cloud: false });
     await queueEncounterSave(row);
-    const result = await cloudClient.analyze(row);
+    const packet = structuredClone(row);
+    const inputHash = await clinicalAuditInputHash(packet);
+    const result = await cloudClient.analyze(packet);
+    if (inputHash !== await clinicalAuditInputHash(row)) {
+      throw new Error("The encounter changed during analysis. Run the audit again for the updated note.");
+    }
     assertClinicalAuditReport(result.rawReport);
     const audit = parseClinicalAuditReport(result.rawReport, row);
     audit.source = result.source || "BHW on-demand documentation analysis";
@@ -865,9 +893,19 @@ async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {})
       ? WORKFLOW_STATUS.AUDIT_REVIEW
       : pendingCoding ? WORKFLOW_STATUS.CODING_REVIEW : WORKFLOW_STATUS.READY_FOR_PROVIDER;
     log(row, `Full clinical analysis completed; ${summary.pending} Required Changes finding${summary.pending === 1 ? "" : "s"} require provider decisions`);
-    showToast(summary.pending
+    persist({ cloud: false });
+    let saveWarning = "";
+    try {
+      await queueEncounterSave(row);
+      savedAuditInputs[row.id] = { run: audit.automationRunId, hash: inputHash };
+      storageSet(sessionStorage, AUDIT_INPUTS_KEY, JSON.stringify(savedAuditInputs));
+    } catch {
+      saveWarning = " BHW Cloud could not verify the audit save. The result is available in this tab.";
+    }
+    const summaryMessage = summary.pending
       ? "Analysis complete. Required Changes is first—resolve each finding before Charm approval."
-      : "Analysis complete with no unresolved Required Changes findings.");
+      : "Analysis complete with no unresolved Required Changes findings.";
+    showToast(summaryMessage + saveWarning, saveWarning ? 9000 : 6500);
   } catch (error) {
     processingErrors.set(row.id, error.message || "The clinical audit could not complete. No approval was granted.");
     row.status = WORKFLOW_STATUS.NEEDS_CLARIFICATION;
@@ -875,7 +913,7 @@ async function runEncounterAnalysis(row, { preserveResolvedAudit = false } = {})
     showToast(error.message || "The clinical audit could not complete. No approval was granted.", 9000);
   } finally {
     analyzingId = "";
-    persist();
+    persist({ cloud: false });
     render();
   }
 }
@@ -966,7 +1004,7 @@ function wireDetail(row) {
     await runEncounterAnalysis(row, { preserveResolvedAudit: true });
   };
 
-  if ($("reanalyzeAudit")) $("reanalyzeAudit").onclick = () => runEncounterAnalysis(row);
+  if ($("reanalyzeAudit")) $("reanalyzeAudit").onclick = () => runEncounterAnalysis(row, { preserveResolvedAudit: true });
 
   const autosaveNote = () => {
     clearTimeout(noteAutosaveTimers.get(row.id));
@@ -1078,7 +1116,15 @@ function wireDetail(row) {
         warningsResolved: false,
       });
       log(row, `Protected source organized into a ${PRIMARY_NOTE_TEMPLATES[row.notePlan.primaryTemplate].label} draft; ${warnings.length} warning${warnings.length === 1 ? "" : "s"} require provider review`);
-      persist();
+      persist({ cloud: false });
+      try {
+        await queueEncounterSave(row);
+      } catch {
+        const message = "Draft created in this tab. BHW Cloud could not verify the save. Reconnect and run the analysis to retry.";
+        processingErrors.set(row.id, message);
+        showToast(message, 9000);
+        return;
+      }
       // Refresh the editors before analysis synchronizes the current packet.
       render();
       await runEncounterAnalysis(row);
@@ -1088,12 +1134,12 @@ function wireDetail(row) {
       showToast(error.message || "The protected note organizer could not complete. No note was replaced.", 9000);
     } finally {
       structuringId = "";
-      persist();
+      persist({ cloud: false });
       render();
     }
   };
 
-  $("rebuildNote").onclick = () => {
+  $("rebuildNote").onclick = async () => {
     row.notePlan = notePlanFromDetail(row);
     row.noteBuilderInput = builderInputFromDetail(row);
     row.sourceTranscript = $("dTranscript").value.trim();
@@ -1104,11 +1150,19 @@ function wireDetail(row) {
     }
     const result = composeReviewedNote(row);
     log(row, "Structured note draft rebuilt from provider-reviewed fields without rerunning source extraction");
-    persist();
+    persist({ cloud: false });
     render();
-    showToast(result.missing.length
+    let saveWarning = "";
+    try {
+      await queueEncounterSave(row);
+      persist({ cloud: false });
+    } catch {
+      saveWarning = " BHW Cloud could not verify the note save. The draft is available in this tab.";
+    }
+    const summaryMessage = result.missing.length
       ? `Draft rebuilt. ${result.missing.length} required element${result.missing.length === 1 ? "" : "s"} still need documentation.`
-      : "Draft rebuilt from the reviewed fields. Run the full clinical audit next.");
+      : "Draft rebuilt from the reviewed fields. Run the full clinical audit next.";
+    showToast(summaryMessage + saveWarning, saveWarning ? 9000 : 6500);
   };
 
   $("pasteFreed").onclick = async () => {
@@ -1132,7 +1186,9 @@ function wireDetail(row) {
     }
   };
 
-  $("analyze").onclick = () => runEncounterAnalysis(row);
+  $("analyze").onclick = () => runEncounterAnalysis(row, {
+    preserveResolvedAudit: normalizeClinicalAudit(row.clinicalAudit).status !== "not_run",
+  });
 
   $("savePacket").onclick = async () => {
     const button = $("savePacket");

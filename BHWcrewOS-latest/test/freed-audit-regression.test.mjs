@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { assertClinicalAuditReport, parseClinicalAuditReport } from "../engine/clinical-audit.mjs";
 
 const report = `CLOSURE VERDICT: Close after fixes below
@@ -55,4 +57,36 @@ CODING AFTER CONFIRMED CHANGES (review only)
 None`;
   assertClinicalAuditReport(text);
   assert.equal(parseClinicalAuditReport(text).findings.length, 0);
+});
+
+test("unchanged CrewHQ audit inputs reuse the findings while a payer change runs a fresh audit", async () => {
+  const app = readFileSync(new URL("../provider/workflow-app.mjs", import.meta.url), "utf8");
+  const handlers = app.slice(app.indexOf("async function clinicalAuditInputHash("), app.indexOf("function composeReviewedNote("));
+  const row = {
+    id: "SYNTHETIC-AUDIT", payer: "Alterwood Medicare", note: "Synthetic knee pain evaluated and reviewed.",
+    clinicalAudit: { rawReport: report, automationRunId: "synthetic-run", findings: [{ decision: "already_documented" }] },
+  };
+  const savedInputs = {};
+  const messages = [];
+  let requests = 0;
+  const scope = {
+    crypto, TextEncoder, structuredClone, row, analyzingId: "", activeTab: "", processingErrors: new Map(),
+    normalizeClinicalAudit: (audit) => audit, sync() {}, readJson: () => savedInputs, sessionStorage: {},
+    AUDIT_INPUTS_KEY: "test-inputs", reports: new Map(), analyzeNote() {}, parseClinicalAuditReport,
+    WORKFLOW_STATUS: { AUDIT_REVIEW: "audit_review", NEEDS_CLARIFICATION: "needs_clarification" },
+    showToast: (message) => messages.push(message), render() {}, log() {}, persist() {},
+    cloudClient: { analyze() { requests++; throw new Error("Fresh audit requested"); } },
+    noteAutosaveTimers: new Map(), noteEditingIds: new Set(), clearTimeout, async queueEncounterSave() {},
+  };
+  await runInNewContext(`${handlers}
+    (async () => {
+      readJson()[row.id] = { run: row.clinicalAudit.automationRunId, hash: await clinicalAuditInputHash(row) };
+      await runEncounterAnalysis(row, { preserveResolvedAudit: true });
+    })()`, scope);
+  assert.equal(requests, 0);
+  assert.deepEqual(row.clinicalAudit.findings, [{ decision: "already_documented" }]);
+  assert.match(messages.at(-1), /inputs are unchanged/);
+  row.payer = "CareFirst Medicare";
+  await scope.runEncounterAnalysis(row, { preserveResolvedAudit: true });
+  assert.equal(requests, 1);
 });

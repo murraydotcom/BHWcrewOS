@@ -76,6 +76,16 @@ test("explicit G2211 relationship language can create an add recommendation with
   assert.equal(codingOpportunities({ ...base, codes: ["99214", "G2211"] }).some((item) => item.code === "G2211"), false);
 });
 
+test("the two CrewHQ Medicare plans trigger G2211 review without assuming the relationship", () => {
+  for (const payer of ["Alterwood Medicare", "CareFirst Medicare", "Alterwood Advantage", "CareFirst Medicare Advantage"]) {
+    const encounter = { visitType: "Established office visit", payer, codes: ["99214"], diagnoses: ["I10"], note: "Synthetic follow-up for hypertension." };
+    const result = codingOpportunities(encounter).find((item) => item.code === "G2211");
+    assert.equal(result?.action, "review", payer);
+    assert.equal(result.clarifications[0]?.id, "g2211:relationship");
+    assert.deepEqual(encounter.codes, ["99214"]);
+  }
+});
+
 test("applying a recommendation updates editable codes but retains a decision record", () => {
   const encounter = { visitType: "Established office visit", note: "Total time: 35 minutes.", codes: ["99213"], diagnoses: [] };
   encounter.codingRecommendations = codingOpportunities(encounter);

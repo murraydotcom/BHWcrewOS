@@ -40,11 +40,20 @@ function harness(extract, reviewed = true) {
   const messages = [];
   let calls = 0;
   let auditCalls = 0;
+  let savedNote = "";
   const context = vm.createContext({ row, $: id => elements[id], notePlanFromDetail: r => r.notePlan, builderInputFromDetail: r => r.noteBuilderInput, cloudClient: { async structureNote(r) { calls++; return extract(r); } }, structuringId: "", render() {}, persist() {}, log() {}, showToast: message => messages.push(message), composeEncounterNote, PRIMARY_NOTE_TEMPLATES, normalizeClinicalAudit: () => ({ status: "not_run" }), WORKFLOW_STATUS: { DRAFT_RECEIVED: "draft_received" }, reports: new Map(), refreshEncounterIntelligence() {} });
   vm.runInContext(app.slice(app.indexOf("function composeReviewedNote("), app.indexOf("function wireDetail(")), context);
-  Object.assign(context, { analyzingId: "", processingErrors: new Map(), async runEncounterAnalysis(packet) { auditCalls++; assert.match(packet.note, /History of Present Illness/); } });
+  Object.assign(context, {
+    analyzingId: "",
+    processingErrors: new Map(),
+    async queueEncounterSave(packet) { savedNote = packet.note; },
+    async runEncounterAnalysis(packet) {
+      auditCalls++;
+      assert.equal(savedNote, packet.note, "The generated note is saved before analysis without Update Packet");
+    },
+  });
   vm.runInContext(app.slice(app.indexOf('  $("generateNote").onclick'), app.indexOf('  $("rebuildNote").onclick')), context);
-  return { row, messages, click: () => elements.generateNote.onclick(), calls: () => calls, auditCalls: () => auditCalls };
+  return { row, messages, click: () => elements.generateNote.onclick(), calls: () => calls, auditCalls: () => auditCalls, savedNote: () => savedNote };
 }
 
 test("Generate organizes source and creates the medical note in one click", async () => {
@@ -52,6 +61,7 @@ test("Generate organizes source and creates the medical note in one click", asyn
   await h.click();
   assert.equal(h.calls(), 1);
   assert.equal(h.auditCalls(), 1);
+  assert.equal(h.savedNote(), h.row.note);
   assert.match(h.row.note, /History of Present Illness\nKnee pain for two days/);
   assert.match(h.row.note, /Assessment\nKnee pain/);
   assert.ok(!h.row.note.includes(source));
