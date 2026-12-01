@@ -51,8 +51,8 @@ export const PAYER_DIRECTORY = [
   { name: "MD MEDICARE", insuranceType: "original-medicare" },
   { name: "Medicare Part B of Maryland", insuranceType: "original-medicare" },
 
-  { name: "Alterwood Advantage", insuranceType: "medicare-advantage" },
-  { name: "CareFirst Medicare Advantage", insuranceType: "medicare-advantage" },
+  { name: "Alterwood Advantage", insuranceType: "medicare-advantage", aliases: ["Alterwood Medicare"] },
+  { name: "CareFirst Medicare Advantage", insuranceType: "medicare-advantage", aliases: ["CareFirst Medicare"] },
   { name: "CIGNA HealthSpring", insuranceType: "medicare-advantage", aliases: ["CIGNA HealthSprings", "OSNA Cigna Medicare"] },
   { name: "UnitedHealthcare Medicare Advantage", insuranceType: "medicare-advantage" },
   { name: "UnitedHealthcare Dual Complete", insuranceType: "medicare-advantage", aliases: ["UnitedHealthcare Community Plan / UnitedHealthcare Dual Complete"] },

@@ -26,6 +26,8 @@ test("payer directory keeps exact insurance names tied to supported classificati
 
   assert.equal(payerDirectoryEntry("Aetna Better Health of Maryland")?.insuranceType, "medicaid-mco");
   assert.equal(payerDirectoryEntry("UnitedHealthcare Dual Complete")?.insuranceType, "medicare-advantage");
+  assert.equal(payerDirectoryEntry("Alterwood Medicare")?.insuranceType, "medicare-advantage");
+  assert.equal(payerDirectoryEntry("CareFirst Medicare")?.insuranceType, "medicare-advantage");
   assert.equal(payerDirectoryEntry("TRICARE For Life")?.insuranceType, "tricare");
   assert.equal(payerDirectoryEntry("Carelon Behavioral Health Maryland")?.insuranceType, "behavioral-health");
   assert.equal(payerDirectoryEntry("Marylnd Physicians Care")?.insuranceType, "medicaid-mco");

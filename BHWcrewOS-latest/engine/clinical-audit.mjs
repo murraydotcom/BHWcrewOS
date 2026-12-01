@@ -195,9 +195,33 @@ function isMeaningfulFinding(finding = {}) {
 
 function decisionKey(finding = {}) {
   if (String(finding.id || "").startsWith("controlled:")) return `id:${finding.id}`;
-  return [finding.issue, finding.location, finding.suggestedFix, finding.supportingSource]
+  return [finding.issue, finding.location]
     .map((value) => clean(value).toLowerCase().replace(/\s+/g, " "))
     .join("|");
+}
+
+const GENERIC_FINDING_TOKENS = new Set([
+  "audit", "before", "chart", "code", "coding", "current", "document", "documented", "documentation",
+  "encounter", "finding", "fix", "high", "issue", "lacks", "location", "management", "missing", "needs",
+  "note", "provider", "required", "review", "source", "support", "supported", "supporting", "visit",
+]);
+
+function salientFindingTokens(finding = {}) {
+  return new Set(clean(`${finding.issue || ""} ${finding.location || ""}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(/\s+/)
+    .filter((token) => token.length >= 3 && !GENERIC_FINDING_TOKENS.has(token)));
+}
+
+function findingSimilarity(left, right) {
+  if (left.severity !== right.severity) return 0;
+  const leftTokens = salientFindingTokens(left);
+  const rightTokens = salientFindingTokens(right);
+  if (!leftTokens.size || !rightTokens.size) return 0;
+  const overlap = [...leftTokens].filter((token) => rightTokens.has(token)).length;
+  const union = new Set([...leftTokens, ...rightTokens]).size;
+  return union ? overlap / union : 0;
 }
 
 export function emptyClinicalAudit() {
@@ -456,12 +480,21 @@ export function normalizeClinicalAudit(value) {
 export function carryForwardClinicalAuditDecisions(nextValue, previousValue) {
   const next = normalizeClinicalAudit(nextValue);
   const previous = normalizeClinicalAudit(previousValue);
-  const resolved = new Map(previous.findings
-    .filter((finding) => RESOLVED_DECISIONS.has(finding.decision))
-    .map((finding) => [decisionKey(finding), finding]));
+  const resolvedFindings = previous.findings.filter((finding) => RESOLVED_DECISIONS.has(finding.decision));
+  const resolved = new Map(resolvedFindings.map((finding) => [decisionKey(finding), finding]));
+  const used = new Set();
   next.findings = next.findings.map((finding) => {
-    const prior = resolved.get(decisionKey(finding));
+    let prior = resolved.get(decisionKey(finding));
+    if (prior && used.has(prior)) prior = null;
+    if (!prior) {
+      prior = resolvedFindings
+        .filter((candidate) => !used.has(candidate))
+        .map((candidate) => ({ candidate, similarity: findingSimilarity(finding, candidate) }))
+        .filter(({ similarity }) => similarity >= 0.85)
+        .sort((left, right) => right.similarity - left.similarity)[0]?.candidate;
+    }
     if (!prior) return finding;
+    used.add(prior);
     return {
       ...finding,
       decision: prior.decision,

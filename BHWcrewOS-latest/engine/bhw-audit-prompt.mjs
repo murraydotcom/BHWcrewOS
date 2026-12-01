@@ -27,6 +27,12 @@ SINGLE-CHART WORKFLOW
 8. Only when the plan touches guidance that can change, perform or request a current-guideline check against primary sources.
 9. End with a clear closure verdict and next action.
 
+FIRST-PASS COMPLETENESS AND STABILITY
+- Treat the first audit as the complete correction worksheet: report every Critical and High issue visible in the supplied packet, plus every provider clarification needed to resolve them.
+- Group all questions needed for one issue into that issue's first Suggested fix so the provider can answer once. Do not reveal one missing element per rerun.
+- On a rerun, preserve resolved decisions and do not create a new finding merely by rephrasing, splitting, relabeling, or moving an issue. Add a new Critical or High finding only when materially new chart evidence or a real contradiction makes it necessary.
+- If the supplied chart and provider answers have not materially changed, the audit result should stabilize. Never invent a new finding to keep the chart open.
+
 CHECKLIST
 - Identification: patient/initials, DOS, provider, visit type.
 - Chief complaint: documented in the patient's words or clearly described.
@@ -118,7 +124,7 @@ Every finding must identify a specific place in the supplied chart and a specifi
 FINDING FORMAT FOR RELIABLE IMPORT
 - One documentation problem equals one numbered finding. Do not create a second numbered finding for its location or suggested fix.
 - Format each finding exactly like this: 1. [HIGH] Issue: ... | Location: ... | Suggested fix: ... | Supporting source: [current primary source + year, or BHW policy + year]
-- A suggested fix should request the missing/clarifying documentation or provider review; it must not invent the content that should be entered.
+- A suggested fix should request every missing/clarifying fact needed for that issue in one response or provider review; it must not invent the content that should be entered.
 
 BATCH MODE
 - Audit each chart first, then report count, period/provider, clean-pass rate, minor/major fixes, severity counts, common gaps, strengths, top recommendations, and an exemplary documentation pattern.

@@ -1,5 +1,5 @@
 const CMS_PFS_URL = "https://www.cms.gov/medicare/payment/fee-schedules/physician/evaluation-management-visits";
-const CMS_G2211_URL = "https://www.cms.gov/files/document/mm13473-how-use-office-and-outpatient-evaluation-and-management-visit-complexity-add-code-g2211.pdf";
+const CMS_G2211_URL = "https://www.cms.gov/files/document/hcpcs-g2211-faq.pdf";
 const CMS_ACP_URL = "https://www.cms.gov/medicare/coverage/preventive-services/medicare-wellness-visits/annual-wellness-visit";
 const AMA_EM_URL = "https://www.ama-assn.org/practice-management/cpt/cpt-evaluation-and-management-em-revisions-faqs";
 const CDC_ICD10_URL = "https://www.cdc.gov/nchs/icd/icd-10-cm/files.html";
@@ -28,6 +28,10 @@ const MDM_RANK = Object.freeze({ straightforward: 1, low: 2, moderate: 3, high: 
 const MDM_LABEL = Object.freeze({ 1: "straightforward", 2: "low", 3: "moderate", 4: "high" });
 const CLARIFICATION_DECISIONS = new Set(["pending", "occurred", "already_documented", "not_done", "not_applicable"]);
 const PROVIDER_BLOCKING_REVIEW_KINDS = new Set(["time_conflict", "current_code_evidence_review"]);
+const G2211_BASE_CODES = new Set([
+  "99202", "99203", "99204", "99205", "99211", "99212", "99213", "99214", "99215",
+  "99341", "99342", "99344", "99345", "99347", "99348", "99349", "99350",
+]);
 
 const EXACT_DIAGNOSES = Object.freeze([
   { phrase: "essential hypertension", code: "I10", label: "Essential (primary) hypertension" },
@@ -447,6 +451,43 @@ function g2211Evidence(note = "") {
   return null;
 }
 
+function medicarePayerProfile(payer = "") {
+  const label = String(payer || "").trim();
+  const normalized = label.toLowerCase();
+  const medicareAdvantage = /medicare\s+advantage|alterwood\s+(?:medicare(?:\s+advantage)?|advantage)|carefirst.*(?:medicare|advantage)|dual\s+complete|\bpart\s*c\b|\bma\s+plan\b/.test(normalized);
+  const originalMedicare = !medicareAdvantage && /original\s+medicare|\bmedicare\b|\bpart\s*[ab]\b/.test(normalized);
+  return {
+    label: label || "the selected payer",
+    medicare: medicareAdvantage || originalMedicare,
+    medicareAdvantage,
+  };
+}
+
+function g2211BaseCode(codes, opportunities, family) {
+  const current = [...codes].find((code) => G2211_BASE_CODES.has(code));
+  if (current) return current;
+  const proposed = opportunities.find((item) => item.category === "cpt" && G2211_BASE_CODES.has(item.code));
+  if (proposed) return proposed.code;
+  return family ? "pending qualifying E/M selection" : "";
+}
+
+function g2211Clarification(evidence = "") {
+  return {
+    id: "g2211:relationship",
+    domain: "g2211_relationship",
+    targetLevel: "G2211",
+    evidence,
+    decision: "pending",
+    providerResponse: "",
+    approvedAddendum: "",
+    decidedAt: "",
+    addendumAppliedAt: "",
+    label: "G2211 longitudinal-care eligibility",
+    question: "Did this visit reflect BHW serving as the continuing focal point for the patient's needed health care, or ongoing care for one serious or complex condition? If yes, identify where the current note already shows that relationship or enter the exact provider-confirmed fact below.",
+    reason: "The Medicare payer triggered this review. CMS does not require a special stock phrase, but the record and claim history must support the medically necessary E/M visit and the longitudinal practitioner-patient relationship.",
+  };
+}
+
 export function codingOpportunities(encounter = {}, existing = []) {
   const note = String(encounter.note || "");
   const codes = cleanCodes(encounter.codes);
@@ -494,25 +535,33 @@ export function codingOpportunities(encounter = {}, existing = []) {
     } else opportunities.push(mdm);
   }
 
-  const effectiveOfficeCode = findCurrentEm(codes, family) || opportunities.find((item) => item.category === "cpt" && /^992/.test(item.code))?.code;
+  const payerProfile = medicarePayerProfile(encounter.payer);
+  const effectiveBaseCode = g2211BaseCode(codes, opportunities, family);
   const g2211 = g2211Evidence(note);
-  if (/medicare/i.test(String(encounter.payer || "")) && effectiveOfficeCode && g2211 && !codes.has("G2211")) {
+  if (payerProfile.medicare && effectiveBaseCode && !codes.has("G2211")) {
+    const supported = Boolean(g2211 && g2211.action === "add" && effectiveBaseCode !== "pending qualifying E/M selection");
+    const reviewKind = g2211?.kind || "payer_rule_check";
+    const evidence = g2211?.evidence || "Medicare-family payer selected; no longitudinal-care relationship statement was identified in the current note.";
+    const advantageVerification = payerProfile.medicareAdvantage
+      ? ` ${payerProfile.label} is a Medicare Advantage payer; confirm current plan adjudication and eligibility in the payer portal before claim submission.`
+      : "";
     opportunities.push(makeOpportunity({
       category: "cpt",
-      action: g2211.action,
+      action: supported ? "add" : "review",
       code: "G2211",
-      reviewKind: g2211.kind,
-      title: g2211.action === "add"
+      reviewKind,
+      title: supported
         ? "Revenue opportunity: review adding G2211"
-        : "Revenue opportunity: evaluate G2211 eligibility",
-      confidence: g2211.confidence,
-      evidence: g2211.evidence,
-      missingDocumentation: g2211.action === "add"
-        ? "Confirm this visit reflects the clinician’s continuing focal point for needed care or ongoing care for a single serious/complex condition, and confirm same-day payment edits before adding the code."
-        : "The note suggests planned chronic-care continuity, but that phrase alone does not establish G2211. Confirm the clinician-patient relationship and document the continuing focal-point or serious/complex-condition basis before billing.",
-      coverageNote: "Medicare-specific review candidate. G2211 is an office/outpatient E/M visit-complexity add-on; verify current-year CMS rules, same-day service edits, and payer eligibility before billing.",
+        : `${payerProfile.label} rule check: evaluate G2211 eligibility`,
+      confidence: g2211?.confidence || "review",
+      evidence,
+      missingDocumentation: supported
+        ? `Qualifying base E/M: ${effectiveBaseCode}. Confirm the longitudinal relationship and current same-day payment edits before adding the code.`
+        : `Qualifying base E/M: ${effectiveBaseCode}. Answer the eligibility question below once; if confirmed, the exact fact will be added in the one-cycle correction bundle before the audit reruns. Do not add a fact that did not occur.`,
+      coverageNote: `Medicare-family review candidate. G2211 requires a qualifying office/outpatient or 2026 home/residence E/M base service and a longitudinal continuing-focal-point or serious/complex-condition relationship.${advantageVerification} Check modifier 25 and same-day service edits before billing.`,
       sourceLabel: "CMS G2211 guidance",
       sourceUrl: CMS_G2211_URL,
+      clarifications: supported ? [] : [g2211Clarification(g2211?.evidence || "")],
     }));
   }
 
