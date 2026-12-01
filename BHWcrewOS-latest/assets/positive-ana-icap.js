@@ -42,10 +42,191 @@
     [31, 'Myriad discrete nuclear speckled', 'SLE and Sjögren disease through the strong Ro60 association.', 'TROVE2/Ro60 (formerly AC-4a).', 'Consider antigen-specific Ro60 testing with the clinical phenotype.', 'Keep Ro60 separate from Ro52 and AC-31 separate from plain AC-4.']
   ];
   const catalog = Object.freeze(Object.fromEntries(rows.map(([n, name, associations, antigens, followUp, limitation]) => [`AC-${n}`, Object.freeze({code:`AC-${n}`, name, associations, antigens, followUp, limitation, sourceUrl:`https://anapatterns.org/view_pattern.php?pattern=${n}`, reviewedOn, version})])));
+  // Labcorp result labels are a separate input vocabulary; retain the reported name and titer.
+  // Candidate ICAP categories are reference context, not an inferred subtype assignment.
+  const labcorpSourceUrl = "https://www.labcorp.com/tests/340897/ana-by-ifa-reflex-to-9-biomarker-profile-dsdna-rnp-sm-ss-a-ss-b-scl-70-chromatin-jo-1-centromere-b-by-multiplex-immunoassay?letter=D";
+  const labcorpGeneralUrl = "https://www.labcorp.com/tests/164947/ana-by-ifa-reflex-to-titer-and-pattern";
+  const labcorpRows = [
+    [
+      "LC-016279",
+      "Homogeneous Pattern",
+      "016279",
+      "20398-4",
+      [
+        "AC-1"
+      ],
+      "SLE, drug-induced lupus, autoimmune hepatitis and other connective tissue disease.",
+      "dsDNA, nucleosomes/chromatin, histones.",
+      "Consider dsDNA/chromatin in a lupus phenotype or histone antibodies when medication exposure is relevant.",
+      ""
+    ],
+    [
+      "LC-016295",
+      "Speckled Pattern",
+      "016295",
+      "20401-6",
+      [
+        "AC-2",
+        "AC-4",
+        "AC-5",
+        "AC-30",
+        "AC-31"
+      ],
+      "Sjögren disease, SLE, mixed connective tissue disease, systemic sclerosis and inflammatory myopathy; some speckled patterns occur without systemic autoimmune disease.",
+      "Ro60/La, Sm, U1-RNP, and other nuclear antigens; DFS70 is relevant only if the appropriate morphology or specific antibody is identified.",
+      "Use the symptoms, ENA findings and reported morphology to select relevant antibody confirmation. Consider DFS70 confirmation if the laboratory describes a dense fine speckled pattern.",
+      "Broad nuclear speckled wording does not specify an ICAP subtype."
+    ],
+    [
+      "LC-016287",
+      "Nucleolar Pattern",
+      "016287",
+      "20399-2",
+      [
+        "AC-8",
+        "AC-9",
+        "AC-10"
+      ],
+      "Systemic sclerosis, sclerosis/myositis overlap, and other rheumatic disease including Sjögren disease.",
+      "Th/To, PM/Scl, fibrillarin/U3-RNP, NOR90 and RNA polymerase-associated targets depending on morphology.",
+      "Review Raynaud, skin, swallowing, muscle and pulmonary findings; consider targeted systemic-sclerosis or overlap antibodies.",
+      "Nucleolar subtype is not reported; do not assume homogeneous, clumpy or punctate morphology."
+    ],
+    [
+      "LC-016303",
+      "Centromere Pattern",
+      "016303",
+      "5077-3",
+      [
+        "AC-3"
+      ],
+      "Limited cutaneous systemic sclerosis; PBC and overlap disease in appropriate clinical settings.",
+      "CENP-A/B/C.",
+      "Correlate with Raynaud and other sclerosis features; confirm anti-centromere specificity when indicated.",
+      ""
+    ],
+    [
+      "LC-016264",
+      "Spindle Apparatus Pattern",
+      "016264",
+      "53003-0",
+      [
+        "AC-25",
+        "AC-26"
+      ],
+      "Spindle-associated staining has limited disease specificity; reports include SLE, Sjögren disease and other autoimmune or non-autoimmune conditions.",
+      "Mitotic spindle-associated proteins, potentially HsEg5 or NuMA, depending on morphology.",
+      "Review the actual organ phenotype and antibody profile; clarification of the spindle morphology can narrow antigen context.",
+      "Broad spindle apparatus wording is not sufficient to assign an exact ICAP subtype."
+    ],
+    [
+      "LC-016265",
+      "Nuclear Membrane Pattern",
+      "016265",
+      "54006-2",
+      [
+        "AC-11",
+        "AC-12"
+      ],
+      "Autoimmune liver disease including PBC, systemic rheumatic conditions and autoimmune cytopenias.",
+      "Nuclear envelope lamins or nuclear pore proteins such as gp210, depending on morphology.",
+      "Review ALP/GGT and hepatic features; consider AMA or gp210 in a cholestatic/PBC phenotype, and assess rheumatic or hematologic findings.",
+      "Smooth versus punctate nuclear envelope morphology is not specified."
+    ],
+    [
+      "LC-016266",
+      "Midbody Pattern",
+      "016266",
+      "54155-7",
+      [
+        "AC-27"
+      ],
+      "Uncommon intercellular bridge staining; reports include Raynaud and systemic sclerosis, with low disease predictive value.",
+      "Midbody/intercellular bridge-associated proteins.",
+      "Correlate with objective vascular and other organ findings and available antigen-specific results.",
+      ""
+    ],
+    [
+      "LC-016267",
+      "Nuclear Dot Pattern",
+      "016267",
+      "53998-1",
+      [
+        "AC-6",
+        "AC-7"
+      ],
+      "Multiple-dot morphology may be associated with PBC or inflammatory myopathy; few-dot morphology has lower disease predictive value.",
+      "Sp100/Sp140, NXP-2 or p80-coilin/SMN depending on dot morphology.",
+      "Consider cholestatic liver evaluation and Sp100 if appropriate; consider a myositis-specific profile when the clinical findings suggest myositis.",
+      "Number and distribution of nuclear dots are not specified."
+    ],
+    [
+      "LC-016268",
+      "PCNA Pattern",
+      "016268",
+      "53006-3",
+      [
+        "AC-13"
+      ],
+      "Reported in SLE and other rheumatic or infectious contexts.",
+      "Proliferating cell nuclear antigen (PCNA).",
+      "Review lupus-related symptoms, disease-specific antibodies and objective organ findings; consider antigen confirmation if useful.",
+      ""
+    ],
+    [
+      "LC-016269",
+      "Centriole Pattern",
+      "016269",
+      "53993-2",
+      [
+        "AC-24"
+      ],
+      "Low-specificity centrosomal staining; reported with Raynaud, systemic sclerosis, SLE and RA.",
+      "Centrosomal proteins including pericentrin and ninein.",
+      "Correlate with vascular, joint and systemic findings; routine antigen-specific confirmation is generally unavailable.",
+      ""
+    ],
+    [
+      "peripheral",
+      "Peripheral / rim nuclear pattern",
+      "",
+      "",
+      [],
+      "Labcorp describes peripheral/rim staining in association with native DNA and deoxynucleoprotein reactivity, including SLE.",
+      "DNA and chromatin-related targets; rim wording may also require clarification of nuclear envelope morphology.",
+      "Review dsDNA, chromatin, complement, urine and renal findings when lupus is clinically suspected.",
+      "Do not substitute an exact AC code for the reported rim wording."
+    ],
+    [
+      "cytoplasmic-unspecified",
+      "Cytoplasmic pattern — subtype not reported",
+      "",
+      "",
+      [
+        "AC-15",
+        "AC-16",
+        "AC-17",
+        "AC-18",
+        "AC-19",
+        "AC-20",
+        "AC-21",
+        "AC-22",
+        "AC-23"
+      ],
+      "Potential disease context depends on cytoplasmic morphology: inflammatory myopathy/antisynthetase syndrome, autoimmune liver disease, lupus-associated reactivity or other conditions.",
+      "Actin, mitochondrial antigens, tRNA synthetases, ribosomal P and other cytoplasmic targets depending on subtype.",
+      "Review muscle weakness, pulmonary symptoms and liver findings; choose targeted antibody testing from the phenotype and clarify morphology if necessary.",
+      "Cytoplasmic staining alone does not identify the subtype or antigen."
+    ]
+  ];
+  const labcorpCatalog = Object.freeze(Object.fromEntries(labcorpRows.map(([code,name,resultCode,loinc,candidateCodes,associations,antigens,followUp,limitation]) => [code,Object.freeze({
+    code,name,resultCode,loinc,candidateCodes:Object.freeze(candidateCodes),associations,antigens,followUp,limitation:limitation || 'Use the reported morphology and relevant antigen findings together.',
+    sourceUrl:code==='peripheral'?labcorpGeneralUrl:labcorpSourceUrl, sourceLabel:'Labcorp source', reviewedOn:'2026-12-01',version:'labcorp-ana-wording-2026-12-01'
+  })])));
   function review(patterns) {
     return (patterns || []).map(p => {
       const code = p.code || p.k || '';
-      const entry = catalog[code];
+      const entry = Object.hasOwn(catalog,code) ? catalog[code] : Object.hasOwn(labcorpCatalog,code) ? labcorpCatalog[code] : null;
       const titer = p.titer === null || p.titer === undefined || p.titer === '' ? null : Number(p.titer);
       if (!entry) return {code, titer, status:'unmapped', limitation:'Pattern subtype is unknown or unmapped. Clarify the laboratory report; no disease association was inferred.'};
       if (code === 'AC-0' && titer > 0) return {code, titer, status:'conflicting-result', limitation:'A negative pattern with a positive endpoint titer is conflicting. Verify the laboratory report before interpreting it.'};
@@ -54,14 +235,23 @@
     });
   }
   function context(items) {
-    return items.flatMap(item => item.sourceUrl ? [
+    return items.flatMap(item => item.sourceUrl && item.sourceLabel === 'Labcorp source' ? [
+      `Labcorp ${item.code} (${item.name}): ${item.associations}`,
+      `Labcorp ${item.code} antigen context: ${item.antigens} ${item.candidateCodes.length ? 'Related ICAP categories (not a subtype assignment): '+item.candidateCodes.join(', ')+'. ' : ''}Clinical next step: ${item.followUp}`,
+      `Labcorp ${item.code} morphology context: ${item.limitation}`
+    ] : item.sourceUrl ? [
       `ICAP ${item.code}: ${item.associations}`,
       `ICAP ${item.code} antigen context: ${item.antigens} Conditional next step: ${item.followUp}`,
       `ICAP ${item.code} limitation: ${item.limitation}`
     ] : [`ICAP ${item.code || 'unreported'}: ${item.limitation}`]);
   }
   function references(items) {
-    return items.filter(item => item.sourceUrl).map(item => ({title:`ICAP ${item.code} — ${item.name}`, author:'International Consensus on ANA Patterns', year:'', pages:item.code, role:`Clinical associations and conditional confirmatory testing; reviewed ${reviewedOn}; ${version}`, url:item.sourceUrl}));
+    const references = items.filter(item => item.sourceUrl).flatMap(item => {
+      const icapReference = entry => ({title:`ICAP ${entry.code} — ${entry.name}`, author:'International Consensus on ANA Patterns', year:'', pages:entry.code, role:`Clinical associations and conditional confirmatory testing; reviewed ${reviewedOn}; ${version}`, url:entry.sourceUrl});
+      if(item.sourceLabel!=='Labcorp source') return [icapReference(item)];
+      return [{title:item.sourceUrl===labcorpGeneralUrl?'Labcorp ANA titer and pattern (164947)':'Labcorp ANA reflex pattern terminology (340897)',author:'Labcorp',year:'',pages:'FANA staining patterns',role:'Report terminology and reflex result codes; reviewed 2026-12-01',url:item.sourceUrl},...item.candidateCodes.map(code=>icapReference(catalog[code]))];
+    });
+    return [...new Map(references.map(item=>[item.url,item])).values()];
   }
-  return Object.freeze({version, reviewedOn, catalog, review, context, references});
+  return Object.freeze({version, reviewedOn, catalog, labcorpCatalog, review, context, references});
 });
