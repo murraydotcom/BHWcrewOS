@@ -1157,6 +1157,94 @@ const MATRIX=[
 
 // Explicit condition links supplement the historical matrix. No broad organ-group
 // points, sex bonuses, global titer bonuses, or negative inference from nonselection.
+// Mechanisms excerpted from the existing BHW management reference and matched by condition name.
+const MECHANISMS={
+  "1": "Systemic autoantibody/immune-complex disease; heterogeneous organ involvement.",
+  "4": "Persistent antiphospholipid antibodies with thrombotic and/or defined obstetric clinical events.",
+  "5": "Autoimmune exocrinopathy with possible systemic B-cell-driven and organ disease.",
+  "6": "Autoimmune vasculopathy and fibrosis affecting skin and internal organs.",
+  "7": "Autoimmune vasculopathy and fibrosis affecting skin and internal organs.",
+  "8": "Anti-U1-RNP-associated overlap syndrome with SLE, systemic sclerosis, inflammatory myopathy and/or inflammatory arthritis features.",
+  "9": "Autoimmune-spectrum symptoms and serology that do not meet criteria for a defined connective tissue disease.",
+  "10": "Rare idiopathic inflammatory myopathy diagnosis; modern evaluation must exclude immune-mediated necrotizing myopathy, antisynthetase syndrome, inclusion body myositis, muscular dystrophy, endocrine/toxic myopathy and mimics.",
+  "11": "Idiopathic inflammatory myopathy with characteristic cutaneous disease; may include ILD, dysphagia, calcinosis and malignancy association.",
+  "12": "Autoantibody-defined inflammatory myopathy spectrum with interstitial lung disease, myositis, inflammatory arthritis, Raynaud phenomenon, mechanic's hands and fever.",
+  "14": "Eosinophilic and ANCA-associated vasculitis with asthma, chronic rhinosinusitis and variable neuropathic, cardiac, pulmonary, skin, renal and GI disease.",
+  "15": "PR3-ANCA-associated necrotizing granulomatous small-vessel vasculitis involving ENT, lung, kidney, eye, nerve and other organs.",
+  "16": "Usually MPO-ANCA-associated necrotizing small-vessel vasculitis, commonly involving kidney, lung, skin and peripheral nerves without granulomatous ENT disease.",
+  "17": "Necrotizing medium-vessel vasculitis causing renal, mesenteric, skin, nerve, muscle and other ischemic disease without glomerulonephritis.",
+  "18": "Granulomatous large-vessel vasculitis affecting the aorta and major branches, usually in younger patients.",
+  "19": "Granulomatous large-vessel vasculitis, usually affecting cranial branches and the aorta in adults older than 50.",
+  "20": "Relapsing variable-vessel inflammatory disease involving oral/genital mucosa, skin, joints, eyes, veins, arteries, GI tract and nervous system.",
+  "21": "Chronic autoimmune synovitis with risk of erosive joint damage and extra-articular disease.",
+  "22": "Chronic autoimmune synovitis with risk of erosive joint damage and extra-articular disease.",
+  "23": "Heterogeneous childhood inflammatory arthritis including oligoarticular, polyarticular, enthesitis-related, psoriatic and systemic phenotypes.",
+  "24": "Chronic immune-mediated axial spondyloarthritis with radiographic sacroiliitis and risk of spinal ankylosis, hip disease, uveitis, IBD and osteoporosis.",
+  "25": "Immune-mediated inflammatory disease involving peripheral joints, axial skeleton, entheses, digits, skin and nails; metabolic and cardiovascular comorbidity are common.",
+  "26": "Sterile inflammatory arthritis triggered by infection, most often genitourinary or gastrointestinal; may include enthesitis, conjunctivitis/uveitis and mucocutaneous disease.",
+  "28": "Systemic autoinflammatory disease on the Still-disease spectrum characterized by fever, rash, arthritis and marked inflammation; macrophage activation syndrome is a major threat.",
+  "29": "Autoimmune thyroid destruction causing euthyroid autoimmunity, subclinical hypothyroidism, overt hypothyroidism or transient hashitoxicosis.",
+  "30": "TSH-receptor antibody-mediated hyperthyroidism with possible thyroid eye disease, dermopathy and acropachy.",
+  "31": "Autoimmune beta-cell destruction causing absolute insulin deficiency and risk of diabetic ketoacidosis.",
+  "32": "AIRE-related monogenic immune dysregulation, classically involving chronic mucocutaneous candidiasis, hypoparathyroidism and adrenal insufficiency with many additional autoimmune manifestations.",
+  "33": "Polyautoimmune syndrome defined by autoimmune Addison disease with autoimmune thyroid disease and/or type 1 diabetes.",
+  "34": "Autoimmune adrenal cortex destruction causing cortisol and usually aldosterone deficiency.",
+  "35": "Immune-mediated inflammation of the pituitary, including primary lymphocytic disease and immune-checkpoint-inhibitor-associated hypophysitis.",
+  "36": "Rare autoimmune ovarian steroid-cell injury, often associated with adrenal autoimmunity and presenting as primary ovarian insufficiency.",
+  "37": "Rare human autoimmune inflammatory testicular disease causing pain, atrophy, impaired spermatogenesis or hypogonadism; evidence is largely extrapolated from pathology and infertility literature.",
+  "38": "Permanent gluten-triggered, HLA-associated immune-mediated enteropathy causing villous injury and variable extraintestinal disease.",
+  "39": "Immune-mediated interface hepatitis usually associated with ANA and/or smooth-muscle/actin antibodies; diagnosis requires exclusion and usually liver histology.",
+  "40": "Anti-LKM1 and/or anti-LC1-associated autoimmune hepatitis, typically beginning in childhood or adolescence and often more aggressive or relapse-prone.",
+  "41": "Autoimmune destruction of small intrahepatic bile ducts causing chronic cholestasis, fibrosis and cirrhosis risk.",
+  "42": "Chronic fibroinflammatory large- and/or small-duct cholangiopathy strongly associated with IBD and elevated risks of cholangiocarcinoma, gallbladder and colorectal cancer.",
+  "43": "Systemic CD19-positive B-cell/plasmablast-driven fibroinflammatory disease affecting pancreas, biliary tract, salivary/lacrimal glands, orbit, kidney, retroperitoneum, aorta and other organs.",
+  "44": "Chronic transmural immune-mediated inflammatory bowel disease affecting any GI segment, with stricturing, penetrating and perianal phenotypes.",
+  "45": "Continuous mucosal immune-mediated colitis beginning in the rectum, with risks of acute severe colitis, thrombosis and colorectal neoplasia.",
+  "46": "Pancreatic manifestation of IgG4-related disease, often with biliary, salivary, renal, retroperitoneal or other organ involvement.",
+  "47": "Autoimmune parietal-cell loss causing corpus-predominant atrophy, hypochlorhydria, iron deficiency and intrinsic-factor-related B12 deficiency, with gastric neoplasia risk.",
+  "48": "Autoimmune parietal-cell loss causing corpus-predominant atrophy, hypochlorhydria, iron deficiency and intrinsic-factor-related B12 deficiency, with gastric neoplasia risk.",
+  "49": "Chronic immune-mediated CNS demyelinating and neurodegenerative disease with relapsing and progressive phenotypes.",
+  "50": "Severe relapsing astrocytopathy, most commonly AQP4-IgG-mediated, causing optic neuritis, longitudinal myelitis, area-postrema and brainstem syndromes.",
+  "51": "MOG-IgG-associated inflammatory demyelinating disease distinct from MS and AQP4-positive NMOSD, with optic neuritis, myelitis, ADEM and cortical encephalitis phenotypes.",
+  "52": "Autoantibody-mediated neuromuscular-junction disease, most often AChR, MuSK or LRP4 associated, causing fatigable ocular, bulbar, respiratory and limb weakness.",
+  "53": "Acute immune-mediated polyradiculoneuropathy with rapidly progressive weakness, areflexia and possible respiratory, bulbar and autonomic failure.",
+  "54": "Immune-mediated chronic demyelinating polyradiculoneuropathy with progressive or relapsing weakness and sensory loss; overdiagnosis is common.",
+  "55": "Neuronal-surface autoantibody encephalitis causing subacute psychiatric change, memory impairment, seizures, dyskinesia, catatonia, reduced consciousness and autonomic instability.",
+  "56": "Rare autoimmune neurologic spectrum with axial/limb stiffness, painful stimulus-triggered spasms and exaggerated startle; may be GAD65, glycine-receptor, amphiphysin or seronegative.",
+  "57": "Acquired immune platelet destruction and impaired platelet production causing isolated thrombocytopenia after exclusion of secondary causes.",
+  "58": "IgG-predominant autoantibody hemolysis with splenic clearance; may be primary or secondary to autoimmune disease, lymphoid malignancy, infection or medication.",
+  "59": "Clonal IgM-mediated classical-complement hemolysis and cold-induced agglutination, usually involving hepatic clearance and acrocyanosis.",
+  "60": "Sequential or simultaneous autoimmune hemolytic anemia and immune thrombocytopenia, sometimes with autoimmune neutropenia; frequently secondary to immune dysregulation, SLE, malignancy or immunodeficiency.",
+  "61": "Antineutrophil-antibody-associated or presumed immune neutrophil destruction, often benign and self-limited in infancy but heterogeneous in adults and secondary disease.",
+  "63": "Pathogenic autoantibodies against the glomerular and alveolar basement membrane causing rapidly progressive glomerulonephritis with or without pulmonary hemorrhage.",
+  "64": "Immune-complex glomerular disease driven by pathogenic galactose-deficient IgA1 pathways, causing hematuria, proteinuria and progressive CKD risk.",
+  "65": "Podocyte-directed autoantibody disease, commonly PLA2R-associated, causing nephrotic syndrome, thrombosis and progressive kidney injury.",
+  "66": "Desmoglein autoantibody-mediated intraepidermal blistering disease with prominent painful oral and other mucosal erosions and possible skin disease.",
+  "67": "BP180/BP230 autoantibody-associated subepidermal blistering disease, usually in older adults, causing intense pruritus, urticarial plaques and tense bullae.",
+  "68": "Cutaneous IgA manifestation of celiac disease causing intensely pruritic grouped papulovesicles, commonly on extensor surfaces.",
+  "69": "Autoimmune melanocyte loss producing depigmented macules; disease may be stable, progressive, segmental or nonsegmental.",
+  "70": "T-cell-mediated autoimmune attack on hair follicles causing patchy, total scalp or total body nonscarring hair loss, sometimes with nail disease.",
+  "73": "Multisystem granulomatous immune-mediated disease, most commonly affecting lungs and lymph nodes but also eyes, skin, nerves, heart, liver and calcium metabolism.",
+  "75": "Rare immune-mediated recurrent inflammation of cartilage and proteoglycan-rich structures affecting ears, nose, airway, joints, eyes, heart and vessels.",
+  "76": "Immune-complex small-vessel vasculitis caused by circulating cryoglobulins, often related to hepatitis C, autoimmune disease or B-cell lymphoproliferation.",
+  "77": "Leukocytoclastic small-vessel vasculitis presenting with long-lasting wheals, burning/pain and residual pigmentation; may be normo- or hypocomplementemic.",
+  "78": "Rare systemic vasculitis characterized by inflammatory ocular disease—classically interstitial keratitis—and audiovestibular inflammation with possible aortitis and other systemic disease.",
+  "82": "Heterogeneous immune-mediated inflammation of the iris, ciliary body, choroid, retina or vitreous, either idiopathic or associated with systemic disease.",
+  "83": "TSH-receptor-antibody-associated orbital fibroinflammatory disease, usually related to Graves disease but possible in euthyroid or hypothyroid patients.",
+  "84": "Immune-mediated myocardial inflammation causing chest pain, arrhythmia, heart failure or cardiogenic shock; etiology includes idiopathic, systemic autoimmune and immune-checkpoint-inhibitor disease.",
+  "85": "Autoimmune vasculopathy and fibrosis affecting skin and internal organs.",
+  "86": "Autoantibody-defined inflammatory myopathy spectrum with interstitial lung disease, myositis, inflammatory arthritis, Raynaud phenomenon, mechanic's hands and fever.",
+  "90": "Rare severe immune-mediated small-intestinal enteropathy causing chronic diarrhea, malabsorption and weight loss; associated antibodies are supportive but not definitive.",
+  "91": "Inherited or acquired Fas-pathway immune dysregulation causing chronic nonmalignant lymphadenopathy/splenomegaly, elevated double-negative T cells, autoimmune cytopenias and lymphoma risk.",
+  "93": "Rare immune-mediated rapidly progressive or fluctuating sensorineural hearing loss, often bilateral and sometimes associated with vestibular symptoms or systemic autoimmunity.",
+  "94": "Immune-mediated interface hepatitis usually associated with ANA and/or smooth-muscle/actin antibodies; diagnosis requires exclusion and usually liver histology.",
+  "95": "Rare paraneoplastic or nonparaneoplastic retinal degeneration associated with antiretinal antibodies, photoreceptor dysfunction and progressive field/visual loss.",
+  "96": "Rare antibody-mediated or seronegative autonomic neuropathy producing diffuse sympathetic, parasympathetic and enteric failure, often associated with ganglionic AChR antibodies.",
+  "97": "TSH-receptor-antibody-associated orbital fibroinflammatory disease, usually related to Graves disease but possible in euthyroid or hypothyroid patients.",
+  "98": "Immune-mediated interface hepatitis usually associated with ANA and/or smooth-muscle/actin antibodies; diagnosis requires exclusion and usually liver histology.",
+  "99": "Immune-complex glomerulonephritis occurring in SLE; treatment depends on biopsy class, activity, chronicity and proteinuria.",
+  "100": "Usually MPO-ANCA-associated necrotizing small-vessel vasculitis, commonly involving kidney, lung, skin and peripheral nerves without granulomatous ENT disease."
+};
 const antibodyLinks={
   dsDNA:[1,99],Sm:[1,99],RNP:[8,9,1],SSA:[5,2,1,9],SSB:[5,2,1],
   Scl70:[6],CenB:[7],CenA:[7],RNAP3:[6,85],ThTo:[7],Fibrillarin:[6],
@@ -1166,16 +1254,16 @@ const antibodyLinks={
   GBM:[63],C1q:[77,99],PLA2R:[65],THSD7A:[65],Cryo:[76],
   tTG:[38,68],tTGG:[38,68],DGP:[38],EMA:[38,68],IF:[47,48],PCA:[47,48],
   ASMA:[39,88,94],LKM1:[40],LC1:[40],SLA:[98,39],AMA:[41,88],GP210:[41],SP100:[41],
-  TPO:[29],TgAb:[29],TRAb:[30,83,97],GAD65:[31,56],IA2:[31],ZnT8:[31],IAA:[31],OH21:[34],
+  TPO:[29],TgAb:[29],TRAb:[30,83,97],GAD65:[31],IA2:[31],ZnT8:[31],IAA:[31],OH21:[34],
   AQP4:[50],MOG:[51],AChRBind:[52],AChRBlock:[52],AChRMod:[52],MuSK:[52],LRP4:[52],GangAChR:[96],
   NMDAR:[55],LGI1:[55],CASPR2:[55],GM1:[53],GQ1b:[53],Retinal:[95],
   Dsg1:[66],Dsg3:[66],BP180:[67],BP230:[67],DAT:[58,60],ColdAgg:[59],
-  CCP:[21],RF:[21,5,76]
+  CCP:[21]
 };
 // These findings are contextual rather than disease-specific, even if selected in
 // the antibody selector. They cannot promote a condition without other evidence.
 const contextualAntibodyLinks={
-  SmRNP:[1,8],Chromatin:[1,99],Histone:[1],Ro52:[5,11,12],aCLA:[4],B2GP1A:[4],
+  RF:[21,5,76],GAD65:[56],SmRNP:[1,8],Chromatin:[1,99],Histone:[1],Ro52:[5,11,12],aCLA:[4],B2GP1A:[4],
   aPSPT:[4],atypANCA:[42,45],ASCA:[44],IgG4:[43,46],Pituitary:[35],SteroidCell:[36],
   Sperm:[37],PlateletAb:[57,60],NeutrophilAb:[61],Precipitin:[74],CardiacAb:[84],Enterocyte:[90]
 };
@@ -1253,20 +1341,20 @@ const symptomRules=[
  [/reduced urine output/i,[63,85,99,100]]
 ];
 const medicationLinks={hydralazine:[1,16],procainamide:[1],minocycline:[1,39],tnf:[1],inh:[1],ptu:[16],levamisole:[15,16],checkpoint:[29,30,35,39,84],statin:[13],interferon:[1,29]};
-const pediatricOnly=new Set([23,27,79,91,32]);
+const pediatricOnly=new Set([23,27,79]);
 const pregnancyOnly=new Set([94]);
 const strongPhenotype=new Set([3,69,70,75,77,82,83,97]);
 const key=item=>String(item?.key||item?.k||'');
 const label=item=>String(item?.label||item||'');
 function uniq(values){return [...new Set(values.filter(Boolean))]}
-function hits(items,links,id){return items.filter(item=>(links[key(item)]||[]).includes(id)).map(label)}
+function hits(items,links,id){return items.filter(item=>Object.hasOwn(links,key(item))&&links[key(item)].includes(id)).map(label)}
 function patternsFor(input,id){
   return ICAP.review(input.anaPatterns||[]).filter(item=>item.status==='association-reference'&&
     ((patternLinks[item.code]||[]).includes(id)||(item.candidateCodes||[]).some(c=>(patternLinks[c]||[]).includes(id))))
     .filter(item=>item.titer!==0).map(item=>item.name+' · '+(item.titer===null?'titer not reported':'1:'+item.titer));
 }
 function assess(input={}){
-  const antibodies=input.antibodies||[],labs=input.labs||[],symptoms=input.symptoms||[],medications=input.medications||[];
+  const antibodies=input.antibodies||[],labs=input.labs||[],symptoms=(input.symptoms||[]).filter(s=>!String(s.group||'').startsWith('Historical grouped')),medications=input.medications||[];
   const findings=[];
   for(const c of MATRIX){
     const ab=uniq(hits(antibodies,antibodyLinks,c.id));
@@ -1296,12 +1384,12 @@ function assess(input={}){
     if(c.id===4)clarify.push('Establish a qualifying clinical history and persistent criteria antibody positivity at least 12 weeks apart.');
     if(c.id===21||c.id===22)clarify.push('Confirm objective synovitis and duration; seronegative status requires actual testing.');
     if([14,15,16,63,85,99,100].includes(c.id))clarify.push('Assess current organ involvement and urgency; do not delay indicated specialty or emergency evaluation.');
-    if(c.id===1&&input.cascade==='neg')clarify.push('Review the actual negative reflex results and reconcile any discordant reported positive antibodies.');
+    if([1,5,6,7,8,9,12,99].includes(c.id)&&input.cascade==='neg')clarify.push('Review the actual negative reflex assays, their coverage and any discordant positive antibodies; the reflex does not assess every relevant specificity.');
     if(c.id===34)clarify.push('Confirm adrenal function with appropriately timed testing and assess urgent adrenal insufficiency if symptomatic.');
     if(c.id===31)clarify.push('Distinguish autoimmune diabetes from other diabetes types; assess ketones/urgent symptoms when appropriate.');
     if(c.id===84)clarify.push('Evaluate current cardiac symptoms and objective injury; do not delay urgent assessment.');
     if(c.id===94)clarify.push('Confirm pregnancy and evaluate alternative pregnancy-related liver disease.');
-    findings.push({id:c.id,condition:c.name,tier,supporting,clarify,workup:c.labs||'',imaging:c.imaging||'',organ:c.organ||'',urgency:c.redflags||'',mechanism:'',management:'/bhw-autoimmune-management.html?c='+encodeURIComponent(c.name),_order:[tier==='Corroborating findings'?0:tier==='Antibody-associated consideration'?1:2,domains]});
+    findings.push({id:c.id,condition:c.name,tier,supporting,clarify,workup:c.labs||'',imaging:c.imaging||'',organ:c.organ||'',urgency:c.redflags||'',mechanism:MECHANISMS[c.id]||'',management:'/bhw-autoimmune-management.html?c='+encodeURIComponent(c.name),_order:[tier==='Corroborating findings'?0:tier==='Antibody-associated consideration'?1:2,domains]});
   }
   // Prioritization is by type and breadth of entered evidence, not a calibrated
   // probability. Ties retain original matrix order and are not claimed distinct.
@@ -1324,7 +1412,7 @@ function plain(result){
  const d=result?.differential||[],workup=result?.workup||[];
  return ['EVIDENCE-FIRST CLINICAL DIFFERENTIAL',
   d.length?'': 'No condition has sufficient entered supporting evidence for prioritization. Review the pattern associations and enter targeted clinical findings.',
-  ...d.map(x=>[x.condition+' — '+x.tier,'Supporting evidence: '+x.supporting.map(s=>s.type+': '+s.value).join('; '),x.clarify.length?'Questions/verification: '+x.clarify.join(' '):'',x.workup?'Conditional evaluation (matrix reference): '+x.workup:'',x.imaging&&x.imaging!=='—'?'Imaging/biopsy considerations: '+x.imaging:''].filter(Boolean).join('\n')),
+  ...d.map(x=>[x.condition+' — '+x.tier,'Supporting evidence: '+x.supporting.map(s=>s.type+': '+s.value).join('; '),x.mechanism?'Physiology: '+x.mechanism:'',x.clarify.length?'Questions/verification: '+x.clarify.join(' '):'',x.workup?'Conditional evaluation (matrix reference): '+x.workup:'',x.imaging&&x.imaging!=='—'?'Imaging/biopsy considerations: '+x.imaging:'',x.urgency?'Organ concerns to assess: '+x.urgency:''].filter(Boolean).join('\n')),
   workup.length?'Consolidated workup for clinician selection: '+workup.map(w=>w.item+' ['+w.conditions.join(', ')+']').join('; '):'',
   'Clinical prioritization is evidence-based worksheet matching, not a validated disease probability. Review the source matrix, clinical criteria, and current guidance before selecting tests or treatment.'
  ].filter(Boolean).join('\n');
