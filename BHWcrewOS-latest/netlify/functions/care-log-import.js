@@ -87,8 +87,8 @@ function practiceMonth(now = new Date()) {
   return `${year}-${monthValue}`;
 }
 
-// Prepare one service month's "Open" monthly rows for every enrolled patient
-// and program. Idempotent by patient/program/month. With onlyMissing, rows that
+// Prepare one service month's "Open" monthly rows for every patient and
+// program with an Active care-program intake. Idempotent by patient/program/month. With onlyMissing, rows that
 // already exist are left exactly as they are (the scheduled run uses this so a
 // retry never touches work staff have started).
 async function prepareMonth({ actor, month, onlyMissing = false, deps = {} }) {
@@ -117,9 +117,8 @@ async function prepareMonth({ actor, month, onlyMissing = false, deps = {} }) {
     records.push(enrollment);
     enrollmentsByPatient.set(enrollment.bhwPatientId, records);
   }
-  const history = recentPrograms(allLogs, month);
   const summary = {
-    month, created: 0, updated: 0, skipped: 0, recoveredPrograms: 0,
+    month, created: 0, updated: 0, skipped: 0, notEnrolled: 0,
     carriedForward: 0, backfilledUntouched: 0, activeEnrollmentPrograms: activeEnrollmentRecords.length,
     patientRegistryCount: roster.length,
     ...(enrollmentResult.warning ? { enrollmentWarning: enrollmentResult.warning } : {}),
@@ -132,8 +131,11 @@ async function prepareMonth({ actor, month, onlyMissing = false, deps = {} }) {
     const patientEnrollments = enrollmentsByPatient.get(patient.bhwPatientId) || [];
     const enrollmentByProgram = new Map(patientEnrollments.map((enrollment) => [String(enrollment.program || "").toUpperCase(), enrollment]));
     const enrollmentPrograms = new Set(enrollmentByProgram.keys());
-    for (const program of enrolledPrograms(patient, profiles.get(patient.bhwPatientId), history.get(patient.bhwPatientId), enrollmentPrograms)) {
-      if (!registryPrograms.has(program) && !profilePrograms.has(program)) summary.recoveredPrograms += 1;
+    // Rows come only from Active care-program intakes. A patient is entered
+    // once at intake; each month's row is prepared from that record and
+    // carries forward consent, care plan, conditions and level until updated.
+    if (!enrollmentPrograms.size) { summary.notEnrolled += 1; continue; }
+    for (const program of enrollmentPrograms) {
       const key = `${patient.bhwPatientId}|${program}`;
       const current = existing.get(key);
       if (current && onlyMissing) { summary.skipped += 1; continue; }
@@ -148,9 +150,7 @@ async function prepareMonth({ actor, month, onlyMissing = false, deps = {} }) {
         icd: (patient.icds || []).join(", "),
         notes: [
           `Payer: ${patient.payer || "not recorded"}`,
-          activeEnrollment ? "source: cumulative care-program enrollment" : registryPrograms.has(program)
-            ? "source: BHW Cloud Patient Registry" : profilePrograms.has(program)
-              ? "source: Population Health enrollment" : "source: recent BHW Cloud care-log enrollment",
+          "source: Active care-program intake (carried forward)",
         ].join(" · "),
         rosterObservation: rosterEvidence(registryPrograms, profilePrograms, enrollmentPrograms, program, serviceMonth),
       };
