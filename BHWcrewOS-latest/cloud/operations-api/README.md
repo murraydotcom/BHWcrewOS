@@ -68,6 +68,12 @@ HR data.
 | `PATIENT_NOTIFICATION_RULES_JSON` | Optional rule enable/template/cooldown overrides |
 | `SMS_TIME_ZONE` | Quiet-hours timezone; defaults to `America/New_York` |
 | `SMS_QUIET_HOURS_START` / `SMS_QUIET_HOURS_END` | Quiet-hours window; defaults to `20:00` / `08:00` |
+| `PATIENT_CHECKIN_OUTREACH_ENABLED` | Weekly check-in reminder gate for active care-program patients; anything except `true` sends nothing |
+| `PATIENT_CHECKIN_OUTREACH_SYNTHETIC_ONLY` | Defaults to `true`: only BHW0000 is considered and it is recorded as a preview without calling Dialpad. Set `false` only after consent records and Dialpad are confirmed |
+| `PATIENT_CHECKIN_OUTREACH_PROGRAMS` | Comma-separated care programs that get the weekly reminder; defaults to `RPM,CCM` |
+| `PATIENT_CHECKIN_OUTREACH_DAY` | Local weekday to send (0 Sunday to 6 Saturday); defaults to `1` (Monday). Later runs in the same week catch anyone not yet texted |
+| `PATIENT_CHECKIN_URL` | HTTPS myBHW check-in link in the reminder; falls back to `PATIENT_PORTAL_URL` |
+| `PATIENT_CHECKIN_OUTREACH_TEMPLATE` | Optional no-PHI override of the reminder text; must keep `{{patientPortalUrl}}` |
 | `WORKFLOW_DISPATCH_AUDIENCE` | HTTPS audience for the Cloud Scheduler OIDC token |
 | `WORKFLOW_DISPATCH_SERVICE_ACCOUNT` | Exact scheduler service-account email allowed to dispatch queued messages |
 | `WORKFLOW_DISPATCH_SECRET` | Optional legacy shared-secret dispatcher authentication; prefer OIDC |
@@ -122,6 +128,8 @@ collections. Do not put either secret or a service-account key in the repo.
 | `POST /v1/chat/events` | Google Chat | Verified app installation, messages, and card actions |
 | `POST /v1/webhooks/dialpad` | Dialpad | Verified inbound SMS, STOP/START, and delivery updates |
 | `POST /v1/workflow/dispatch` | Scheduler | Dispatch quiet-hours messages that are due |
+| `POST /v1/workflow/weekly-checkins/run` | Scheduler (same identity as dispatch) | Send this week's no-PHI check-in reminder to active care-program patients; run daily mid-morning, sends once per patient per week |
+| `GET /v1/weekly-checkins/status` | CrewOS | This week's enrolled patients and whether their reminder went out; no names, numbers or answers |
 
 The intake request must use a stable idempotency key. Replaying the same key and
 same normalized body returns the original request. Reusing the key with different

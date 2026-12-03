@@ -992,6 +992,7 @@ export function createWorkflowService(repository, {
     manualNotify,
     sendManualSms,
     dispatchDue,
+    verifyDispatcher,
     handleDialpadWebhook,
     handleChatEvent,
     listNotificationRules,
