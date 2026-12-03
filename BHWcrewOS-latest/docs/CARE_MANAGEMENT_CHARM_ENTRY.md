@@ -27,3 +27,17 @@ TCM is left out because it is billed from its face-to-face visit, not at month c
 Each packet also carries a `bhw-charm-draft/v1` draft (`approved: false`) for a later Charm Draft Bridge step.
 
 Code: `engine/care-charm-packet.mjs`. Tests: `test/care-charm-packet.test.mjs` (synthetic patient BHW0000 only).
+
+## The billing template fills itself from the log
+
+Coordinators log each encounter in the Care Management Log, so the log stays the source. In the Care Management Toolkit's **Monthly Documentation Template**, pick the patient and the month, then press **Fill from care log**. It fills blank fields only and adds rows:
+
+- programs checked and codes selected (APCM level, BHI/CoCM add-on, RPM, CCM, PCM, CoCM)
+- service month, consent date, initiating visit
+- CCM, PCM and CoCM minutes; RPM transmission days
+- ICD-10 codes into the conditions tables
+- one communication-log row per logged program (date, program and minutes, assigned person, activities)
+
+What the log doesn't hold stays for the coordinator: condition names, the 12-month and risk answers, goals and transitions, RPM device details and behavioral care team roles. Nothing is saved or sent.
+
+Code: `engine/care-template-fill.mjs`, `billing-toolkit-care-log.mjs`. Tests: `test/care-template-fill.test.mjs` (BHW0000 only).

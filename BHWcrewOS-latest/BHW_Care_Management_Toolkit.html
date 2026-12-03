@@ -8,6 +8,7 @@
 <script src="/staff-chat-launcher.js" defer></script>
 <script src="/billing-toolkit-audit.js" defer></script>
 <script type="module" src="/billing-toolkit-health-core.mjs"></script>
+<script type="module" src="/billing-toolkit-care-log.mjs"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
@@ -333,6 +334,9 @@
           <div class="field"><label>Patient name</label><input type="text" data-field="patient" readonly></div>
           <div class="field"><label>Patient DOB / BHW ID</label><input type="text" data-field="dobmrn" readonly></div>
           <div class="field"><label>Service month / year</label><input type="text" placeholder="MM/YYYY" data-field="svcmonth"></div>
+        </div>
+        <div class="field-grid no-print" style="margin-top:12px">
+          <div class="field"><label for="careLogFillMonth">Fill from the Care Management Log</label><div><input type="month" id="careLogFillMonth"> <button class="btn btn-sm btn-solid" type="button" id="careLogFillButton">Fill from care log</button></div><small id="careLogFillStatus">Pick the patient and month. Blank fields fill from what was logged; nothing is saved or sent.</small></div>
         </div>
       </div>
 
