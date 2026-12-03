@@ -46,7 +46,9 @@ test("CrewHQ keeps patient maintenance tools inside the protected Patient Regist
   assert.match(registryApp, /"Suffix"/);
   assert.match(registryApp, /Care Connect pilot access/);
   assert.match(registryApp, /Adult Primary Care pilot/);
-  assert.match(registryApp, /proxy and guardian access disabled/i);
+  assert.match(registryApp, /patient self-access only/i);
+  assert.match(registryApp, /Parent access for My BHW/);
+  assert.match(registryApp, /parent's own contact, never the child's/i);
   assert.match(registryApp, /invitationPreview/);
   assert.match(registryApp, /No invitation was sent/);
   assert.match(registryApp, /portalAccessStatus/);

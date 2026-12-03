@@ -35,6 +35,15 @@ import {
   updateWebsiteContentDraft,
   websiteContentAudit,
 } from "./site-content.mjs";
+import {
+  activateGuardianLink,
+  evaluateGuardianLink,
+  guardianContact,
+  guardianProxyAuthorization,
+  maskGuardianContact,
+  newGuardianLinkId,
+  sanitizeGuardianLink,
+} from "./guardian-links.mjs";
 
 function receiptId(scope, key) {
   return crypto.createHash("sha256").update(`${scope}:${key}`).digest("hex");
@@ -64,6 +73,7 @@ export class FirestoreOperationsRepository {
     this.patients = this.db.collection(COLLECTIONS.patients);
     this.patientContacts = this.db.collection(COLLECTIONS.patientContacts);
     this.patientPortalAccess = this.db.collection(COLLECTIONS.patientPortalAccess);
+    this.patientGuardianLinks = this.db.collection(COLLECTIONS.patientGuardianLinks);
     this.verificationEvents = this.db.collection(COLLECTIONS.verificationEvents);
     this.intakeReceipts = this.db.collection(COLLECTIONS.intakeReceipts);
     this.patientIdentitySecret = patientIdentitySecret || process.env.CARE_CONNECT_PATIENT_IDENTITY_SECRET || "";
@@ -139,7 +149,7 @@ export class FirestoreOperationsRepository {
     });
   }
 
-  async resolvePatientIdentity(identity, { identityReference, now = new Date().toISOString() } = {}) {
+  async resolvePatientIdentity(identity, { identityReference, now = new Date().toISOString(), proxyEnabled = false } = {}) {
     const attemptRef = this.verificationEvents.doc(identityReference);
     const attemptDoc = await attemptRef.get();
     const attemptState = attemptDoc.exists ? attemptDoc.data() : {};
@@ -175,7 +185,12 @@ export class FirestoreOperationsRepository {
       ? evaluatePatientPortalAccess(access, patient, verifiedChannel, new Date(now), identityReference)
       : { eligible: false, reason: patient ? "access-record-missing" : "identity-not-matched" };
 
-    if (!patient || !accessState.eligible) {
+    const selfEligible = Boolean(patient && accessState.eligible);
+    const linkedRecords = await this.eligibleGuardianLinks(identity, {
+      identityReference, verifiedChannel, now, proxyEnabled, selfBhwPatientId: selfEligible ? patient.bhwPatientId : "",
+    });
+
+    if (!selfEligible && !linkedRecords.length) {
       const attempts = Math.max(0, Number(attemptState.attempts) || 0) + 1;
       const locked = attempts >= 5;
       const batch = this.db.batch();
@@ -195,13 +210,14 @@ export class FirestoreOperationsRepository {
         actorId: "care-connect",
         identityReference,
         denialReason: accessState.reason,
+        proxyLinksChecked: proxyEnabled === true,
         occurredAt: now,
       });
       await batch.commit();
       return null;
     }
 
-    const activatedAccess = activatePatientPortalAccess(access, new Date(now));
+    const activatedAccess = selfEligible ? activatePatientPortalAccess(access, new Date(now)) : null;
     const batch = this.db.batch();
     const auditEventId = `AUD-${crypto.randomUUID()}`;
     batch.set(attemptRef, { attempts: 0, lockedUntil: "", lastSucceededAt: now, source: "care-connect" }, { merge: true });
@@ -211,17 +227,112 @@ export class FirestoreOperationsRepository {
       eventType: "patient-identity.matched",
       actorType: "integration",
       actorId: "care-connect",
-      bhwPatientId: patient.bhwPatientId,
+      bhwPatientId: selfEligible ? patient.bhwPatientId : "",
+      proxyLinkIds: linkedRecords.map((entry) => entry.link.linkId),
+      proxyBhwPatientIds: linkedRecords.map((entry) => entry.link.childBhwPatientId),
       identityReference,
       occurredAt: now,
     });
-    batch.set(this.patientPortalAccess.doc(patient.bhwPatientId), activatedAccess);
+    if (activatedAccess) batch.set(this.patientPortalAccess.doc(patient.bhwPatientId), activatedAccess);
+    const linkedAuthorizations = [];
+    for (const entry of linkedRecords) {
+      const activatedLink = activateGuardianLink(entry.link, new Date(now));
+      batch.set(this.patientGuardianLinks.doc(entry.docId), activatedLink);
+      linkedAuthorizations.push(guardianProxyAuthorization(activatedLink, entry.child, verifiedChannel));
+    }
     await batch.commit();
+    const guardianName = linkedRecords[0]?.link?.guardianName || "";
     return {
-      bhwPatientId: patient.bhwPatientId,
-      preferredName: cleanText(patient.preferredName || patient.legalFirstName || "Patient", 100),
-      portalAuthorization: patientPortalAuthorization(activatedAccess, verifiedChannel),
+      bhwPatientId: selfEligible ? patient.bhwPatientId : "",
+      preferredName: selfEligible
+        ? cleanText(patient.preferredName || patient.legalFirstName || "Patient", 100)
+        : cleanText(guardianName.split(/\s+/)[0] || "Parent", 100),
+      ...(activatedAccess ? { portalAuthorization: patientPortalAuthorization(activatedAccess, verifiedChannel) } : {}),
+      linkedRecords: linkedAuthorizations,
     };
+  }
+
+  // Guardian links whose verified parent contact and parent date of birth
+  // match this sign-in. Returns at most 10 eligible children.
+  async eligibleGuardianLinks(identity, { identityReference, verifiedChannel, now, proxyEnabled, selfBhwPatientId = "" }) {
+    if (!proxyEnabled) return [];
+    const snapshot = await this.patientGuardianLinks.where("verifiedContactReference", "==", identityReference).limit(10).get();
+    const links = snapshot.docs.map((doc) => ({ docId: doc.id, link: doc.data() }))
+      .filter((entry) => entry.link?.childBhwPatientId && entry.link.childBhwPatientId !== selfBhwPatientId);
+    if (!links.length) return [];
+    const childDocs = await this.db.getAll(...links.map((entry) => this.patients.doc(entry.link.childBhwPatientId)));
+    const eligible = [];
+    links.forEach((entry, index) => {
+      const child = childDocs[index]?.exists ? childDocs[index].data()?.patient || childDocs[index].data() : null;
+      const state = evaluateGuardianLink(entry.link, child, {
+        verifiedChannel,
+        identityReference,
+        dateOfBirth: identity.dateOfBirth,
+        proxyEnabled,
+        now: new Date(now),
+      });
+      if (state.eligible) eligible.push({ ...entry, child });
+    });
+    const seen = new Set();
+    return eligible.filter((entry) => !seen.has(entry.link.childBhwPatientId) && seen.add(entry.link.childBhwPatientId));
+  }
+
+  async listGuardianLinks(childBhwPatientId) {
+    const [patientDoc, snapshot] = await Promise.all([
+      this.patients.doc(childBhwPatientId).get(),
+      this.patientGuardianLinks.where("childBhwPatientId", "==", childBhwPatientId).limit(20).get(),
+    ]);
+    return {
+      patient: patientDoc.exists ? patientDoc.data()?.patient || patientDoc.data() : null,
+      links: snapshot.docs.map((doc) => doc.data()),
+    };
+  }
+
+  async saveGuardianLink(childBhwPatientId, linkId, input, actor, { now = new Date(), randomUUID } = {}) {
+    const id = linkId || newGuardianLinkId(randomUUID);
+    const linkRef = this.patientGuardianLinks.doc(`${childBhwPatientId}--${id}`);
+    const patientRef = this.patients.doc(childBhwPatientId);
+    return this.db.runTransaction(async (transaction) => {
+      const [patientDoc, linkDoc] = await Promise.all([transaction.get(patientRef), transaction.get(linkRef)]);
+      if (linkId && !linkDoc.exists) throw apiError(404, "guardian_link_not_found", "parent access link was not found");
+      const child = patientDoc.exists ? patientDoc.data()?.patient || patientDoc.data() : null;
+      let verifiedContactReference = "";
+      let contactHint = "";
+      if (input.contactVerificationConfirmed === true) {
+        if (!this.patientIdentitySecret) {
+          throw apiError(503, "patient_identity_not_configured", "exact parent contact verification is not configured");
+        }
+        const channel = cleanText(input.preferredChannel, 20).toLowerCase();
+        const contact = guardianContact(channel, input);
+        if (contact) {
+          verifiedContactReference = patientIdentityReference(channel === "email" ? { email: contact } : { phone: contact }, this.patientIdentitySecret);
+          contactHint = maskGuardianContact(channel, contact);
+        }
+      }
+      const link = sanitizeGuardianLink(input, {
+        child,
+        existing: linkDoc.exists ? linkDoc.data() : {},
+        actor,
+        linkId: id,
+        verifiedContactReference,
+        contactHint,
+        now,
+      });
+      const auditEventId = `AUD-${crypto.randomUUID()}`;
+      transaction.set(linkRef, link);
+      transaction.create(this.auditEvents.doc(auditEventId), {
+        auditEventId,
+        schemaVersion: 1,
+        eventType: "patient-guardian-link.updated",
+        actorType: "staff",
+        actorId: cleanText(actor.id || actor.staffId || actor.sub, 180),
+        bhwPatientId: childBhwPatientId,
+        guardianLinkId: id,
+        linkStatus: link.linkStatus,
+        occurredAt: link.updatedAt,
+      });
+      return link;
+    });
   }
 
   async getPatientPortalAccess(bhwPatientId) {

@@ -355,7 +355,7 @@ async function renderPortalAccess(bhwPatientId) {
     const evidenceReference = access.consentEvidenceReference || "";
     panel.innerHTML = `
       <div class="card-head" style="padding:0 0 12px;border:0">
-        <div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only · proxy and guardian access disabled.</div></div>
+        <div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only. Parent access for children under 13 is managed in its own panel below.</div></div>
         <span class="badge ${pilotClass}">${pilotLabel}</span>
       </div>
       <div class="formgrid">
@@ -445,6 +445,87 @@ async function renderPortalAccess(bhwPatientId) {
   }
 }
 
+const GUARDIAN_LINK_STATUSES = ["not-invited", "approved", "invited", "active", "paused", "revoked"];
+const GUARDIAN_RELATIONSHIPS = ["parent", "legal-guardian", "authorized-caregiver"];
+
+function patientAgeYears(dateOfBirth, now = new Date()) {
+  const dob = new Date(`${dateOfBirth}T00:00:00Z`);
+  if (!Number.isFinite(dob.getTime())) return null;
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const month = now.getUTCMonth() - dob.getUTCMonth();
+  if (month < 0 || (month === 0 && now.getUTCDate() < dob.getUTCDate())) age -= 1;
+  return age;
+}
+
+function guardianLinkForm(prefix, link = {}) {
+  const status = GUARDIAN_LINK_STATUSES.includes(link.linkStatus) ? link.linkStatus : "not-invited";
+  return `<div class="formgrid">${field(`${prefix}Name`, "Parent or guardian name", link.guardianName || "")}${field(`${prefix}Relationship`, "Relationship", link.relationship || "parent", "select", GUARDIAN_RELATIONSHIPS)}${field(`${prefix}Paperwork`, "Guardianship / custody paperwork reference", link.paperworkReference || "")}${field(`${prefix}Dob`, link.guardianDateOfBirthOnFile ? "Parent date of birth (on file; enter only to change)" : "Parent's own date of birth", "", "date")}${field(`${prefix}Status`, "Parent access status", status, "select", GUARDIAN_LINK_STATUSES)}${field(`${prefix}Channel`, "Parent's verified channel", link.preferredChannel || "email", "select", ["email", "sms"])}${field(`${prefix}Email`, "Parent's own email (to verify)", "")}${field(`${prefix}Phone`, "Parent's own mobile (to verify)", "")}${field(`${prefix}ConsentStatus`, "Parent access consent", link.consentStatus || "", "select", ["", "current", "revoked"])}${field(`${prefix}ConsentedAt`, "Consented at", localDateTimeValue(link.consentedAt), "datetime-local")}${field(`${prefix}ConsentEvidence`, "Protected consent reference", link.consentEvidenceReference || "")}${field(`${prefix}DisableReason`, "Pause / revoke reason", link.disableReason || "")}</div>${checked(`${prefix}ContactVerified`, false)}I verified this email or phone belongs to the parent, not the child.</span></label>${checked(`${prefix}InvitationConfirmed`, false)}I confirm the invitation was delivered to the parent through the verified channel. This records it; it does not send one.</span></label>`;
+}
+
+function guardianLinkInput(prefix) {
+  const input = {
+    linkStatus: $(`${prefix}Status`).value,
+    guardianName: $(`${prefix}Name`).value.trim(),
+    relationship: $(`${prefix}Relationship`).value,
+    paperworkReference: $(`${prefix}Paperwork`).value.trim(),
+    preferredChannel: $(`${prefix}Channel`).value,
+    contactVerificationConfirmed: $(`${prefix}ContactVerified`).checked,
+    consentStatus: $(`${prefix}ConsentStatus`).value,
+    consentedAt: $(`${prefix}ConsentedAt`).value ? new Date($(`${prefix}ConsentedAt`).value).toISOString() : "",
+    consentEvidenceReference: $(`${prefix}ConsentEvidence`).value.trim(),
+    invitationDeliveryConfirmed: $(`${prefix}InvitationConfirmed`).checked,
+    disableReason: $(`${prefix}DisableReason`).value.trim(),
+  };
+  if ($(`${prefix}Dob`).value) input.guardianDateOfBirth = $(`${prefix}Dob`).value;
+  if (input.contactVerificationConfirmed) {
+    if (input.preferredChannel === "email") input.guardianEmail = $(`${prefix}Email`).value.trim();
+    else input.guardianPhone = $(`${prefix}Phone`).value.trim();
+  }
+  return input;
+}
+
+async function renderGuardianAccess(patient) {
+  const panel = $("guardianAccessPanel");
+  const bhwPatientId = patient.bhwPatientId;
+  if (!panel) return;
+  const age = patientAgeYears(patient.dateOfBirth || "");
+  if (age === null || age >= 18) {
+    panel.innerHTML = `<div class="privacy">Parent access applies only to patients under 18.</div>`;
+    return;
+  }
+  try {
+    const result = await client.guardianLinks(bhwPatientId);
+    if (selectedId !== bhwPatientId || !$("guardianAccessPanel")) return;
+    const links = Array.isArray(result.links) ? result.links : [];
+    const teen = age >= 13;
+    const switchClass = result.organizationProxyEnabled ? "complete" : "warning";
+    const existing = links.map((link, index) => `<div class="consent-panel" data-link="${esc(link.linkId)}"><div class="privacy"><b>${esc(link.guardianName || "Parent")}</b> · ${esc(link.relationship || "")} · ${esc(link.linkStatus || "not-invited")} · ${link.exactContactBound ? `verified ${esc(link.contactHint || "contact")}` : "contact not verified"}${link.lastAuthenticatedAt ? ` · last signed in ${esc(new Date(link.lastAuthenticatedAt).toLocaleString())}` : ""} · ends ${esc(link.endsAt ? new Date(link.endsAt).toLocaleDateString() : "at 18")}</div>${guardianLinkForm(`gl${index}`, link)}<div class="actions"><button class="btn" id="gl${index}Save">Save parent access</button></div></div>`).join("");
+    panel.innerHTML = `<div class="card-head" style="padding:0 0 12px;border:0"><div><h3>Parent access for My BHW</h3><div class="privacy">The parent signs in with their own email or phone and their own date of birth, then switches to this child's record. ${teen ? "This patient is 13 to 17: teen parent access waits on BHW's teen confidentiality rules, so links can be recorded but stay off." : "Children under 13: full parent view of the dashboard. Access ends on the child's 18th birthday."}</div></div><span class="badge ${switchClass}">${result.organizationProxyEnabled ? "Parent access on" : "Parent access off"}</span></div>${existing || '<div class="privacy">No parent is linked yet.</div>'}<div class="consent-panel"><div class="privacy"><b>Link a parent or guardian</b></div>${guardianLinkForm("glNew")}<div class="actions"><button class="btn primary" id="glNewSave">Add parent link</button></div></div><div class="privacy">Use only the parent's own contact, never the child's. A legal guardian or caregiver needs paperwork on file. Nothing is sent from here.</div>`;
+    links.forEach((link, index) => {
+      $(`gl${index}Status`).value = GUARDIAN_LINK_STATUSES.includes(link.linkStatus) ? link.linkStatus : "not-invited";
+      $(`gl${index}Relationship`).value = link.relationship || "parent";
+      $(`gl${index}Channel`).value = link.preferredChannel || "email";
+      $(`gl${index}ConsentStatus`).value = link.consentStatus || "";
+      $(`gl${index}Save`).onclick = () => saveGuardian(patient, link.linkId, `gl${index}`, link.linkStatus);
+    });
+    $("glNewSave").onclick = () => saveGuardian(patient, "", "glNew", "");
+  } catch (error) {
+    if (selectedId === bhwPatientId && $("guardianAccessPanel")) {
+      $("guardianAccessPanel").innerHTML = `<div class="notice"><b>Parent access controls are unavailable.</b><br>${esc(error.message || "Try again after the protected services reconnect.")}</div>`;
+    }
+  }
+}
+
+async function saveGuardian(patient, linkId, prefix, currentStatus) {
+  const input = guardianLinkInput(prefix);
+  if (input.linkStatus === "active" && currentStatus !== "active") { showToast("Active status is created only after the parent's first verified sign-in."); return; }
+  try {
+    const saved = await client.saveGuardianLink(patient.bhwPatientId, linkId, input);
+    await renderGuardianAccess(patient);
+    showToast(`Parent access saved as ${saved.link.linkStatus}. No invitation was sent.`);
+  } catch (error) { showToast(error.message || "Parent access could not be saved."); }
+}
+
 function visiblePatients() {
   const query = $("search").value.trim().toLowerCase();
   const filter = $("statusFilter").value;
@@ -491,7 +572,7 @@ function renderDetail() {
     return;
   }
   const displayedLastName = `${patient.legalLastName}${patient.nameSuffix ? ` ${patient.nameSuffix}` : ""}`;
-  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
+  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="guardianAccessPanel"><div class="privacy">Loading parent access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
   registryFormDirty = false;
   document.querySelectorAll("#patientMasterFields input, #patientMasterFields select").forEach((control) => {
     control.addEventListener("input", () => { registryFormDirty = true; });
@@ -542,6 +623,7 @@ function renderDetail() {
   void renderRecordingConsent(patient.bhwPatientId);
   void renderEducationCommunication(patient.bhwPatientId);
   void renderPortalAccess(patient.bhwPatientId);
+  void renderGuardianAccess(patient);
 }
 
 function render() { renderKpis(); renderRows(); renderDetail(); }

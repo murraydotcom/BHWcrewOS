@@ -85,5 +85,11 @@ export async function createPatientRegistryClient(fetchImpl = fetch, storage = g
         evidence: await verificationEvidencePayload(file, purpose),
       });
     },
+    guardianLinks(bhwPatientId) {
+      return request("guardian-links", { bhwPatientId });
+    },
+    saveGuardianLink(bhwPatientId, linkId, link) {
+      return request("save-guardian-link", { bhwPatientId, linkId, link });
+    },
   };
 }

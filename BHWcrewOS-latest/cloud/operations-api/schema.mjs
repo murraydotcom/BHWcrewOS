@@ -4,6 +4,7 @@ export const COLLECTIONS = Object.freeze({
   patients: "patients",
   patientContacts: "patientContacts",
   patientPortalAccess: "patientPortalAccess",
+  patientGuardianLinks: "patientGuardianLinks",
   verificationEvents: "verificationEvents",
   patientRequests: "patientRequests",
   tasks: "tasks",
