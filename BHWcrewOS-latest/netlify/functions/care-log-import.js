@@ -75,6 +75,131 @@ function rosterEvidence(registryPrograms, profilePrograms, enrollmentPrograms, p
   return { source: "recent-care-log", program, effectiveMonth: serviceMonth, status: "needs-review" };
 }
 
+const SCHEDULED_ACTOR = Object.freeze({ sub: "scheduled-care-log", staffId: "scheduled-care-log", name: "Scheduled care-log preparation", role: "system" });
+
+// The practice runs on Eastern time, so a run at 9 PM Eastern on the last day
+// of a month still belongs to that month even though UTC has moved on.
+function practiceMonth(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit" })
+    .formatToParts(now);
+  const year = parts.find((part) => part.type === "year").value;
+  const monthValue = parts.find((part) => part.type === "month").value;
+  return `${year}-${monthValue}`;
+}
+
+// Prepare one service month's "Open" monthly rows for every enrolled patient
+// and program. Idempotent by patient/program/month. With onlyMissing, rows that
+// already exist are left exactly as they are (the scheduled run uses this so a
+// retry never touches work staff have started).
+async function prepareMonth({ actor, month, onlyMissing = false, deps = {} }) {
+  const request = deps.cloudRequest || cloudRequest;
+  const listPatients = deps.listCloudPatients || listCloudPatients;
+  if (!/^\d{4}-\d{2}$/.test(month || "")) throw new Error("Choose the service month to prepare.");
+  const serviceMonth = `${month}-01`;
+
+  const [roster, existingResult, panelResult, enrollmentResult] = await Promise.all([
+    listPatients(actor),
+    request("/v1/care-management/logs", { actor }),
+    request("/v1/panel", { actor }).catch(() => ({ profiles: [] })),
+    request("/v1/care-program-enrollments?status=active", { actor })
+      .catch((error) => ({ enrollments: [], warning: String(error.message || error) })),
+  ]);
+  const allLogs = Array.isArray(existingResult.logs) ? existingResult.logs : [];
+  const existing = new Map(allLogs.filter((log) => String(log.serviceMonth || "").startsWith(month))
+    .map((log) => [`${log.bhwPatientId}|${log.program}`, log]));
+  const profiles = new Map((panelResult.profiles || []).map((profile) => [profile.bhwPatientId, profile]));
+  const activeEnrollmentRecords = (enrollmentResult.enrollments || [])
+    .filter((enrollment) => String(enrollment.status || "").toLowerCase() === "active");
+  const enrollmentsByPatient = new Map();
+  for (const enrollment of activeEnrollmentRecords) {
+    if (!enrollment.bhwPatientId) continue;
+    const records = enrollmentsByPatient.get(enrollment.bhwPatientId) || [];
+    records.push(enrollment);
+    enrollmentsByPatient.set(enrollment.bhwPatientId, records);
+  }
+  const history = recentPrograms(allLogs, month);
+  const summary = {
+    month, created: 0, updated: 0, skipped: 0, recoveredPrograms: 0,
+    carriedForward: 0, backfilledUntouched: 0, activeEnrollmentPrograms: activeEnrollmentRecords.length,
+    patientRegistryCount: roster.length,
+    ...(enrollmentResult.warning ? { enrollmentWarning: enrollmentResult.warning } : {}),
+  };
+
+  for (const patient of roster) {
+    if (!patient.selectable) continue;
+    const registryPrograms = new Set(normalizedPrograms(patient.programs));
+    const profilePrograms = new Set(normalizedPrograms(profiles.get(patient.bhwPatientId)?.program));
+    const patientEnrollments = enrollmentsByPatient.get(patient.bhwPatientId) || [];
+    const enrollmentByProgram = new Map(patientEnrollments.map((enrollment) => [String(enrollment.program || "").toUpperCase(), enrollment]));
+    const enrollmentPrograms = new Set(enrollmentByProgram.keys());
+    for (const program of enrolledPrograms(patient, profiles.get(patient.bhwPatientId), history.get(patient.bhwPatientId), enrollmentPrograms)) {
+      if (!registryPrograms.has(program) && !profilePrograms.has(program)) summary.recoveredPrograms += 1;
+      const key = `${patient.bhwPatientId}|${program}`;
+      const current = existing.get(key);
+      if (current && onlyMissing) { summary.skipped += 1; continue; }
+      const activeEnrollment = enrollmentByProgram.get(program);
+      const priorLog = latestPriorMonthlyLog(allLogs, patient.bhwPatientId, program, month);
+      const source = {
+        entry: `${patient.name} — ${program} · ${month}`,
+        program,
+        type: "Monthly",
+        serviceMonth,
+        memberId: patient.memberId || "",
+        icd: (patient.icds || []).join(", "),
+        notes: [
+          `Payer: ${patient.payer || "not recorded"}`,
+          activeEnrollment ? "source: cumulative care-program enrollment" : registryPrograms.has(program)
+            ? "source: BHW Cloud Patient Registry" : profilePrograms.has(program)
+              ? "source: Population Health enrollment" : "source: recent BHW Cloud care-log enrollment",
+        ].join(" · "),
+        rosterObservation: rosterEvidence(registryPrograms, profilePrograms, enrollmentPrograms, program, serviceMonth),
+      };
+      if (current) {
+        const update = { ...source };
+        if (monthlyRowAllowsCarryForward(current)) {
+          const billingReadinessEvidence = monthlyCarryForwardEvidence({
+            enrollment: activeEnrollment,
+            priorLog,
+            month,
+          });
+          if (billingReadinessEvidence.carryForwardSource) {
+            update.billingReadinessEvidence = billingReadinessEvidence;
+            if (!current.nextFollowUp) update.nextFollowUp = carriedNextFollowUp(activeEnrollment, priorLog, serviceMonth);
+            summary.carriedForward += 1;
+            summary.backfilledUntouched += 1;
+          }
+        }
+        await request(`/v1/care-management/logs/${encodeURIComponent(current.id)}`, {
+          actor,
+          method: "PUT",
+          body: update,
+        });
+        summary.updated += 1;
+      } else {
+        const billingReadinessEvidence = monthlyCarryForwardEvidence({
+          enrollment: activeEnrollment,
+          priorLog,
+          month,
+        });
+        if (billingReadinessEvidence.carryForwardSource) summary.carriedForward += 1;
+        await request("/v1/care-management/logs", {
+          actor,
+          method: "POST",
+          body: {
+            ...source,
+            bhwPatientId: patient.bhwPatientId,
+            status: "Open",
+            nextFollowUp: carriedNextFollowUp(activeEnrollment, priorLog, serviceMonth),
+            billingReadinessEvidence,
+          },
+        });
+        summary.created += 1;
+      }
+    }
+  }
+  return summary;
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
   let body;
@@ -85,118 +210,23 @@ exports.handler = async (event) => {
   if (!scheduled && !session) return json(401, { error: "Sign in to CrewOS again." });
   if (!scheduled && !body.confirm) return json(400, { error: "Confirm the monthly BHW Cloud preparation first." });
 
-  const actor = session || { sub: "scheduled-care-log", staffId: "scheduled-care-log", name: "Scheduled care-log preparation", role: "system" };
-  const month = /^\d{4}-\d{2}$/.test(body.month || "") ? body.month : new Date().toISOString().slice(0, 7);
-  const serviceMonth = `${month}-01`;
+  const actor = session || SCHEDULED_ACTOR;
+  const month = /^\d{4}-\d{2}$/.test(body.month || "") ? body.month : practiceMonth();
 
   try {
-    const [roster, existingResult, panelResult, enrollmentResult] = await Promise.all([
-      listCloudPatients(actor),
-      cloudRequest("/v1/care-management/logs", { actor }),
-      cloudRequest("/v1/panel", { actor }).catch(() => ({ profiles: [] })),
-      cloudRequest("/v1/care-program-enrollments?status=active", { actor })
-        .catch((error) => ({ enrollments: [], warning: String(error.message || error) })),
-    ]);
-    const allLogs = Array.isArray(existingResult.logs) ? existingResult.logs : [];
-    const existing = new Map(allLogs.filter((log) => String(log.serviceMonth || "").startsWith(month))
-      .map((log) => [`${log.bhwPatientId}|${log.program}`, log]));
-    const profiles = new Map((panelResult.profiles || []).map((profile) => [profile.bhwPatientId, profile]));
-    const activeEnrollmentRecords = (enrollmentResult.enrollments || [])
-      .filter((enrollment) => String(enrollment.status || "").toLowerCase() === "active");
-    const enrollmentsByPatient = new Map();
-    for (const enrollment of activeEnrollmentRecords) {
-      if (!enrollment.bhwPatientId) continue;
-      const records = enrollmentsByPatient.get(enrollment.bhwPatientId) || [];
-      records.push(enrollment);
-      enrollmentsByPatient.set(enrollment.bhwPatientId, records);
-    }
-    const history = recentPrograms(allLogs, month);
-    const summary = {
-      month, created: 0, updated: 0, skipped: 0, recoveredPrograms: 0,
-      carriedForward: 0, backfilledUntouched: 0, activeEnrollmentPrograms: activeEnrollmentRecords.length,
-      patientRegistryCount: roster.length,
-      ...(enrollmentResult.warning ? { enrollmentWarning: enrollmentResult.warning } : {}),
-    };
-
-    for (const patient of roster) {
-      if (!patient.selectable) continue;
-      const registryPrograms = new Set(normalizedPrograms(patient.programs));
-      const profilePrograms = new Set(normalizedPrograms(profiles.get(patient.bhwPatientId)?.program));
-      const patientEnrollments = enrollmentsByPatient.get(patient.bhwPatientId) || [];
-      const enrollmentByProgram = new Map(patientEnrollments.map((enrollment) => [String(enrollment.program || "").toUpperCase(), enrollment]));
-      const enrollmentPrograms = new Set(enrollmentByProgram.keys());
-      for (const program of enrolledPrograms(patient, profiles.get(patient.bhwPatientId), history.get(patient.bhwPatientId), enrollmentPrograms)) {
-        if (!registryPrograms.has(program) && !profilePrograms.has(program)) summary.recoveredPrograms += 1;
-        const key = `${patient.bhwPatientId}|${program}`;
-        const activeEnrollment = enrollmentByProgram.get(program);
-        const priorLog = latestPriorMonthlyLog(allLogs, patient.bhwPatientId, program, month);
-        const source = {
-          entry: `${patient.name} — ${program} · ${month}`,
-          program,
-          type: "Monthly",
-          serviceMonth,
-          memberId: patient.memberId || "",
-          icd: (patient.icds || []).join(", "),
-          notes: [
-            `Payer: ${patient.payer || "not recorded"}`,
-            activeEnrollment ? "source: cumulative care-program enrollment" : registryPrograms.has(program)
-              ? "source: BHW Cloud Patient Registry" : profilePrograms.has(program)
-                ? "source: Population Health enrollment" : "source: recent BHW Cloud care-log enrollment",
-          ].join(" · "),
-          rosterObservation: rosterEvidence(registryPrograms, profilePrograms, enrollmentPrograms, program, serviceMonth),
-        };
-        const current = existing.get(key);
-        if (current) {
-          const update = { ...source };
-          if (monthlyRowAllowsCarryForward(current)) {
-            const billingReadinessEvidence = monthlyCarryForwardEvidence({
-              enrollment: activeEnrollment,
-              priorLog,
-              month,
-            });
-            if (billingReadinessEvidence.carryForwardSource) {
-              update.billingReadinessEvidence = billingReadinessEvidence;
-              if (!current.nextFollowUp) update.nextFollowUp = carriedNextFollowUp(activeEnrollment, priorLog, serviceMonth);
-              summary.carriedForward += 1;
-              summary.backfilledUntouched += 1;
-            }
-          }
-          await cloudRequest(`/v1/care-management/logs/${encodeURIComponent(current.id)}`, {
-            actor,
-            method: "PUT",
-            body: update,
-          });
-          summary.updated += 1;
-        } else {
-          const billingReadinessEvidence = monthlyCarryForwardEvidence({
-            enrollment: activeEnrollment,
-            priorLog,
-            month,
-          });
-          if (billingReadinessEvidence.carryForwardSource) summary.carriedForward += 1;
-          await cloudRequest("/v1/care-management/logs", {
-            actor,
-            method: "POST",
-            body: {
-              ...source,
-              bhwPatientId: patient.bhwPatientId,
-              status: "Open",
-              nextFollowUp: carriedNextFollowUp(activeEnrollment, priorLog, serviceMonth),
-              billingReadinessEvidence,
-            },
-          });
-          summary.created += 1;
-        }
-      }
-    }
-
+    const summary = await prepareMonth({ actor, month });
     return json(200, { ok: true, month, summary, savedAt: new Date().toISOString(), storage: "BHW Cloud" });
   } catch (error) {
     return json(500, { error: String(error.message || error) });
   }
 };
 
+exports.prepareMonth = prepareMonth;
+exports.practiceMonth = practiceMonth;
+exports.SCHEDULED_ACTOR = SCHEDULED_ACTOR;
+
 exports._test = {
+  practiceMonth,
   carriedNextFollowUp,
   enrolledPrograms,
   latestPriorMonthlyLog,

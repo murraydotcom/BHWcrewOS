@@ -340,7 +340,7 @@ function render(){
       kpi(mins,"minutes logged")+
     '</div>'+rollingMarkup(rows,activity)+monthCloseMarkup();
 
-  if(!rows.length){ app.innerHTML = head + '<div class="tablewrap"><div class="msg">No entries for this filter. Adjust the program/month, or run the monthly import.</div></div>' + activityMarkup(activity); return; }
+  if(!rows.length){ app.innerHTML = head + '<div class="tablewrap"><div class="msg">No entries for this filter. Adjust the program/month, or prepare this month\'s rows. <button class="btn sm" onclick="importNow()">Prepare '+esc(monthLabel((document.getElementById("windowEnd").value||todayISO()).slice(0,7)))+' rows</button></div></div>' + activityMarkup(activity); return; }
 
   var body = rows.map(function(e){
     var dueCls = (e.nextFollowUp && e.nextFollowUp<=today && e.status!=="Complete" && e.status!=="Billed") ? " due" : "";
@@ -396,7 +396,7 @@ function monthCloseMarkup(){
   var rows=entries.map(function(entry){var gaps=entry.gaps||[];var rule=programRule(entry.program);var readiness=entry.billingReadiness||{state:"incomplete",label:(gaps.length+" missing")};return '<tr class="readiness-'+esc(readiness.state)+'"><td class="pt">'+esc(nameOf(entry))+'<small>'+esc(entry.ctlNo||"")+'</small></td><td><span class="badge">'+esc(entry.program||"")+'</span><div class="readiness-pill '+esc(readiness.state)+'">'+esc(readiness.label)+'</div></td><td>'+basisMarkup(entry.program)+'</td><td>'+(rule.kind==="none"||rule.kind==="milestone"?'<span class="oktext">Not required</span><small>Optional internal time: '+esc(entry.minutes==null?"—":entry.minutes)+'</small>':esc(entry.minutes==null?"—":entry.minutes))+'</td><td>'+esc(entry.status||"Open")+'</td><td>'+gapMarkup(gaps)+'</td><td><button class="btn sec sm" onclick="openRequirements(\''+esc(entry.id)+'\')">Update missing items</button></td></tr>';}).join("");
   return '<section class="month-close"><div class="month-close-head"><div><h2>'+esc(close.month)+' documentation &amp; claim close</h2><p>'+(firstDay?'New month: the prior-month close is ready. ':'')+'Review every patient, correct missing documentation, then finish claim processing from the editable table.</p></div><div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn sm" onclick="openBillingBatch(\''+esc(close.month)+'\')">Prepare APCM/BHI batch</button><button class="btn sec sm" onclick="reviewMonthClose()">Review and update month</button></div></div>'+
     '<div class="close-bars"><div class="close-bar"><b>'+Number(counts.tracked||0)+'</b><span>patients/programs tracked</span></div><div class="close-bar"><b>'+Number(counts.complete||0)+'</b><span>complete or billed</span></div><div class="close-bar"><b class="gap">'+Number(counts.missing||0)+'</b><span>documentation / claim gaps</span></div><div class="close-bar"><b>'+Number(counts.claimPending||0)+'</b><span>complete, claim pending</span></div></div>'+
-    '<div class="tablewrap" style="border:0;border-radius:0"><table><thead><tr><th>Patient</th><th>Program</th><th>Billing basis</th><th>Min</th><th>Status</th><th>Missing / next action</th><th>Update</th></tr></thead><tbody>'+ (rows||'<tr><td colspan="7" class="msg">No care-management rows were found for the prior month.</td></tr>') +'</tbody></table></div></section>';
+    '<div class="tablewrap" style="border:0;border-radius:0"><table><thead><tr><th>Patient</th><th>Program</th><th>Billing basis</th><th>Min</th><th>Status</th><th>Missing / next action</th><th>Update</th></tr></thead><tbody>'+ (rows||'<tr><td colspan="7" class="msg">No care-management rows exist for '+esc(monthLabel(close.month))+', so there is nowhere to save minutes or activities for it yet. <button class="btn sm" onclick="importNow(\''+esc(close.month)+'\')">Prepare '+esc(monthLabel(close.month))+' rows</button></td></tr>') +'</tbody></table></div></section>';
 }
 
 function reviewMonthClose(){if(!MONTH_CLOSE.end)return;document.getElementById("windowEnd").value=MONTH_CLOSE.end;load();}
@@ -785,11 +785,17 @@ async function exportBillingExceptions(){
   reqEl("batchExportStatus").textContent=BILLING_BATCH.summary.blocked+" exception row"+(BILLING_BATCH.summary.blocked===1?"":"s")+" exported for correction.";
 }
 
-async function importNow(){
-  if(!confirm("Prepare this month's enrolled care-management rows from cumulative program enrollment, the protected Patient Registry, and Population Health?\n\nConsent, eligibility, initiating-visit, care-plan, assignment, instructions, risk/cadence, and code setup carry into a new month. Actions, communication, coverage review, time/device results, monthly completion, provider review, and billing release start incomplete. Safe to re-run — it won't duplicate rows or overwrite work already entered in an existing row.")) return;
+function monthLabel(month){
+  var match=String(month||"").match(/^(\d{4})-(\d{2})$/);
+  if(!match)return String(month||"");
+  return new Date(Number(match[1]),Number(match[2])-1,1).toLocaleDateString([],{month:"long",year:"numeric"});
+}
+
+async function importNow(month){
+  var end = /^\d{4}-\d{2}$/.test(String(month||"")) ? month : (document.getElementById("windowEnd").value||todayISO()).slice(0,7);
+  if(!confirm("Prepare "+monthLabel(end)+" enrolled care-management rows from cumulative program enrollment, the protected Patient Registry, and Population Health?\n\nConsent, eligibility, initiating-visit, care-plan, assignment, instructions, risk/cadence, and code setup carry into a new month. Actions, communication, coverage review, time/device results, monthly completion, provider review, and billing release start incomplete. Safe to re-run — it won't duplicate rows or overwrite work already entered in an existing row.")) return;
   var btn = document.getElementById("importBtn");
   btn.disabled = true; btn.textContent = "Importing…";
-  var end = (document.getElementById("windowEnd").value||todayISO()).slice(0,7);
   var res = await api("care-log-import", { confirm:true, month:end });
   btn.disabled = false; btn.textContent = "⟳ Run monthly import";
   if(res.status===401){ gate("Your session expired — sign in to crewOS again."); return; }
