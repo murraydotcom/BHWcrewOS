@@ -123,7 +123,7 @@ td select{width:100%;min-width:90px}
       <label class="batch-review"><input id="batchReviewConfirmed" type="checkbox"><span>I reviewed each included patient, payer/member ID, coverage, diagnosis, provider, service date, place of service, code pairing, charge, documentation, and overlap rules against the source record and current payer requirements.</span></label>
       <div class="batch-export-status" id="batchExportStatus"></div>
     </div>
-    <div class="dialog-actions batch-actions"><button class="btn sec" type="button" onclick="exportBillingExceptions()">Export exceptions</button><span class="spacer"></span><button class="btn sec" type="button" onclick="closeBillingBatch()">Close</button><button class="btn" id="batchExportButton" type="button" onclick="exportBillingReady()">Export ready claim-entry CSV</button></div>
+    <div class="dialog-actions batch-actions"><button class="btn sec" type="button" onclick="exportBillingExceptions()">Export exceptions</button><button class="btn sec" type="button" onclick="exportCharmEntrySheet()" title="All monthly programs: APCM, CCM, PCM, BHI, CoCM, CHI/PIN, RPM and RTM">Charm entry sheet (all programs)</button><span class="spacer"></span><button class="btn sec" type="button" onclick="closeBillingBatch()">Close</button><button class="btn" id="batchExportButton" type="button" onclick="exportBillingReady()">Export ready claim-entry CSV</button></div>
   </div>
 </div>
 
@@ -789,6 +789,27 @@ function monthLabel(month){
   var match=String(month||"").match(/^(\d{4})-(\d{2})$/);
   if(!match)return String(month||"");
   return new Date(Number(match[1]),Number(match[2])-1,1).toLocaleDateString([],{month:"long",year:"numeric"});
+}
+
+var CHARM_PACKET_MODULE = null;
+async function exportCharmEntrySheet(){
+  if(!BILLING_BATCH)return;
+  var status=reqEl("batchExportStatus");
+  if(!reqEl("batchReviewConfirmed").checked){status.textContent="Check the review box first. The Charm entry sheet uses the same reviewed month.";return;}
+  if(!CHARM_PACKET_MODULE)CHARM_PACKET_MODULE=await import("/engine/care-charm-packet.mjs");
+  var settings=collectBillingBatchSettings();
+  var batch=CHARM_PACKET_MODULE.buildCharmEntryPackets(BILLING_BATCH_ENTRIES,{
+    serviceMonth:BILLING_BATCH.serviceMonth,
+    dateOfService:settings.serviceDate,
+    renderingProviderName:settings.billingProviderName,
+    renderingProviderNpi:settings.billingProviderNpi
+  });
+  if(batch.setupHolds.length){status.textContent="Cannot build the Charm entry sheet: "+batch.setupHolds.join(" · ");return;}
+  var csv=CHARM_PACKET_MODULE.charmEntryCsv(batch);
+  if(!csv){status.textContent="No monthly care-management rows were found for "+batch.serviceMonth+".";return;}
+  persistBillingBatchSettings(settings);
+  downloadBillingCsv("charm-care-management-entry-"+batch.serviceMonth+".csv",csv);
+  status.textContent="Charm entry sheet: "+batch.summary.ready+" patient"+(batch.summary.ready===1?"":"s")+" ready ("+batch.summary.readyLines+" line"+(batch.summary.readyLines===1?"":"s")+"), "+batch.summary.held+" held with reasons. Date of service "+batch.dateOfService+". Nothing was sent to Charm.";
 }
 
 async function importNow(month){
