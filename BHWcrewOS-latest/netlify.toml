@@ -29,3 +29,8 @@
     X-Robots-Tag = "noindex, nofollow"
     X-Frame-Options = "SAMEORIGIN"
     Referrer-Policy = "no-referrer"
+
+# Prepare each month's care-management log rows automatically (06:00 Eastern
+# standard time on the 1st-3rd). Re-runs only add missing rows.
+[functions."care-log-monthly"]
+  schedule = "0 11 1-3 * *"
