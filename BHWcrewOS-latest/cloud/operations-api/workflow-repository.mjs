@@ -98,6 +98,7 @@ export class FirestoreWorkflowRepository extends FirestoreOperationsRepository {
     this.patientContacts = this.db.collection("patientContacts");
     this.communicationConsents = this.db.collection("communicationConsents");
     this.smsSuppressions = this.db.collection("smsSuppressions");
+    this.careProgramEnrollments = this.db.collection("careProgramEnrollments");
     this.notificationRules = this.db.collection("notificationRules");
     this.patientRequestTeamNotes = this.db.collection(COLLECTIONS.patientRequestTeamNotes);
     this.patientRequestTeamNoteReads = this.db.collection(COLLECTIONS.patientRequestTeamNoteReads);
@@ -499,6 +500,17 @@ export class FirestoreWorkflowRepository extends FirestoreOperationsRepository {
     await this.notificationRules.doc(keyFor(rule.id)).set({ rule, updatedAt: rule.updatedAt, updatedBy: user.sub });
     return rule;
   }
+  // Active care-management enrollments (RPM, CCM, ...) written by the RCM API.
+  // Filters on status alone so no composite index is needed; program is
+  // filtered here. Returns only the fields weekly check-in outreach uses.
+  async listActiveCareProgramEnrollments(programs = []) {
+    const wanted = new Set((Array.isArray(programs) ? programs : []).map((item) => clean(item, 20).toUpperCase()));
+    const snapshot = await this.careProgramEnrollments.where("status", "==", "active").limit(2000).get();
+    return snapshot.docs.map((doc) => doc.data())
+      .filter((record) => !wanted.size || wanted.has(clean(record.program, 20).toUpperCase()))
+      .map((record) => ({ bhwPatientId: clean(record.bhwPatientId, 20), program: clean(record.program, 20), status: clean(record.status, 40) }));
+  }
+
   async recordWorkflowAudit(event) {
     const { bhwPatientId, ...safe } = event;
     await this.auditEvents.doc(crypto.randomUUID()).create({ ...safe, ...(bhwPatientId ? { patientReference: keyFor(bhwPatientId) } : {}) });

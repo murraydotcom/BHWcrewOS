@@ -196,6 +196,7 @@ export function createOperationsApp({
   now = () => new Date(),
   idFactory,
   blueprintTasks = null,
+  checkinOutreach = null,
 } = {}) {
   if (!repository) throw new Error("repository is required");
   const blueprintTaskHandler = createBlueprintTaskHandler({ ...blueprintTasks, environment, now });
@@ -216,6 +217,8 @@ export function createOperationsApp({
           manualSmsEnabled: workflow?.manualSmsEnabled === true,
           medicationSmsEnabled: workflow?.medicationSmsEnabled === true,
           patientContentFreshMinutes: workflow?.patientContentFreshMinutes || 15,
+          weeklyCheckinOutreachEnabled: checkinOutreach?.config?.enabled === true,
+          weeklyCheckinOutreachSyntheticOnly: checkinOutreach ? checkinOutreach.config?.syntheticOnly !== false : true,
         }, cors);
       }
 
@@ -241,6 +244,15 @@ export function createOperationsApp({
       if (url.pathname === "/v1/workflow/dispatch" && request.method === "POST") {
         if (!workflow) throw apiError(503, "workflow_not_configured", "workflow dispatcher is not configured");
         return json(200, await workflow.dispatchDue(request.headers.get("authorization")), cors);
+      }
+      if (url.pathname === "/v1/workflow/weekly-checkins/run" && request.method === "POST") {
+        if (!checkinOutreach) throw apiError(503, "checkin_outreach_not_configured", "weekly check-in outreach is not configured");
+        return json(200, { ok: true, ...await checkinOutreach.run(request.headers.get("authorization")) }, cors);
+      }
+      if (url.pathname === "/v1/weekly-checkins/status" && request.method === "GET") {
+        staffActor(request, environment, now);
+        if (!checkinOutreach) throw apiError(503, "checkin_outreach_not_configured", "weekly check-in outreach is not configured");
+        return json(200, { ok: true, ...await checkinOutreach.status() }, cors);
       }
       if (url.pathname === "/v1/contracts/communication-foundation" && request.method === "GET") {
         staffActor(request, environment, now);

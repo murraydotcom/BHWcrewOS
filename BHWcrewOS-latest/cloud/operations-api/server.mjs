@@ -8,6 +8,7 @@ import { ClinicalContextWorkflowRepository } from "./clinical-context-repository
 import { createDialpadService } from "./dialpad-service.mjs";
 import { createGoogleChatService } from "./google-chat-service.mjs";
 import { createWorkflowService } from "./workflow-service.mjs";
+import { createCheckinOutreachService } from "./checkin-outreach.mjs";
 import { StaffChatRepository } from "./staff-chat.mjs";
 import { createStaffChatApp } from "./staff-chat-app.mjs";
 
@@ -15,9 +16,10 @@ const repository = new ClinicalContextWorkflowRepository();
 const dialpad = createDialpadService();
 const chat = createGoogleChatService();
 const workflow = createWorkflowService(repository, { dialpad, chat });
+const checkinOutreach = createCheckinOutreachService(repository, { dialpad, verifyDispatcher: workflow.verifyDispatcher });
 const blueprintConfig = blueprintTaskConfiguration(process.env);
 const blueprintTasks = blueprintConfig ? { store: createBlueprintTaskStore(new Firestore({projectId:process.env.GOOGLE_CLOUD_PROJECT,databaseId:blueprintConfig.databaseId})), readSource:createBlueprintWorkClient(process.env) } : null;
-const baseApp = createOperationsApp({ repository, workflow, blueprintTasks });
+const baseApp = createOperationsApp({ repository, workflow, blueprintTasks, checkinOutreach });
 const app = createStaffChatApp({ baseApp: createClinicalContextApp({ baseApp, repository }), chat: new StaffChatRepository(repository.db) });
 const port = Number(process.env.PORT || 8080);
 
