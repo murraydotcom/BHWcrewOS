@@ -29,15 +29,21 @@ const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? "").replace(/[&<>\"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[character]));
 const STATUS_OPTIONS = ["active", "prospective", "inactive", "transferred", "deceased"];
 const CONSENT_SOURCES = ["previsit-form", "new-patient-packet"];
-const CARE_API = "https://bhw-medication-api-343692256275.us-east4.run.app";
 const PORTAL_ACCESS_STATUSES = ["not-invited", "approved", "invited", "active", "paused", "revoked"];
+const isProofPreview = location.hostname === "deploy-preview-263--bhwcrewos.netlify.app";
+const PROOF_PREVIEW_PATIENT = {
+  bhwPatientId: "BHW0000",
+  legalFirstName: "Synthetic",
+  legalLastName: "Patient",
+  dateOfBirth: "",
+  patientStatus: "active",
+  coverageStatus: "needs-review",
+};
 
 let client = null;
 let patients = [];
 let selectedId = "";
 let toastTimer;
-let careToken = "";
-let careTokenExpiresAt = 0;
 let registryFormDirty = false;
 let registryRefreshPromise = null;
 let registryLoaded = false;
@@ -241,31 +247,6 @@ function consentSourceLabel(value) {
   return value === "new-patient-packet" ? "New-patient packet" : "Previsit form";
 }
 
-async function getCareToken() {
-  if (careToken && Date.now() < careTokenExpiresAt) return careToken;
-  const crewToken = sessionStorage.getItem("crewos_token") || "";
-  if (!crewToken) throw new Error("CrewHQ session expired. Sign in again.");
-  const response = await fetch("/.netlify/functions/care-cloud-token", {
-    method: "POST",
-    credentials: "same-origin",
-    cache: "no-store",
-    headers: { Authorization: `Bearer ${crewToken}` },
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.token) throw new Error(body.error || "Patient communication history is unavailable.");
-  careToken = body.token;
-  careTokenExpiresAt = Date.now() + Math.max(30, Number(body.expiresIn || 300) - 30) * 1000;
-  return careToken;
-}
-
-async function careRequest(path) {
-  const token = await getCareToken();
-  const response = await fetch(`${CARE_API}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || "Patient communication history is unavailable.");
-  return body;
-}
-
 function communicationStatusLabel(status) {
   return ({ generated: "Generated", sent_recorded: "Recorded sent", opened: "Opened", submitted: "Submitted", expired: "Expired", revoked: "Revoked" })[status] || status || "Unknown";
 }
@@ -284,9 +265,8 @@ async function renderEducationCommunication(bhwPatientId) {
   const panel = $("educationCommunicationPanel");
   if (!panel) return;
   try {
-    const result = await careRequest(`/v1/staff/content-assignments?patientId=${encodeURIComponent(bhwPatientId)}&limit=100`);
+    const assignments = await client.contentAssignments(bhwPatientId, 100);
     if (selectedId !== bhwPatientId || !$("educationCommunicationPanel")) return;
-    const assignments = Array.isArray(result.assignments) ? result.assignments : [];
     const rows = assignments.length ? assignments.map((item) => {
       const sent = item.sentAt ? `Recorded sent ${communicationTime(item.sentAt)} via ${communicationChannelLabel(item.sendChannel)}${item.destinationMasked ? ` to ${item.destinationMasked}` : ""}` : "Not recorded as sent";
       const activity = [item.openedAt ? `Opened ${communicationTime(item.openedAt)}` : "", item.submittedAt ? `Submitted ${communicationTime(item.submittedAt)}` : "", item.revokedAt ? `Revoked ${communicationTime(item.revokedAt)}` : ""].filter(Boolean).join(" · ");
@@ -356,18 +336,92 @@ async function renderPortalAccess(bhwPatientId) {
   const panel = $("portalAccessPanel");
   if (!panel) return;
   try {
-    const result = await client.portalAccess(bhwPatientId);
+    const result = isProofPreview
+      ? {
+        access: {
+          consentStatus: "current",
+          consentedAt: "2026-10-19T14:00:00.000Z",
+          consentEvidenceReference: "SAMPLE-CHART-CONSENT-001",
+        },
+        invitationPreview: { message: "Synthetic BHW0000 preview. Invitations and consent proof storage are disabled." },
+      }
+      : await client.portalAccess(bhwPatientId);
     if (selectedId !== bhwPatientId || !$("portalAccessPanel")) return;
     const access = result.access || {};
+    const previewOnly = isProofPreview;
     const status = PORTAL_ACCESS_STATUSES.includes(access.portalAccessStatus) ? access.portalAccessStatus : "not-invited";
-    const pilotClass = result.organizationPilotEnabled ? "complete" : "warning";
-    panel.innerHTML = `<div class="card-head" style="padding:0 0 12px;border:0"><div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only · proxy and guardian access disabled.</div></div><span class="badge ${pilotClass}">${result.organizationPilotEnabled ? "Organization access on" : "Organization access off"}</span></div><div class="formgrid">${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}${field("dPortalChannel", "Verified invitation channel", access.preferredChannel || "email", "select", ["email", "sms"])}${field("dPortalConsentStatus", "Portal consent", access.consentStatus || "", "select", ["", "current", "revoked"])}${field("dPortalConsentedAt", "Patient consented at", localDateTimeValue(access.consentedAt), "datetime-local")}${field("dPortalConsentEvidence", "Protected consent reference", access.consentEvidenceReference || "")}${field("dPortalDisableReason", "Pause / revoke reason", access.disableReason || "")}</div>${checked("dPortalAllowlisted", access.allowlisted === true)}Personally selected for the adult Primary Care pilot.</span></label>${checked("dPortalContactVerified", false)}I verified the selected email or phone against the current Patient Registry record.</span></label>${checked("dPortalInvitationConfirmed", false)}I confirm the patient invitation was delivered through the verified channel. This records the invitation; it does not send one.</span></label><div class="notice"><b>Invitation preview · not sent</b><br>${esc(result.invitationPreview?.message || "BHW Medical secure patient portal invitation.")}</div><div class="actions"><button class="btn primary" id="savePortalAccess">Save pilot access</button></div><div class="privacy">Current status: ${esc(status)} · ${access.exactContactBound ? "exact contact verified" : "exact contact not verified"}${access.portalInvitedAt ? ` · invited ${esc(new Date(access.portalInvitedAt).toLocaleString())}` : ""}${access.lastAuthenticatedAt ? ` · last authenticated ${esc(new Date(access.lastAuthenticatedAt).toLocaleString())}` : ""}. Clinical details are never included in the invitation.</div>`;
+    const pilotClass = !previewOnly && result.organizationPilotEnabled ? "complete" : "warning";
+    const pilotLabel = previewOnly ? "Preview only" : result.organizationPilotEnabled ? "Organization access on" : "Organization access off";
+    const evidenceReference = access.consentEvidenceReference || "";
+    panel.innerHTML = `
+      <div class="card-head" style="padding:0 0 12px;border:0">
+        <div><h3>Care Connect pilot access</h3><div class="privacy">Adult Primary Care pilot · patient self-access only · proxy and guardian access disabled.</div></div>
+        <span class="badge ${pilotClass}">${pilotLabel}</span>
+      </div>
+      <div class="formgrid">
+        ${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}
+        ${field("dPortalChannel", "Verified invitation channel", access.preferredChannel || "email", "select", ["email", "sms"])}
+        ${field("dPortalConsentStatus", "Portal consent", access.consentStatus || "", "select", ["", "current", "revoked"])}
+        ${field("dPortalConsentedAt", "Original signed date and time", localDateTimeValue(access.consentedAt), "datetime-local")}
+        <div class="field">
+          <label for="dPortalConsentEvidence">Protected consent reference</label>
+          <input id="dPortalConsentEvidence" value="${esc(evidenceReference)}" maxlength="500" autocomplete="off" aria-describedby="portalConsentReferenceHelp">
+          <div class="privacy" id="portalConsentReferenceHelp">Use the protected chart document ID for consent already on file. Mark consent current only after confirming the signed form covers myBHW access. Enter the document ID only.</div>
+          <details>
+            <summary>Attach a consent file (optional)</summary>
+            <label for="dPortalConsentFile">PDF, JPEG, or PNG up to 3 MB</label>
+            <input id="dPortalConsentFile" type="file" accept="application/pdf,image/jpeg,image/png,.pdf,.jpg,.jpeg,.png">
+            <button class="btn" id="uploadPortalConsentEvidence" type="button">Attach and validate proof</button>
+            <div class="privacy" id="portalConsentEvidenceStatus" role="status">An attached file fills in the protected reference above.</div>
+          </details>
+        </div>
+        ${field("dPortalDisableReason", "Pause / revoke reason", access.disableReason || "")}
+      </div>
+      ${checked("dPortalAllowlisted", access.allowlisted === true)}Personally selected for the adult Primary Care pilot.</span></label>
+      ${checked("dPortalContactVerified", false)}I verified the selected email or phone against the current Patient Registry record.</span></label>
+      ${checked("dPortalInvitationConfirmed", false)}I confirm the patient invitation was delivered through the verified channel. This records the invitation; it does not send one.</span></label>
+      <div class="notice"><b>Invitation preview · not sent</b><br>${esc(result.invitationPreview?.message || "BHW Medical secure patient portal invitation.")}</div>
+      <div class="actions"><button class="btn primary" id="savePortalAccess">Save pilot access</button></div>
+      <div class="privacy">Current status: ${esc(status)} · ${access.exactContactBound ? "exact contact verified" : "exact contact not verified"}${access.portalInvitedAt ? ` · invited ${esc(new Date(access.portalInvitedAt).toLocaleString())}` : ""}${access.lastAuthenticatedAt ? ` · last authenticated ${esc(new Date(access.lastAuthenticatedAt).toLocaleString())}` : ""}. Clinical details are never included in the invitation.</div>`;
     $("dPortalStatus").value = status;
     $("dPortalChannel").value = access.preferredChannel || "email";
     $("dPortalConsentStatus").value = access.consentStatus || "";
+    if (previewOnly) {
+      panel.querySelectorAll("input, select, button").forEach((control) => { control.disabled = true; });
+      $("uploadPortalConsentEvidence").textContent = "Preview only — upload disabled";
+      $("portalConsentEvidenceStatus").textContent = "BHW0000 shows how a sample consent reference on file appears.";
+      $("savePortalAccess").textContent = "Preview only — save disabled";
+      return;
+    }
+    $("uploadPortalConsentEvidence").onclick = async () => {
+      const button = $("uploadPortalConsentEvidence");
+      const file = $("dPortalConsentFile").files?.[0];
+      button.disabled = true;
+      button.textContent = "Validating…";
+      try {
+        const uploaded = await client.uploadVerificationEvidence(bhwPatientId, file, "patient-portal-consent");
+        const evidence = uploaded.evidence || {};
+        if (evidence.status !== "verified" || !evidence.evidenceReference) throw new Error("The protected proof did not return a verified reference.");
+        $("dPortalConsentEvidence").value = evidence.evidenceReference;
+        $("dPortalConsentFile").value = "";
+        $("portalConsentEvidenceStatus").textContent = `Validated ${evidence.contentType || "file"} · ${Math.ceil(Number(evidence.byteLength || 0) / 1024)} KB · protected reference ${evidence.evidenceReference}.`;
+        showToast("Consent proof file and protected storage were validated. Confirm the consent meaning, then save pilot access.");
+      } catch (error) {
+        $("portalConsentEvidenceStatus").textContent = error.message || "Consent proof could not be attached.";
+        showToast(error.message || "Consent proof could not be attached.");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Attach and validate proof";
+      }
+    };
     $("savePortalAccess").onclick = async () => {
       const selectedStatus = $("dPortalStatus").value;
       if (selectedStatus === "active" && status !== "active") { showToast("Active status is created only after the patient's first verified sign-in."); return; }
+      const consentReference = $("dPortalConsentEvidence").value.trim();
+      if (!["not-invited", "paused", "revoked"].includes(selectedStatus) && !consentReference) {
+        showToast("Enter the protected reference for the signed consent on file, or attach a consent file.");
+        return;
+      }
       try {
         const saved = await client.savePortalAccess(bhwPatientId, {
           portalAccessStatus: selectedStatus,
@@ -376,7 +430,7 @@ async function renderPortalAccess(bhwPatientId) {
           contactVerificationConfirmed: $("dPortalContactVerified").checked,
           consentStatus: $("dPortalConsentStatus").value,
           consentedAt: $("dPortalConsentedAt").value ? new Date($("dPortalConsentedAt").value).toISOString() : "",
-          consentEvidenceReference: $("dPortalConsentEvidence").value.trim(),
+          consentEvidenceReference: consentReference,
           invitationDeliveryConfirmed: $("dPortalInvitationConfirmed").checked,
           disableReason: $("dPortalDisableReason").value.trim(),
         });
@@ -431,6 +485,11 @@ function renderRows() {
 function renderDetail() {
   const patient = patients.find((item) => item.bhwPatientId === selectedId);
   if (!patient) { $("detail").innerHTML = '<div class="empty">Select a patient to review the master record.</div>'; return; }
+  if (isProofPreview) {
+    $("detail").innerHTML = `<div class="card-head"><h3>${esc(patient.bhwPatientId)} · Synthetic patient</h3></div><div class="detail" id="portalAccessPanel"></div>`;
+    void renderPortalAccess(patient.bhwPatientId);
+    return;
+  }
   const displayedLastName = `${patient.legalLastName}${patient.nameSuffix ? ` ${patient.nameSuffix}` : ""}`;
   $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
   registryFormDirty = false;
@@ -709,10 +768,28 @@ async function initialize() {
   }
 }
 
-initialize();
+function initializeProofPreview() {
+  patients = [PROOF_PREVIEW_PATIENT];
+  selectedId = PROOF_PREVIEW_PATIENT.bhwPatientId;
+  $("search").value = "";
+  $("statusFilter").value = "all";
+  $("insuranceImportCard").hidden = true;
+  $("kpis").hidden = true;
+  document.querySelector(".hero p").textContent = "Review the consent-proof controls using the synthetic BHW0000 record.";
+  document.querySelector(".hero .actions").hidden = true;
+  $("lastRegistrySync").hidden = true;
+  $("cloudStatus").textContent = "Synthetic preview";
+  renderRows();
+  renderDetail();
+}
 
-window.addEventListener("focus", () => { void refreshPatients(); });
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void refreshPatients();
-});
-setInterval(() => { void refreshPatients(); }, 60000);
+if (isProofPreview) {
+  initializeProofPreview();
+} else {
+  void initialize();
+  window.addEventListener("focus", () => { void refreshPatients(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void refreshPatients();
+  });
+  setInterval(() => { void refreshPatients(); }, 60000);
+}

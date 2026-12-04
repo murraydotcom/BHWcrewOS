@@ -282,9 +282,13 @@ test("adult Primary Care portal access is explicit, self-only, consented, and in
     contactVerificationConfirmed: true,
     consentStatus: "current",
     consentedAt: FIXED_NOW,
-    consentEvidenceReference: "synthetic-consent-reference",
+    consentEvidenceReference: "SAMPLE-CHART-CONSENT-001",
   }, { patient, actor, verifiedContactReference: "synthetic-exact-contact-reference", now: new Date(FIXED_NOW) });
   assert.equal(approved.accessType, "self");
+  assert.equal(approved.consentEvidenceReference, "SAMPLE-CHART-CONSENT-001");
+  assert.throws(() => sanitizePatientPortalAccess({ ...approved, consentEvidenceReference: "" }, {
+    patient, existing: approved, actor, now: new Date(FIXED_NOW),
+  }), /current portal consent/);
   assert.equal(approved.proxyAccessAllowed, false);
   assert.deepEqual(approved.programs, ["primary"]);
   assert.equal(evaluatePatientPortalAccess(approved, patient, "email", new Date(FIXED_NOW), "synthetic-exact-contact-reference").eligible, false);
@@ -292,10 +296,10 @@ test("adult Primary Care portal access is explicit, self-only, consented, and in
     patient, existing: approved, actor, now: new Date(FIXED_NOW),
   }), /confirm the invitation/);
   const invited = sanitizePatientPortalAccess({
-    ...approved,
     portalAccessStatus: "invited",
     invitationDeliveryConfirmed: true,
   }, { patient, existing: approved, actor, now: new Date(FIXED_NOW) });
+  assert.equal(invited.consentEvidenceReference, approved.consentEvidenceReference);
   assert.equal(evaluatePatientPortalAccess(invited, patient, "email", new Date(FIXED_NOW), "synthetic-exact-contact-reference").eligible, true);
   assert.equal(evaluatePatientPortalAccess(invited, patient, "email", new Date(FIXED_NOW), "different-contact-reference").reason, "contact-not-verified");
   assert.equal(evaluatePatientPortalAccess(invited, patient, "sms", new Date(FIXED_NOW), "synthetic-exact-contact-reference").reason, "verified-channel-mismatch");
