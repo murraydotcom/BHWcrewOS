@@ -346,7 +346,7 @@ function normalizeAnalysis(value = {}) {
   const sourceReferences = list(reviewValue.sourceReferences, 40, (item) => {
     const title = text(item?.title, 240);
     if (!title) return null;
-    return { title, author: text(item?.author, 160), year: text(item?.year, 20), pages: text(item?.pages, 120), role: text(item?.role, 500), url: /^https:\/\/anapatterns\.org\/view_pattern\.php\?pattern=\d+$/.test(item?.url || "") ? item.url : "" };
+    return { title, author: text(item?.author, 160), year: text(item?.year, 20), pages: text(item?.pages, 120), role: text(item?.role, 500), url: (/^https:\/\/anapatterns\.org\/view_pattern\.php\?pattern=\d+$/.test(item?.url || "") || ["https://www.labcorp.com/tests/340897/ana-by-ifa-reflex-to-9-biomarker-profile-dsdna-rnp-sm-ss-a-ss-b-scl-70-chromatin-jo-1-centromere-b-by-multiplex-immunoassay?letter=D","https://www.labcorp.com/tests/164947/ana-by-ifa-reflex-to-titer-and-pattern"].includes(item?.url)) ? item.url : "" };
   });
   if (supplementalGuideUsed && !sourceReferences.some((item) => item.title === SUPPLEMENTAL_GUIDE_TITLE)) {
     sourceReferences.push({ title: SUPPLEMENTAL_GUIDE_TITLE, author: "Dicken Weatherby, N.D.", year: "2022", pages: "p. 1; pp. 5–25", role: "Supplemental practitioner guide; attributed context and clinician source navigation only, not validated diagnostic criteria or an automatic treatment protocol." });
@@ -474,9 +474,9 @@ exports.handler = async (event) => {
     analysis.review.sourceGaps = analysis.review.sourceGaps.filter((item) => !/AC-specific ICAP/i.test(item));
     const icapReview = ICAP.review(analysis.anaPatterns);
     // Derive new saved associations server-side; do not rewrite historical reviews.
-    analysis.review.sourceSupportedContext = analysis.review.sourceSupportedContext.filter((item) => !/^ICAP /.test(item));
+    analysis.review.sourceSupportedContext = analysis.review.sourceSupportedContext.filter((item) => !/^(ICAP|Labcorp) /.test(item));
     analysis.review.sourceSupportedContext.push(...ICAP.context(icapReview));
-    analysis.review.sourceReferences = analysis.review.sourceReferences.filter((item) => !/^ICAP /.test(item.title));
+    analysis.review.sourceReferences = analysis.review.sourceReferences.filter((item) => !/^(ICAP|Labcorp) /.test(item.title));
     analysis.review.sourceReferences.push(...ICAP.references(icapReview));
     analysis.review.sourceGaps = [...new Set([...analysis.review.sourceGaps, ...icapReview.filter((item) => !item.sourceUrl).map((item) => `${item.code}: ${item.limitation}`)])];
     const submittedAt = new Date().toISOString();
