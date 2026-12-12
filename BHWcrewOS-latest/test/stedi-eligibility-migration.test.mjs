@@ -317,3 +317,22 @@ test("a batch reports failed checks separately instead of counting them as check
   assert.match(body.firstReason, /Billing in the Stedi portal/);
   assert.doesNotMatch(JSON.stringify(body.summary) + body.firstReason, /1EG4TE5MK73|1950-01-02/);
 });
+
+test("a batch includes Medicare patients whose payer is written out in full", async () => {
+  const fullPayer = { ...syntheticPatient, bhwPatientId: "BHWTEST2", primaryPayer: "Medicare Part B of Maryland" };
+  const noMbi = { ...syntheticPatient, bhwPatientId: "BHWTEST3", medicareMbi: "" };
+  const inactive = { ...syntheticPatient, bhwPatientId: "BHWTEST4", patientStatus: "Inactive" };
+  const synthetic = { ...syntheticPatient, bhwPatientId: "BHW0000" };
+  const harness = await loadHarness({
+    response: { plans: [{ benefits: { statuses: [{ status: "ACTIVE_COVERAGE", service: { system: "STC", value: "30" } }] } }] },
+    patients: [fullPayer, noMbi, inactive, synthetic],
+  });
+  const result = await harness.handler({
+    httpMethod: "POST",
+    headers: { "x-nf-client-connection-ip": "192.0.2.44" },
+    body: JSON.stringify({ action: "batch", offset: 0 }),
+  });
+  const body = JSON.parse(result.body);
+  assert.equal(body.total, 1);
+  assert.equal(harness.httpCalls.length, 1);
+});

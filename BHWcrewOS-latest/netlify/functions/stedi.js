@@ -161,6 +161,14 @@ function shapePatient(patient) {
   };
 }
 
+// The batch checks every active patient with a valid MBI on file. The MBI only
+// resolves from the registry's Medicare MBI field or a Medicare coverage record,
+// so the payer label (for example "Medicare Part B of Maryland") no longer
+// decides who is checked.
+function isBatchTarget(p) {
+  return p.id !== "BHW0000" && Boolean(p.mbi) && !/deceased|inactive|archived|converted/i.test(p.status);
+}
+
 function parse271(r) {
   const out = { active: null, planType: "Unknown", maName: "", awvLast: null, awvNext: null, awvEligibleNow: false,
                 services: [], deductible: "", note: "" };
@@ -380,8 +388,7 @@ exports.handler = async (event) => {
     if (b.action === "batch") {
       const offset = b.offset || 0;
       if(!Number.isSafeInteger(offset)||offset<0)return json(400,{error:'Invalid batch position.'});
-      const targets = (await listCloudPatients(session)).map(shapePatient).filter((p) =>
-        p.id !== "BHW0000" && ["Medicare", "Medicare + Medicaid"].includes(p.insurance) && p.mbi && !/deceased|inactive|archived|converted/i.test(p.status));
+      const targets = (await listCloudPatients(session)).map(shapePatient).filter(isBatchTarget);
       const slice = targets.slice(offset, offset + 4);
       const results = [];
       const deadline=Date.now()+42000;
