@@ -370,7 +370,15 @@ exports.handler = async (event) => {
         }
         if (b.status) {
           payload.status = b.status;
-          if (b.status === "Completed") payload.review = "Pending Review";
+          if (b.status === "Completed") {
+            // The HRA is a required AWV element, so an AWV cannot be marked
+            // Completed (and sent for signature) until step 1 is complete.
+            const steps = payload.steps || current?.steps || [];
+            if (steps[0] !== "Complete") {
+              return json(400, { error: "Finish step 1 (Health Risk Assessment) before marking this AWV completed." });
+            }
+            payload.review = "Pending Review";
+          }
         }
         if (b.notes !== undefined) payload.providerNote = b.notes;
         if (current) {
@@ -383,6 +391,13 @@ exports.handler = async (event) => {
         }
         if (!b.patientId) return json(400, { error: "Pick a patient to start an AWV" });
         const patient = await requireCloudPatient(b.patientId, session);
+        // One open AWV per patient: starting again resumes the open one instead
+        // of creating a duplicate encounter.
+        const existing = await cloudRequest(`/v1/wellness-visits?bhwPatientId=${encodeURIComponent(patient.bhwPatientId)}`, { actor: session });
+        const open = (existing.visits || []).find((visit) => visit.bhwPatientId === patient.bhwPatientId && visit.status === "In Progress" && !visit.archivedAt);
+        if (open) {
+          return json(409, { error: "This patient already has an AWV in progress. Resume it from the AWV card.", existingId: open.id });
+        }
         const result = await cloudRequest(`/v1/patients/${encodeURIComponent(patient.bhwPatientId)}/wellness-visits`, {
           actor: session,
           method: "POST",
