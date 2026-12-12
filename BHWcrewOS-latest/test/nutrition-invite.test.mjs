@@ -150,3 +150,98 @@ test("the request's Blobs access is connected before the store opens", async () 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(order, ["synthetic-blobs-context", "store"]);
 });
+
+// ---- Real patients that staff pick ----
+
+const REAL_ENV = { ...LIVE_ENV, NUTRITION_INVITE_REAL_PATIENTS_ENABLED: "true", URL: "https://crew.example.test" };
+const REGISTRY = "https://crew.example.test/.netlify/functions/patient-registry";
+const syntheticRealPatient = { bhwPatientId: "BHW9001", legalFirstName: "Synthetic", legalLastName: "Picked", email: "picked@example.test" };
+
+function realFetch({ patient = syntheticRealPatient, access = { portalAccessStatus: "invited", consentStatus: "current", preferredChannel: "email" }, registryStatus = 200 } = {}) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (url === REGISTRY) {
+      const body = JSON.parse(init.body);
+      if (registryStatus !== 200) return { ok: false, status: registryStatus, json: async () => ({}) };
+      if (body.action === "list") return { ok: true, status: 200, json: async () => ({ patients: patient ? [patient] : [] }) };
+      if (body.action === "portal-access") return { ok: true, status: 200, json: async () => ({ access }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ sourceTrackingId: "track-real" }) };
+  };
+  return { calls, fetchImpl };
+}
+
+const realBase = { action: "create", patientId: "BHW9001", hours: 72 };
+const staffHeaders = { authorization: "Bearer synthetic-crew-token" };
+
+test("real patients stay off until the switch is on", async () => {
+  const { calls, fetchImpl } = realFetch();
+  const { run } = load({ env: LIVE_ENV, fetchImpl });
+  const res = await run({ ...realBase, send: true }, staffHeaders);
+  assert.equal(res.status, 403);
+  assert.equal(calls.length, 0);
+});
+
+test("a picked patient's preview uses the registry address, not one from the page", async () => {
+  const { calls, fetchImpl } = realFetch();
+  const { run } = load({ env: REAL_ENV, fetchImpl });
+  const res = await run({ ...realBase, recipient: "someone-else@example.test" }, staffHeaders);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.sent, false);
+  assert.equal(res.body.recipient, "picked@example.test");
+  assert.deepEqual(res.body.pauboxPayload.data.message.recipients, ["picked@example.test"]);
+  assert.equal(calls[0].init.headers.Authorization, "Bearer synthetic-crew-token");
+  assert.ok(calls.every((call) => call.url === REGISTRY), "a preview never reaches Paubox");
+});
+
+test("a picked patient's send needs the previewed address confirmed", async () => {
+  const { calls, fetchImpl } = realFetch();
+  const { run, store } = load({ env: REAL_ENV, fetchImpl });
+  const unconfirmed = await run({ ...realBase, send: true }, staffHeaders);
+  assert.equal(unconfirmed.body.sent, false);
+  assert.match(unconfirmed.body.reason, /Preview the email first/);
+
+  const sent = await run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.sent, true);
+  assert.equal(sent.body.invite.patientId, "BHW9001");
+  const paubox = calls.filter((call) => call.url !== REGISTRY);
+  assert.equal(paubox.length, 1);
+  const text = JSON.parse(paubox[0].init.body).data.message.content["text/plain"];
+  assert.doesNotMatch(text, /Synthetic|Picked|BHW9001|nutrition/i);
+  const stored = [...store.data.values()].find((record) => record.status === "sent");
+  assert.equal(stored.patientId, "BHW9001");
+  assert.equal(JSON.stringify(stored).includes("picked@example.test"), false);
+});
+
+test("a picked patient needs an email on file and mybhw.com access that can open the link", async () => {
+  const noEmail = realFetch({ patient: { ...syntheticRealPatient, email: "" } });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: noEmail.fetchImpl }).run(realBase, staffHeaders)).status, 400);
+
+  const notInvited = realFetch({ access: { portalAccessStatus: "not-invited", consentStatus: "current" } });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: notInvited.fetchImpl }).run(realBase, staffHeaders)).status, 409);
+
+  const noConsent = realFetch({ access: { portalAccessStatus: "active", consentStatus: "revoked" } });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: noConsent.fetchImpl }).run(realBase, staffHeaders)).status, 409);
+
+  const text = realFetch({ access: { portalAccessStatus: "active", consentStatus: "current", preferredChannel: "sms" } });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: text.fetchImpl }).run(realBase, staffHeaders)).status, 409);
+
+  const missing = realFetch({ patient: null });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: missing.fetchImpl }).run(realBase, staffHeaders)).status, 404);
+
+  const down = realFetch({ registryStatus: 500 });
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: down.fetchImpl }).run(realBase, staffHeaders)).status, 502);
+
+  const bad = realFetch();
+  assert.equal((await load({ env: REAL_ENV, fetchImpl: bad.fetchImpl }).run({ ...realBase, patientId: "SYN-0001" }, staffHeaders)).status, 400);
+});
+
+test("BHW0000 keeps the test recipient list", async () => {
+  const { fetchImpl } = realFetch();
+  const { run } = load({ env: REAL_ENV, fetchImpl });
+  const res = await run({ ...base, recipient: "not-on-list@example.test", send: true });
+  assert.equal(res.body.sent, false);
+  assert.match(res.body.reason, /test recipient list/);
+});

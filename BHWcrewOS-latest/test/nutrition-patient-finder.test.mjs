@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { matchPatients, patientDisplayName, questionnaireHref, renderPatientMatches } from "../provider/nutrition-patient-finder.mjs";
+import { matchPatients, patientDisplayName, questionnaireHref, renderInvitePanel, renderPatientMatches } from "../provider/nutrition-patient-finder.mjs";
 
 const patients = [
   { bhwPatientId: "BHW0000", legalFirstName: "Alex", legalLastName: "Rivera", dateOfBirth: "1984-05-14", patientStatus: "active" },
@@ -35,16 +35,33 @@ test("only the test patient can be used inside the studio, and names are escaped
   const html = renderPatientMatches(matchPatients(patients, "riv"), "riv");
   assert.match(html, /data-studio-patient="BHW0000"/);
   assert.doesNotMatch(html, /data-studio-patient="BHW9001"/);
+  assert.match(html, /data-email-patient="BHW9001"/);
+  assert.doesNotMatch(html, /data-email-patient="BHW0000"/);
   assert.match(html, /nutrition-intelligence\.html\?patient=BHW9001/);
   const risky = renderPatientMatches([{ bhwPatientId: "BHW9003", legalLastName: "<img src=x>", legalFirstName: "A" }], "a");
   assert.doesNotMatch(risky, /<img/);
   assert.match(renderPatientMatches([], "zzz"), /No patient matches/);
 });
 
-test("the studio page shows the name search and keeps invites on BHW0000", async () => {
+test("the studio page shows the name search and the email panel", async () => {
   const html = await readFile(new URL("../provider/nutrition-plan-studio.html", import.meta.url), "utf8");
   assert.match(html, /id="finder-search"/);
+  assert.match(html, /id="finder-invite"/);
   assert.match(html, /mountNutritionPatientFinder/);
-  assert.match(html, /Email invites stay limited to BHW0000 for now/);
-  assert.match(html, /pt\.id !== "BHW0000"/);
+});
+
+test("the email panel previews first and sends only to the previewed address", () => {
+  const start = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam" });
+  assert.match(start, /data-invite-preview/);
+  assert.doesNotMatch(start, /data-invite-send/);
+  const preview = renderInvitePanel({
+    patientId: "BHW9001", name: "Rivers, Sam",
+    preview: { recipient: "sam@example.test", reason: "Preview only. Nothing was sent.", pauboxPayload: { data: { message: { content: { "text/plain": "Hi,\nOpen it here: <link>" } } } } },
+  });
+  assert.match(preview, /To: <b>sam@example\.test<\/b>/);
+  assert.match(preview, /Send to sam@example\.test/);
+  assert.match(preview, /&lt;link&gt;/);
+  assert.doesNotMatch(preview, /alert-warn/);
+  const done = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", result: { recipient: "sam@example.test", invite: { expiresAt: "2026-12-15T14:00:00Z" } } });
+  assert.match(done, /Sent to sam@example\.test/);
 });
