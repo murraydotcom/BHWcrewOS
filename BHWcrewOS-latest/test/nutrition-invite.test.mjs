@@ -129,3 +129,24 @@ test("the mybhw.com check stays closed until its secret is set", async () => {
   const { run } = load({ env: LIVE_ENV });
   assert.equal((await run({ action: "check", token: "x".repeat(43) })).status, 503);
 });
+
+test("the request's Blobs access is connected before the store opens", async () => {
+  require.cache[libPath] = {
+    id: libPath, filename: libPath, loaded: true,
+    exports: {
+      getSession: () => ({ staffId: "synthetic-staff" }),
+      json: (statusCode, body) => ({ statusCode, body: JSON.stringify(body) }),
+    },
+  };
+  delete require.cache[handlerPath];
+  const order = [];
+  const store = memoryStore();
+  const handler = require(handlerPath).makeHandler({
+    storeFactory: () => { order.push("store"); return store; },
+    connect: (event) => order.push(event.blobs),
+    env: {},
+  });
+  const res = await handler({ httpMethod: "POST", headers: {}, blobs: "synthetic-blobs-context", body: JSON.stringify({ ...base }) });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(order, ["synthetic-blobs-context", "store"]);
+});

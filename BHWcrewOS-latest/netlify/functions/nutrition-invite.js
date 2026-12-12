@@ -29,7 +29,16 @@ function secretMatches(given, expected) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fetch(...args), env = process.env } = {}) {
+// Classic (event, context) functions get their Blobs access from the request
+// itself, so it has to be connected before getStore() will work.
+function connectBlobs(event) {
+  try {
+    const { connectLambda } = require("@netlify/blobs");
+    if (event && event.blobs) connectLambda(event);
+  } catch { /* falls through to explicit siteID/token config */ }
+}
+
+function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fetch(...args), env = process.env, connect = connectBlobs } = {}) {
   return async (event) => {
     if (event.httpMethod !== "POST") return json(405, { error: "Use POST." });
     let input;
@@ -47,7 +56,7 @@ function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fet
     if (action !== "check" && !session) return json(401, { error: "Sign in to CrewOS first." });
 
     let store;
-    try { store = storeFactory(); } catch {
+    try { connect(event); store = storeFactory(); } catch {
       return json(503, { error: "Invite storage isn't available, so no link was made." });
     }
 
