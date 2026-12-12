@@ -520,6 +520,8 @@
       .finder-results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
     .finder-results li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid rgba(0,0,0,.12);border-radius:10px}
     .finder-results .btn-row{margin:0}
+    .finder-invite{margin-top:14px;padding:12px;border:1px solid rgba(0,0,0,.12);border-radius:10px}
+    .finder-email{white-space:pre-wrap;font:inherit;font-size:13px;padding:10px;border-radius:8px;background:rgba(0,0,0,.04)}
 </style>
 </head>
 <body>
@@ -609,11 +611,12 @@
       <!-- Find a real patient by name (in office) -->
       <div class="card kintsugi-accent" id="finder-card">
         <h2>Find a patient by name</h2>
-        <span class="hint">For patients doing the nutrition questionnaire in the office. Type part of a name, a BHW ID or a birth date, then start the questionnaire. Answers save to the patient's Health Core record. Email invites stay limited to BHW0000 for now.</span>
+        <span class="hint">Type part of a name, a BHW ID or a birth date. Start the questionnaire here in the office, or email it to a patient you pick. Answers save to the patient's Health Core record.</span>
         <label for="finder-search">Patient</label>
         <input type="search" id="finder-search" autocomplete="off" placeholder="e.g., Rivera or BHW0000" />
         <div id="finder-status" class="hint" role="status" aria-live="polite"></div>
         <div id="finder-results"></div>
+        <div id="finder-invite" class="finder-invite" hidden></div>
       </div>
 
       <div class="grid-2">

@@ -8,12 +8,19 @@
 //   status  -> read the bounded record
 //   check   -> server-to-server lookup for mybhw.com (shared secret, fails closed)
 //
-// Test lock: only the synthetic patient BHW0000 can be invited, and a real send
-// goes only to addresses listed in NUTRITION_INVITE_TEST_RECIPIENTS. Real-patient
-// invites need the Patient Registry contact lookup from #242 and are refused here.
+// BHW0000 stays a test patient: a real send goes only to addresses listed in
+// NUTRITION_INVITE_TEST_RECIPIENTS.
+//
+// A real patient that staff pick (BHW####) can be invited only when
+// NUTRITION_INVITE_REAL_PATIENTS_ENABLED is "true". The email address then comes
+// from the Patient Registry on the server, never from the page, and the patient's
+// mybhw.com access has to be approved, invited or active with current consent,
+// so the link can open after they sign in.
 const crypto = require("crypto");
 
 const TEST_PATIENT_ID = "BHW0000";
+const REAL_PATIENT_PATTERN = /^BHW\d{4}$/;
+const OPENABLE_PORTAL_STATUSES = new Set(["approved", "invited", "active"]);
 const DEFAULT_PAUBOX_URL = "https://api.paubox.com/v1/email/messages";
 const PORTAL_BASE = "https://mybhw.com/patient";
 const ALLOWED_HOURS = new Set([24, 72, 168]);
@@ -121,25 +128,59 @@ async function postPaubox(env, payload, inviteId, fetchImpl) {
   return body.sourceTrackingId || null;
 }
 
-async function createInvite({ session, input, env, store, fetchImpl, now = () => new Date() }) {
-  const patientId = String(input.patientId || "").trim();
-  if (patientId !== TEST_PATIENT_ID) {
-    throw new InviteError(403, "Invites are limited to the test patient BHW0000 until the Patient Registry contact lookup is connected.");
+// Looks the patient up in the Patient Registry and checks their mybhw.com access.
+// Returns the address on file; refuses when the link couldn't open for them.
+async function realPatientRecipient(patientId, lookupPatient) {
+  if (typeof lookupPatient !== "function") throw new InviteError(503, "The Patient Registry lookup isn't available, so nothing was sent.");
+  let found;
+  try {
+    found = await lookupPatient(patientId);
+  } catch (error) {
+    if (error instanceof InviteError) throw error;
+    throw new InviteError(502, "The Patient Registry didn't answer, so nothing was sent.");
+  }
+  if (!found || !found.patient) throw new InviteError(404, "That patient isn't in the Patient Registry.");
+  const email = String(found.patient.email || "").trim();
+  if (!EMAIL_PATTERN.test(email)) throw new InviteError(400, "There's no usable email for this patient in the Patient Registry. Add it there first.");
+  const access = found.access || {};
+  const status = String(access.portalAccessStatus || "not-invited");
+  if (!OPENABLE_PORTAL_STATUSES.has(status) || access.consentStatus !== "current") {
+    throw new InviteError(409, "This patient's mybhw.com access isn't turned on yet, so the link couldn't open for them. Set it up in the Patient Registry first.");
+  }
+  if (access.preferredChannel && access.preferredChannel !== "email") {
+    throw new InviteError(409, "This patient's mybhw.com sign-in is set to text, not email. Change it in the Patient Registry to email them.");
+  }
+  return email;
+}
+
+async function createInvite({ session, input, env, store, fetchImpl, lookupPatient, now = () => new Date() }) {
+  const patientId = String(input.patientId || "").trim().toUpperCase();
+  const isTestPatient = patientId === TEST_PATIENT_ID;
+  if (!isTestPatient) {
+    if (!REAL_PATIENT_PATTERN.test(patientId)) throw new InviteError(400, "Pick a patient with a BHW#### ID.");
+    if (!envFlag(env, "NUTRITION_INVITE_REAL_PATIENTS_ENABLED")) {
+      throw new InviteError(403, "Invites to real patients are switched off (NUTRITION_INVITE_REAL_PATIENTS_ENABLED). Nothing was sent.");
+    }
   }
   const hours = Number(input.hours);
   if (!ALLOWED_HOURS.has(hours)) throw new InviteError(400, "Choose a link length of 24 hours, 72 hours, or 7 days.");
-  const recipient = String(input.recipient || "").trim();
+  const recipient = isTestPatient
+    ? String(input.recipient || "").trim()
+    : await realPatientRecipient(patientId, lookupPatient);
   if (!EMAIL_PATTERN.test(recipient)) throw new InviteError(400, "The recipient email doesn't look right.");
 
   const wantsSend = input.send === true;
   const sendEnabled = envFlag(env, "NUTRITION_INVITE_SEND_ENABLED");
   const configured = Boolean(env.PAUBOX_API_KEY && env.PAUBOX_FROM);
-  const allowedRecipient = testRecipients(env).has(recipient.toLowerCase());
+  const allowedRecipient = !isTestPatient || testRecipients(env).has(recipient.toLowerCase());
   let dryRunReason = "";
   if (!wantsSend) dryRunReason = "Preview only. Nothing was sent.";
   else if (!sendEnabled) dryRunReason = "Sending is switched off (NUTRITION_INVITE_SEND_ENABLED). Nothing was sent.";
   else if (!configured) dryRunReason = "Paubox isn't set up on the server yet (PAUBOX_API_KEY, PAUBOX_FROM). Nothing was sent.";
   else if (!allowedRecipient) dryRunReason = "That address isn't on the test recipient list (NUTRITION_INVITE_TEST_RECIPIENTS). Nothing was sent.";
+  else if (!isTestPatient && String(input.confirmRecipient || "").trim().toLowerCase() !== recipient.toLowerCase()) {
+    dryRunReason = "Preview the email first, then send to the address it shows. Nothing was sent.";
+  }
 
   const created = now();
   const expiresAt = new Date(created.getTime() + hours * 3600 * 1000);
@@ -163,7 +204,7 @@ async function createInvite({ session, input, env, store, fetchImpl, now = () =>
   await store.setJSON(tokenKey(token), record);
 
   if (dryRunReason) {
-    return { sent: false, reason: dryRunReason, portalUrl, invite: publicRecord(record), pauboxPayload: payload };
+    return { sent: false, reason: dryRunReason, recipient, portalUrl, invite: publicRecord(record), pauboxPayload: payload };
   }
 
   let trackingId;
@@ -178,7 +219,7 @@ async function createInvite({ session, input, env, store, fetchImpl, now = () =>
   record.sentAt = new Date().toISOString();
   record.pauboxTrackingId = trackingId;
   await store.setJSON(tokenKey(token), record);
-  return { sent: true, portalUrl, invite: publicRecord(record), pauboxTrackingId: trackingId };
+  return { sent: true, recipient, portalUrl, invite: publicRecord(record), pauboxTrackingId: trackingId };
 }
 
 async function revokeInvite({ input, store, session }) {

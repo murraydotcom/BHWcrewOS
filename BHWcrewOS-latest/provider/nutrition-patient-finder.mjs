@@ -53,12 +53,42 @@ export function renderPatientMatches(matches, query) {
     const status = patient.patientStatus ? ` · ${esc(patient.patientStatus)}` : "";
     const studio = isTest
       ? `<button type="button" class="btn btn-secondary" data-studio-patient="${esc(id)}">Use in this studio</button>`
-      : "";
+      : `<button type="button" class="btn btn-secondary" data-email-patient="${esc(id)}" data-patient-name="${esc(patientDisplayName(patient))}">Email the questionnaire</button>`;
     return `<li><div><b>${esc(patientDisplayName(patient))}</b><div class="hint">${esc(id)} · DOB ${esc(patient.dateOfBirth || "not recorded")}${status}</div></div><div class="btn-row"><a class="btn" href="${esc(questionnaireHref(id))}">Start the questionnaire</a>${studio}</div></li>`;
   }).join("")}</ul>`;
 }
 
-export function mountNutritionPatientFinder({ root = document, clientFactory = createPatientRegistryClient, onUseInStudio } = {}) {
+const LINK_LENGTHS = [[24, "24 hours"], [72, "72 hours"], [168, "7 days"]];
+
+export function renderInvitePanel({ patientId, name, hours = 72, preview = null, result = null, error = "" }) {
+  const lengths = LINK_LENGTHS.map(([value, text]) => `<option value="${value}"${value === hours ? " selected" : ""}>${text}</option>`).join("");
+  const head = `<h3>Email the questionnaire to ${esc(name)} (${esc(patientId)})</h3>`;
+  if (result) {
+    return `${head}<div class="alert alert-info">Sent to ${esc(result.recipient)} through Paubox. The link works until ${esc(new Date(result.invite?.expiresAt).toLocaleString())}.</div>`;
+  }
+  const errorBox = error ? `<div class="alert alert-danger">${esc(error)}</div>` : "";
+  const controls = `<label for="finder-invite-hours">Link works for</label><select id="finder-invite-hours">${lengths}</select>`;
+  if (!preview) {
+    return `${head}<span class="hint">The address comes from the Patient Registry. You see the email before anything goes out.</span>${controls}${errorBox}<div class="btn-row"><button type="button" class="btn" data-invite-preview>Preview the email</button><button type="button" class="btn btn-secondary" data-invite-close>Cancel</button></div>`;
+  }
+  const text = preview.pauboxPayload?.data?.message?.content?.["text/plain"] || "";
+  const note = preview.reason && !/^Preview only/.test(preview.reason) ? `<div class="alert alert-warn">${esc(preview.reason)}</div>` : "";
+  return `${head}<div class="hint">To: <b>${esc(preview.recipient)}</b></div><pre class="finder-email">${esc(text)}</pre>${note}${controls}${errorBox}<div class="btn-row"><button type="button" class="btn" data-invite-send>Send to ${esc(preview.recipient)}</button><button type="button" class="btn btn-secondary" data-invite-close>Cancel</button></div>`;
+}
+
+async function inviteRequest(body, fetchImpl = fetch, storage = globalThis.sessionStorage) {
+  const token = storage?.getItem("crewos_token") || "";
+  const response = await fetchImpl("/.netlify/functions/nutrition-invite", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || `The invite service answered ${response.status}.`);
+  return data;
+}
+
+export function mountNutritionPatientFinder({ root = document, clientFactory = createPatientRegistryClient, onUseInStudio, fetchImpl = (...args) => fetch(...args) } = {}) {
   const input = root.getElementById("finder-search");
   const results = root.getElementById("finder-results");
   const status = root.getElementById("finder-status");
@@ -102,10 +132,58 @@ export function mountNutritionPatientFinder({ root = document, clientFactory = c
 
   input.addEventListener("focus", () => { void load().catch(() => {}); });
   input.addEventListener("input", () => { void update(); });
+  const invitePanel = root.getElementById("finder-invite");
+  let invite = null;
+  const drawInvite = () => {
+    if (!invitePanel) return;
+    invitePanel.hidden = !invite;
+    invitePanel.innerHTML = invite ? renderInvitePanel(invite) : "";
+  };
+  const chosenHours = () => Number(root.getElementById("finder-invite-hours")?.value || invite?.hours || 72);
+
   results.addEventListener("click", (event) => {
-    const button = event.target.closest?.("[data-studio-patient]");
-    if (!button) return;
-    onUseInStudio?.(button.getAttribute("data-studio-patient"));
+    const studioButton = event.target.closest?.("[data-studio-patient]");
+    if (studioButton) {
+      onUseInStudio?.(studioButton.getAttribute("data-studio-patient"));
+      return;
+    }
+    const emailButton = event.target.closest?.("[data-email-patient]");
+    if (!emailButton) return;
+    invite = { patientId: emailButton.getAttribute("data-email-patient"), name: emailButton.getAttribute("data-patient-name") || "", hours: 72 };
+    drawInvite();
+    invitePanel?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  });
+
+  invitePanel?.addEventListener("click", async (event) => {
+    if (!invite) return;
+    if (event.target.closest?.("[data-invite-close]")) {
+      invite = null;
+      drawInvite();
+      return;
+    }
+    const previewing = event.target.closest?.("[data-invite-preview]");
+    const sending = event.target.closest?.("[data-invite-send]");
+    if (!previewing && !sending) return;
+    const button = previewing || sending;
+    button.disabled = true;
+    const hours = chosenHours();
+    if (sending && hours !== invite.hours) {
+      invite = { ...invite, hours, preview: null, error: "The link length changed. Preview the email again before sending." };
+      drawInvite();
+      return;
+    }
+    try {
+      if (previewing) {
+        const preview = await inviteRequest({ action: "create", patientId: invite.patientId, hours, send: false }, fetchImpl);
+        invite = { ...invite, hours, preview, error: "" };
+      } else {
+        const result = await inviteRequest({ action: "create", patientId: invite.patientId, hours, send: true, confirmRecipient: invite.preview.recipient }, fetchImpl);
+        invite = result.sent ? { ...invite, result, error: "" } : { ...invite, preview: { ...invite.preview, reason: result.reason }, error: "" };
+      }
+    } catch (error) {
+      invite = { ...invite, error: error.message || "The invite couldn't be completed." };
+    }
+    drawInvite();
   });
 
   return { load, update };
