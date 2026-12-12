@@ -4,6 +4,8 @@
 // the Paubox key stays out of the browser. See lib/nutrition-invite.js.
 //
 // Body: { action: "create", patientId, recipient, hours, send }
+//       (a real BHW#### patient: no recipient; the server uses the Patient
+//        Registry address, and a send needs confirmRecipient from the preview)
 //       { action: "revoke", token, patientId }
 //       { action: "status", token }
 //       { action: "check",  token }  <- mybhw.com server only, with
@@ -38,6 +40,42 @@ function connectBlobs(event) {
   } catch { /* falls through to explicit siteID/token config */ }
 }
 
+function registryUrl(env) {
+  const raw = env.NUTRITION_INVITE_REGISTRY_URL || (env.URL ? `${String(env.URL).replace(/\/$/, "")}/.netlify/functions/patient-registry` : "");
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+// Reads one patient and their mybhw.com access through this site's Patient
+// Registry function, as the signed-in staff member, so the address on file is
+// what gets used.
+function registryLookup({ env, fetchImpl, authorization }) {
+  const url = registryUrl(env);
+  if (!url || !authorization) return null;
+  async function ask(body) {
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new invites.InviteError(response.status === 401 ? 401 : 502, response.status === 401 ? "Sign in to CrewOS again." : "The Patient Registry didn't answer, so nothing was sent.");
+    return data;
+  }
+  return async (patientId) => {
+    const list = await ask({ action: "list" });
+    const patient = (Array.isArray(list.patients) ? list.patients : []).find((item) => String(item.bhwPatientId || "").toUpperCase() === patientId);
+    if (!patient) return null;
+    const portal = await ask({ action: "portal-access", bhwPatientId: patientId });
+    return { patient, access: portal.access || portal || {} };
+  };
+}
+
 function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fetch(...args), env = process.env, connect = connectBlobs } = {}) {
   return async (event) => {
     if (event.httpMethod !== "POST") return json(405, { error: "Use POST." });
@@ -61,7 +99,11 @@ function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fet
     }
 
     try {
-      if (action === "create") return json(200, await invites.createInvite({ session, input, env, store, fetchImpl }));
+      if (action === "create") {
+        const authorization = event.headers?.authorization || event.headers?.Authorization || "";
+        const lookupPatient = registryLookup({ env, fetchImpl, authorization });
+        return json(200, await invites.createInvite({ session, input, env, store, fetchImpl, lookupPatient }));
+      }
       if (action === "revoke") return json(200, await invites.revokeInvite({ session, input, store }));
       if (action === "status") return json(200, await invites.inviteStatus({ input, store }));
       if (action === "check") return json(200, await invites.checkInvite({ input, store }));
