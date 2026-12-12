@@ -284,3 +284,36 @@ test('invalid dates make no payer call and a payer timeout remains unverified',a
   await new Promise(resolve=>setImmediate(resolve));assert.equal(timeout.httpCalls[0].timeoutMs,35000);timeout.httpCalls[0].onTimeout();
   const result=await pending;assert.equal(result.statusCode,500);assert.match(JSON.parse(result.body).error,/inconclusive/);assert.equal(timeout.cloudCalls.length,0);
 });
+
+test("a refused Stedi account returns a plain reason without echoing Stedi's text", async () => {
+  const harness = await loadHarness({
+    statusCode: 403,
+    response: { message: "Synthetic account suspended" },
+  });
+
+  const body = JSON.parse((await harness.handler(checkEvent())).body);
+
+  assert.equal(body.error, "Stedi 403");
+  assert.equal(body.stediStatus, 403);
+  assert.match(body.reason, /out of credits or suspended/);
+  assert.doesNotMatch(body.reason, /Synthetic/);
+});
+
+test("a batch reports failed checks separately instead of counting them as checked", async () => {
+  const harness = await loadHarness({
+    statusCode: 403,
+    response: { message: "Synthetic account suspended" },
+  });
+
+  const result = await harness.handler({
+    httpMethod: "POST",
+    headers: { "x-nf-client-connection-ip": "192.0.2.44" },
+    body: JSON.stringify({ action: "batch", offset: 0 }),
+  });
+  const body = JSON.parse(result.body);
+
+  assert.equal(result.statusCode, 200);
+  assert.deepEqual({ ...body.summary }, { ok: 0, failed: 1, skipped: 0 });
+  assert.match(body.firstReason, /Billing in the Stedi portal/);
+  assert.doesNotMatch(JSON.stringify(body.summary) + body.firstReason, /1EG4TE5MK73|1950-01-02/);
+});

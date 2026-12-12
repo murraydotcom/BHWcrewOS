@@ -63,6 +63,23 @@ function stediRequest(path, body, clientIp,timeoutMs=35000) {
   });
 }
 
+// Plain-language reason for a failed Stedi request. Built from the HTTP status
+// only, so no payer or patient text is copied into staff messages or logs.
+function stediFailureReason(status) {
+  if (status === 401) return "Stedi did not accept the API key. Check STEDI_KEY_PREFIX/STEDI_KEY_SUFFIX in Netlify.";
+  if (status === 402 || status === 403) return "Stedi refused the request for this account. The Stedi account may be out of credits or suspended; check Billing in the Stedi portal.";
+  if (status === 429) return "Stedi is limiting requests right now. Wait a minute and try again.";
+  if (status >= 500) return "Stedi or CMS HETS had a temporary error. Try again later.";
+  if (status === 200) return "CMS returned an error for this patient (often an MBI, name or date of birth mismatch). See the tracker notes.";
+  return "Stedi could not process this request. See the tracker notes.";
+}
+
+// Metadata-only log line so Netlify function logs show where checks stop.
+// Never log names, MBIs, dates of birth or payer text.
+function logCheck(outcome, status, extra = "") {
+  try { console.log(`[stedi] ${outcome} status=${status}${extra ? ` ${extra}` : ""}`); } catch (_) { /* no console in tests */ }
+}
+
 const dashDate = (d) => {
   if (!d) return null;
   const s = String(d).replace(/[^0-9]/g, "");
@@ -286,15 +303,19 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
   const res = await stediRequest(STEDI_ELIGIBILITY_PATH, payload, clientIp,timeoutMs);
   if (!res.ok) {
     const msg = (res.data && (res.data.message || JSON.stringify(res.data))) || `HTTP ${res.status}`;
+    logCheck("rejected", res.status);
     await saveTracker(parse271({}), `Stedi ${res.status}: ${String(msg).slice(0, 700)}`);
-    return { error: `Stedi ${res.status}` };
+    return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status) };
   }
   const parsed = parse271(res.data);
   if (parsed.note) {
     // Stedi advises ignoring stub benefit data when the payer returns AAA errors.
+    const codes = (res.data.errors || []).map((e) => String(e && e.code || "").replace(/[^A-Za-z0-9]/g, "")).filter(Boolean).join(",");
+    logCheck("payer-error", res.status, codes ? `aaa=${codes}` : "");
     await saveTracker(parse271({}), `Stedi ${res.status}: ${parsed.note}`);
-    return { error: `Stedi ${res.status}` };
+    return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status) };
   }
+  logCheck("ok", res.status);
   await saveTracker(parsed, "");
   return {
     ok: true,
@@ -320,7 +341,10 @@ exports.handler = async (event) => {
     product: "CMS HETS 270/271 eligibility",
     checksPatientData: false,
   });
-  if (!stediKey()) return json(503, { error: "Stedi key not set — add STEDI_KEY_PREFIX and STEDI_KEY_SUFFIX in Netlify environment variables" });
+  if (!stediKey()) {
+    logCheck("no-key", 503);
+    return json(503, { error: "Stedi key not set — add STEDI_KEY_PREFIX and STEDI_KEY_SUFFIX in Netlify environment variables" });
+  }
   const clientIp = event.headers["x-nf-client-connection-ip"] || (event.headers["x-forwarded-for"] || "").split(",")[0].trim() || "";
 
   try {
@@ -367,11 +391,20 @@ exports.handler = async (event) => {
         catch (e) { results.push({ name: patient.name, error: e.message }); }
       }
       const next = offset + results.length;
-      return json(200, { processed: results, done: next >= targets.length, nextOffset: next, total: targets.length });
+      const summary = {
+        ok: results.filter((r) => r.ok).length,
+        failed: results.filter((r) => r.error).length,
+        skipped: results.filter((r) => r.skipped).length,
+      };
+      const firstFailure = results.find((r) => r.error);
+      logCheck("batch", 200, `targets=${targets.length} ok=${summary.ok} failed=${summary.failed} skipped=${summary.skipped}`);
+      return json(200, { processed: results, summary, firstReason: firstFailure ? (firstFailure.reason || firstFailure.error) : "",
+        done: next >= targets.length, nextOffset: next, total: targets.length });
     }
 
     return json(400, { error: "Unknown action" });
   } catch (err) {
+    logCheck("exception", 500, `action=${String(b.action || "").replace(/[^a-z-]/g, "")}`);
     return json(500, { error: err.message });
   }
 };

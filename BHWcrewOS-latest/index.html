@@ -2753,7 +2753,7 @@ async function prevCheck(patientId){
   toast("Checking eligibility with CMS…");
   try{
     const r = await api(API_STEDI, {action:"check", patientId});
-    if(r.error) toast("⚠ "+r.error);
+    if(r.error) toast("⚠ "+r.error+(r.reason?" — "+r.reason:""));
     else toast(`Checked — coverage ${r.active===true?"active":r.active===false?"inactive":"unknown — needs review"}, AWV: ${r.awvStatus}`);
     await refreshSoft();
   }catch(e){ toast("⚠ "+e.message); }
@@ -2766,17 +2766,21 @@ function prevMbi(patientId){
     .catch(e=>toast("⚠ "+e.message));
 }
 async function prevBatch(){
-  let offset = 0, total = null, checked = 0;
+  let offset = 0, total = null, checked = 0, ok = 0, failed = 0, skipped = 0, reason = "";
   toast("Batch check started…");
   try{
     while(true){
       const r = await api(API_STEDI, {action:"batch", offset});
       total = r.total; checked += (r.processed||[]).length;
-      toast(`Checked ${checked} of ${total}…`);
+      (r.processed||[]).forEach(x=>{ if(x.ok) ok++; else if(x.error) failed++; else if(x.skipped) skipped++; });
+      if(!reason && r.firstReason) reason = r.firstReason;
+      toast(`Sent ${checked} of ${total}…`);
       if(r.done) break;
+      if((r.processed||[]).length===0) break; // no progress: stop instead of looping
       offset = r.nextOffset;
     }
-    toast(`✓ Batch complete — ${checked} patient${checked===1?"":"s"} checked`);
+    if(failed && !ok) toast(`⚠ Batch finished, but no checks went through (${failed} failed${skipped?`, ${skipped} skipped`:""})${reason?" — "+reason:""}`);
+    else toast(`✓ Batch complete — ${ok} checked${failed?`, ${failed} failed`:""}${skipped?`, ${skipped} skipped`:""}${failed&&reason?" — "+reason:""}`);
     await refreshSoft();
   }catch(e){ toast("⚠ Batch stopped: "+e.message); }
   if(total===0) toast("No Medicare patients with an MBI on file yet — add MBIs first");
