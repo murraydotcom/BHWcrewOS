@@ -5,7 +5,9 @@
 // Actions (POST, logged-in staff only):
 //   { action:"status" }                  → report whether credentials are configured; no eligibility request
 //   { action:"check",  patientId }        → run one eligibility check, upsert tracker
-//   { action:"batch",  offset }           → check up to 4 Medicare patients per call; loop with nextOffset
+//   { action:"batch",  offset, scope }    → check up to 4 Medicare patients per call; loop with nextOffset
+//                                           scope "apcm" limits the run to the open APCM list in Crew HQ
+//   { action:"batch-preview", scope }     → count who a batch would check; sends nothing to Stedi
 //   { action:"set-mbi", patientId, mbi }  → save an MBI onto the patient record
 
 const https = require("https");
@@ -166,7 +168,41 @@ function shapePatient(patient) {
 // so the payer label (for example "Medicare Part B of Maryland") no longer
 // decides who is checked.
 function isBatchTarget(p) {
-  return p.id !== "BHW0000" && Boolean(p.mbi) && !/deceased|inactive|archived|converted/i.test(p.status);
+  return p.id !== "BHW0000" && Boolean(p.mbi) && !/deceased|transferred|inactive|archived|converted/i.test(p.status);
+}
+
+// APCM enrollments that were closed out in Crew HQ (for example the patients
+// marked "Not eligible") stay out of an APCM run.
+const APCM_CLOSED_STATUSES = new Set(["not-eligible", "declined", "ended"]);
+
+async function openApcmPatientIds(session) {
+  const result = await cloudRequest("/v1/care-program-enrollments?program=APCM", { actor: session });
+  const ids = new Set();
+  for (const enrollment of result.enrollments || []) {
+    if (String(enrollment.program || "").toUpperCase() !== "APCM") continue;
+    if (APCM_CLOSED_STATUSES.has(String(enrollment.status || "").trim().toLowerCase())) continue;
+    const id = String(enrollment.bhwPatientId || "").toUpperCase();
+    if (id && id !== "BHW0000") ids.add(id);
+  }
+  return ids;
+}
+
+// Returns who a batch would check. For the APCM scope it also lists the APCM
+// patients left out (no MBI, or a closed registry status) so staff can see why.
+async function batchTargets(session, scope) {
+  const patients = (await listCloudPatients(session)).map(shapePatient);
+  if (scope !== "apcm") return { targets: patients.filter(isBatchTarget), leftOut: [] };
+  const apcm = await openApcmPatientIds(session);
+  const inList = patients.filter((p) => apcm.has(String(p.id || "").toUpperCase()));
+  const targets = inList.filter(isBatchTarget);
+  const targetIds = new Set(targets.map((p) => p.id));
+  const leftOut = inList.filter((p) => !targetIds.has(p.id)).map((p) => ({
+    id: p.id,
+    reason: !p.mbi ? "no MBI on file" : `registry status ${p.status || "unknown"}`,
+  }));
+  const registryIds = new Set(patients.map((p) => String(p.id || "").toUpperCase()));
+  for (const id of apcm) if (!registryIds.has(id)) leftOut.push({ id, reason: "not in the Patient Registry" });
+  return { targets, leftOut };
 }
 
 function parse271(r) {
@@ -332,6 +368,7 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
     awvNext: parsed.awvNext,
     awvLast: parsed.awvLast,
     preventiveMeasureCount: normalizeHetsMeasures({ preventiveServices: parsed.services }).length,
+    preventiveRowCount: parsed.services.length,
     requestScope: "coverage-and-preventive-benefits",
     dateOfService:serviceDate,checkedAt:new Date().toISOString(),appointmentVerified:false,trackerUpdated:serviceDate===today,
   };
@@ -385,10 +422,17 @@ exports.handler = async (event) => {
       return json(200, result);
     }
 
+    const scope = b.scope === "apcm" ? "apcm" : "all";
+
+    if (b.action === "batch-preview") {
+      const { targets, leftOut } = await batchTargets(session, scope);
+      return json(200, { scope, total: targets.length, leftOut, sendsToStedi: false });
+    }
+
     if (b.action === "batch") {
       const offset = b.offset || 0;
       if(!Number.isSafeInteger(offset)||offset<0)return json(400,{error:'Invalid batch position.'});
-      const targets = (await listCloudPatients(session)).map(shapePatient).filter(isBatchTarget);
+      const { targets } = await batchTargets(session, scope);
       const slice = targets.slice(offset, offset + 4);
       const results = [];
       const deadline=Date.now()+42000;
@@ -402,11 +446,12 @@ exports.handler = async (event) => {
         ok: results.filter((r) => r.ok).length,
         failed: results.filter((r) => r.error).length,
         skipped: results.filter((r) => r.skipped).length,
+        withScreenings: results.filter((r) => r.ok && r.preventiveMeasureCount > 0).length,
       };
       const firstFailure = results.find((r) => r.error);
-      logCheck("batch", 200, `targets=${targets.length} ok=${summary.ok} failed=${summary.failed} skipped=${summary.skipped}`);
+      logCheck("batch", 200, `scope=${scope} targets=${targets.length} ok=${summary.ok} failed=${summary.failed} skipped=${summary.skipped}`);
       return json(200, { processed: results, summary, firstReason: firstFailure ? (firstFailure.reason || firstFailure.error) : "",
-        done: next >= targets.length, nextOffset: next, total: targets.length });
+        done: next >= targets.length, nextOffset: next, total: targets.length, scope });
     }
 
     return json(400, { error: "Unknown action" });

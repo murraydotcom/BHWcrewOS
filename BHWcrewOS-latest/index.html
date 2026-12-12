@@ -2655,7 +2655,7 @@ function prevCard(){
     });
   const due = rows.filter(x=>x.r && x.r.awvStatus==="Due now").length;
   return `<div class="card">
-    <h2>Medicare prevention — AWV work queue <span class="grow"></span>${due?`<span class="pill alert">${due} due now</span>`:""}<button class="btn sm sec" onclick="gapsRefresh()">⟳ Refresh gaps</button><button class="btn sm" onclick="prevBatch()">⟳ Run eligibility check</button></h2>
+    <h2>Medicare prevention — AWV work queue <span class="grow"></span>${due?`<span class="pill alert">${due} due now</span>`:""}<button class="btn sm sec" onclick="gapsRefresh()">⟳ Refresh gaps</button><button class="btn sm" onclick="prevBatch('apcm')">⟳ Check APCM list</button><button class="btn sm sec" onclick="prevBatch('all')">⟳ Check all Medicare</button></h2>
     <p class="lede">Coverage and AWV eligibility come from CMS HETS through Stedi. Open care gaps come from the reviewed payer gap feed in BHW Cloud. ${stediConnectionSummary()} Both Primary Care and Care Management read this same patient-linked queue; payer gaps never change the clinical chart without provider review.</p>
     ${rows.length ? `<div class="tbl-wrap"><table><thead><tr><th>Patient</th><th>Coverage</th><th>Plan</th><th>AWV</th><th>Gaps</th><th>Checked</th><th></th></tr></thead><tbody>
       ${rows.map(({p,r})=>`<tr>
@@ -2754,7 +2754,7 @@ async function prevCheck(patientId){
   try{
     const r = await api(API_STEDI, {action:"check", patientId});
     if(r.error) toast("⚠ "+r.error+(r.reason?" — "+r.reason:""));
-    else toast(`Checked — coverage ${r.active===true?"active":r.active===false?"inactive":"unknown — needs review"}, AWV: ${r.awvStatus}`);
+    else toast(`Checked — coverage ${r.active===true?"active":r.active===false?"inactive":"unknown — needs review"}, AWV: ${r.awvStatus}, screenings returned: ${r.preventiveMeasureCount||0}`);
     await refreshSoft();
   }catch(e){ toast("⚠ "+e.message); }
 }
@@ -2765,14 +2765,24 @@ function prevMbi(patientId){
     .then(async()=>{ toast("MBI saved"); await refreshSoft(); })
     .catch(e=>toast("⚠ "+e.message));
 }
-async function prevBatch(){
-  let offset = 0, total = null, checked = 0, ok = 0, failed = 0, skipped = 0, reason = "";
+async function prevBatch(scope){
+  scope = scope==="apcm" ? "apcm" : "all";
+  const label = scope==="apcm" ? "APCM list" : "Medicare patients";
+  // Count first (nothing is sent to Stedi), then ask before any paid check.
+  let preview;
+  try{ preview = await api(API_STEDI, {action:"batch-preview", scope}); }
+  catch(e){ toast("⚠ Could not count the "+label+": "+e.message); return; }
+  if(!preview.total){ toast(scope==="apcm"?"No APCM patients with an MBI on file to check":"No Medicare patients with an MBI on file yet — add MBIs first"); return; }
+  const left = (preview.leftOut||[]);
+  const leftNote = left.length ? `\n\n${left.length} left out: `+left.slice(0,12).map(x=>`${x.id} (${x.reason})`).join(", ")+(left.length>12?", …":"") : "";
+  if(!confirm(`Check eligibility and screenings for ${preview.total} ${label} with Stedi?\n\nEach patient is one paid Stedi check.${leftNote}`)) return;
+  let offset = 0, total = null, checked = 0, ok = 0, failed = 0, skipped = 0, withScreenings = 0, reason = "";
   toast("Batch check started…");
   try{
     while(true){
-      const r = await api(API_STEDI, {action:"batch", offset});
+      const r = await api(API_STEDI, {action:"batch", offset, scope});
       total = r.total; checked += (r.processed||[]).length;
-      (r.processed||[]).forEach(x=>{ if(x.ok) ok++; else if(x.error) failed++; else if(x.skipped) skipped++; });
+      (r.processed||[]).forEach(x=>{ if(x.ok) ok++; else if(x.error) failed++; else if(x.skipped) skipped++; if(x.ok && x.preventiveMeasureCount>0) withScreenings++; });
       if(!reason && r.firstReason) reason = r.firstReason;
       toast(`Sent ${checked} of ${total}…`);
       if(r.done) break;
@@ -2780,10 +2790,9 @@ async function prevBatch(){
       offset = r.nextOffset;
     }
     if(failed && !ok) toast(`⚠ Batch finished, but no checks went through (${failed} failed${skipped?`, ${skipped} skipped`:""})${reason?" — "+reason:""}`);
-    else toast(`✓ Batch complete — ${ok} checked${failed?`, ${failed} failed`:""}${skipped?`, ${skipped} skipped`:""}${failed&&reason?" — "+reason:""}`);
+    else toast(`✓ Batch complete — ${ok} checked, screenings returned for ${withScreenings}${failed?`, ${failed} failed`:""}${skipped?`, ${skipped} skipped`:""}${failed&&reason?" — "+reason:""}`);
     await refreshSoft();
   }catch(e){ toast("⚠ Batch stopped: "+e.message); }
-  if(total===0) toast("No Medicare patients with an MBI on file yet — add MBIs first");
 }
 function prevStartAwv(patientId){
   awvStart();

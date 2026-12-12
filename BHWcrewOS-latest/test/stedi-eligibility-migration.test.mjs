@@ -19,7 +19,7 @@ const syntheticPatient = {
   patientStatus: "Active",
 };
 
-async function loadHarness({ response, statusCode = 200, patients = [syntheticPatient],neverRespond=false }) {
+async function loadHarness({ response, statusCode = 200, patients = [syntheticPatient],neverRespond=false, enrollments = [] }) {
   const source = await readFile(new URL("../netlify/functions/stedi.js", import.meta.url), "utf8");
   const httpCalls = [];
   const cloudCalls = [];
@@ -58,6 +58,7 @@ async function loadHarness({ response, statusCode = 200, patients = [syntheticPa
       if (id === "./lib/cloud-patients") return {
         cloudRequest: async (path, options) => {
           cloudCalls.push({ path, options: JSON.parse(JSON.stringify(options)) });
+          if (path.startsWith("/v1/care-program-enrollments")) return { enrollments };
           return { profile: { id: "synthetic-profile" } };
         },
         listCloudPatients: async () => patients,
@@ -313,7 +314,7 @@ test("a batch reports failed checks separately instead of counting them as check
   const body = JSON.parse(result.body);
 
   assert.equal(result.statusCode, 200);
-  assert.deepEqual({ ...body.summary }, { ok: 0, failed: 1, skipped: 0 });
+  assert.deepEqual({ ...body.summary }, { ok: 0, failed: 1, skipped: 0, withScreenings: 0 });
   assert.match(body.firstReason, /Billing in the Stedi portal/);
   assert.doesNotMatch(JSON.stringify(body.summary) + body.firstReason, /1EG4TE5MK73|1950-01-02/);
 });
@@ -335,4 +336,35 @@ test("a batch includes Medicare patients whose payer is written out in full", as
   const body = JSON.parse(result.body);
   assert.equal(body.total, 1);
   assert.equal(harness.httpCalls.length, 1);
+});
+
+test("an APCM batch checks only patients on the open APCM list, and the preview sends nothing", async () => {
+  const onList = { ...syntheticPatient, bhwPatientId: "BHWTEST5" };
+  const notEligible = { ...syntheticPatient, bhwPatientId: "BHWTEST6" };
+  const notApcm = { ...syntheticPatient, bhwPatientId: "BHWTEST7" };
+  const apcmNoMbi = { ...syntheticPatient, bhwPatientId: "BHWTEST8", medicareMbi: "" };
+  const apcmDeceased = { ...syntheticPatient, bhwPatientId: "BHWTEST9", patientStatus: "Deceased" };
+  const enrollments = [
+    { bhwPatientId: "BHWTEST5", program: "APCM", status: "potential" },
+    { bhwPatientId: "BHWTEST6", program: "APCM", status: "not-eligible" },
+    { bhwPatientId: "BHWTEST8", program: "APCM", status: "potential" },
+    { bhwPatientId: "BHWTEST9", program: "APCM", status: "active" },
+  ];
+  const response = { plans: [{ benefits: { statuses: [{ status: "ACTIVE_COVERAGE", service: { system: "STC", value: "30" } }] } }] };
+  const event = (body) => ({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "192.0.2.44" }, body: JSON.stringify(body) });
+
+  const preview = await loadHarness({ response, patients: [onList, notEligible, notApcm, apcmNoMbi, apcmDeceased], enrollments });
+  const previewBody = JSON.parse((await preview.handler(event({ action: "batch-preview", scope: "apcm" }))).body);
+  assert.equal(previewBody.total, 1);
+  assert.equal(previewBody.sendsToStedi, false);
+  assert.deepEqual(previewBody.leftOut.map((x) => x.id).sort(), ["BHWTEST8", "BHWTEST9"]);
+  assert.equal(preview.httpCalls.length, 0);
+  assert.doesNotMatch(JSON.stringify(previewBody), /1EG4TE5MK73|1950-01-02|Synthetic/);
+
+  const run = await loadHarness({ response, patients: [onList, notEligible, notApcm, apcmNoMbi, apcmDeceased], enrollments });
+  const runBody = JSON.parse((await run.handler(event({ action: "batch", offset: 0, scope: "apcm" }))).body);
+  assert.equal(runBody.total, 1);
+  assert.equal(runBody.scope, "apcm");
+  assert.equal(run.httpCalls.length, 1);
+  assert.match(run.httpCalls[0].body, /BHWTEST5/);
 });
