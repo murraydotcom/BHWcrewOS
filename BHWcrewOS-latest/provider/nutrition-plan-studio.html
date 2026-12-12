@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <script src="/crew-provider-gate.js"></script>
+  <script>
+    (function () {
+      var saved = null;
+      try { saved = localStorage.getItem("bhw-theme"); } catch (e) {}
+      var dark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    })();
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BHW Nutrition Plan Studio (test build)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* =====================================================================
+       BHW INTEGRATIVE WELLNESS DESIGN SYSTEM v1.0 · LIGHT & DARK TOKENS
+       ===================================================================== */
+    :root[data-theme="light"] {
+      --bg-base: #FAF8F5;          /* Alabaster */
+      --bg-surface: #FFFFFF;
+      --bg-sand: #F3EDE2;          /* Warm Sand */
+      --border-subtle: #E2D9C8;
+      --border-gold: #D49B35;
+      --text-primary: #0A1128;     /* Midnight Navy */
+      --text-secondary: #3B465E;
+      --gold: #D49B35;             /* Kintsugi Gold */
+      --gold-hover: #BA8425;
+      --gold-text: #0A1128;
+      --teal: #4A8E7A;             /* Mineral Teal */
+      --teal-soft: rgba(74, 142, 122, 0.14);
+      --navy: #0A1128;
+      --rose: #E8C5A8;             /* Soft Opal Rose */
+      --pillar-eat: #D49543;
+      --pillar-move: #5E967D;
+      --pillar-sleep: #254868;
+      --pillar-track: #E8C5A8;
+      --pillar-track-text: #0A1128;
+      --danger: #B91C1C;
+      --danger-bg: #FEF2F2;
+      --warn: #9A5B13;
+      --warn-bg: #FDF6E7;
+      --shadow-card: 0 4px 18px rgba(10, 17, 40, 0.05);
+      --glass-backdrop: none;
+    }
+
+    :root[data-theme="dark"] {
+      --bg-base: #0A1128;          /* Midnight Base */
+      --bg-surface: #121E36;       /* Deep Navy */
+      --bg-sand: #172644;
+      --border-subtle: #25385E;
+      --border-gold: #E5B85C;
+      --text-primary: #FAF8F5;
+      --text-secondary: #B8C4DC;
+      --gold: #E5B85C;             /* Kintsugi Gold (Dark) */
+      --gold-hover: #F0C975;
+      --gold-text: #0A1128;
+      --teal: #2B8C80;             /* Radiant Teal */
+      --teal-soft: rgba(43, 140, 128, 0.22);
+      --navy: #0A1128;
+      --rose: #D97D54;             /* Warm Amber */
+      --violet: #735C82;           /* Opal Violet */
+      --pillar-eat: rgba(229, 184, 92, 0.14);
+      --pillar-move: rgba(43, 140, 128, 0.16);
+      --pillar-sleep: rgba(37, 72, 104, 0.35);
+      --pillar-track: rgba(115, 92, 130, 0.22);
+      --pillar-track-text: #FAF8F5;
+      --danger: #F87171;
+      --danger-bg: rgba(185, 28, 28, 0.2);
+      --warn: #FBBF24;
+      --warn-bg: rgba(217, 119, 6, 0.18);
+      --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.35);
+      --glass-backdrop: blur(12px);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-size: 15px;
+      line-height: 1.55;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Governance & Theme Top Strip */
+    .top-strip {
+      background: #0A1128;
+      color: #FAF8F5;
+      border-bottom: 1px solid rgba(229, 184, 92, 0.35);
+      padding: 7px 24px;
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .health-irl-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #121E36;
+      border: 1px solid #E5B85C;
+      color: #E5B85C;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    .theme-toggle-btn {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(229, 184, 92, 0.5);
+      color: #FAF8F5;
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .theme-toggle-btn:hover {
+      background: rgba(229, 184, 92, 0.25);
+    }
+
+    /* Main Header with BHW Kintsugi Opal Geode Brand Mark */
+    header.brand-header {
+      background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 16px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-wordmark {
+      display: flex;
+      flex-direction: column;
+    }
+    .brand-wordmark .bhw-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+    [data-theme="dark"] .brand-wordmark .bhw-title {
+      color: #E5B85C;
+    }
+    .brand-wordmark .bhw-sub {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+    .brand-divider {
+      width: 1px;
+      height: 32px;
+      background: var(--border-gold);
+      opacity: 0.6;
+    }
+    .app-module-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--teal);
+    }
+    .app-module-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Patient Verification Pill */
+    .patient-pill {
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1.5px solid;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .patient-pill.unverified {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+    .patient-pill.verified {
+      background: var(--teal-soft);
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+
+    /* Navigation Bar (Spec: Pill-style / Clean Horizontal Bar with Gold Active Indicator) */
+    nav.tabs {
+      background: var(--bg-sand);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 28px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+    }
+    nav.tabs button {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+    nav.tabs button:hover:not(:disabled) {
+      border-color: var(--border-gold);
+      color: var(--text-primary);
+    }
+    nav.tabs button.active {
+      background: var(--gold);
+      color: var(--gold-text);
+      font-weight: 700;
+      box-shadow: 0 2px 8px rgba(212, 155, 53, 0.3);
+    }
+    nav.tabs button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Layout & Kintsugi-Bordered Cards */
+    main {
+      max-width: 1220px;
+      margin: 24px auto;
+      padding: 0 24px 70px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    @media (max-width: 900px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 22px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-card);
+      backdrop-filter: var(--glass-backdrop);
+    }
+    .card.kintsugi-accent {
+      border: 1.5px solid var(--border-gold);
+    }
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-primary);
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .card h3 {
+      margin: 16px 0 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--teal);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    /* 4 Pillars Cards (From BHW Spec Sheet) */
+    .pillar-card {
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-weight: 600;
+      font-size: 13px;
+      border: 1px solid rgba(212, 155, 53, 0.45);
+      transition: transform 0.15s ease;
+    }
+    [data-theme="light"] .pillar-eat { background: var(--pillar-eat); color: #fff; }
+    [data-theme="light"] .pillar-move { background: var(--pillar-move); color: #fff; }
+    [data-theme="light"] .pillar-sleep { background: var(--pillar-sleep); color: #fff; }
+    [data-theme="light"] .pillar-track { background: var(--pillar-track); color: var(--pillar-track-text); }
+
+    [data-theme="dark"] .pillar-eat { background: var(--pillar-eat); border-color: #E5B85C; color: #FAF8F5; box-shadow: 0 0 16px rgba(229,184,92,0.18); }
+    [data-theme="dark"] .pillar-move { background: var(--pillar-move); border-color: #2B8C80; color: #FAF8F5; box-shadow: 0 0 16px rgba(43,140,128,0.18); }
+    [data-theme="dark"] .pillar-sleep { background: var(--pillar-sleep); border-color: #4A8E7A; color: #FAF8F5; box-shadow: 0 0 16px rgba(74,142,122,0.18); }
+    [data-theme="dark"] .pillar-track { background: var(--pillar-track); border-color: #735C82; color: #FAF8F5; box-shadow: 0 0 16px rgba(115,92,130,0.22); }
+
+    /* Form Controls */
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 5px;
+      color: var(--text-primary);
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: block;
+    }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: inherit;
+      margin-bottom: 12px;
+      background: var(--bg-base);
+      color: var(--text-primary);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--gold);
+      box-shadow: 0 0 0 3px rgba(212, 155, 53, 0.2);
+    }
+    textarea { min-height: 74px; resize: vertical; }
+
+    .check-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .check-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg-sand);
+      border: 1px solid var(--border-subtle);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text-primary);
+    }
+    .check-chip:hover { border-color: var(--gold); }
+    .check-chip input { margin: 0; accent-color: var(--teal); }
+
+    /* Pill Buttons (Spec: Primary Gold Pill + Secondary Outlined Pill) */
+    .btn {
+      background: var(--gold);
+      color: var(--gold-text);
+      border: 1.5px solid var(--gold);
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--gold-hover);
+      transform: translateY(-1px);
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-secondary {
+      background: transparent;
+      color: var(--text-primary);
+      border: 1.5px solid var(--border-subtle);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: var(--bg-sand);
+      border-color: var(--gold);
+    }
+    .btn-teal {
+      background: var(--teal);
+      color: #FFFFFF;
+      border-color: var(--teal);
+    }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1.5px solid var(--danger);
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Alerts & Tags */
+    .alert {
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      border-left: 4px solid;
+    }
+    .alert-danger { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
+    .alert-warn { background: var(--warn-bg); border-color: var(--gold); color: var(--warn); }
+    .alert-info { background: var(--teal-soft); border-color: var(--teal); color: var(--text-primary); }
+
+    .tag {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bg-sand);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+    .tag-gold { background: var(--gold); color: #0A1128; border-color: var(--gold); }
+    .tag-teal { background: var(--teal); color: #FFFFFF; border-color: var(--teal); }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+    th, td {
+      border: 1px solid var(--border-subtle);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--bg-sand);
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    /* Standalone mybhw.com/patient Portal Banner */
+    .patient-portal-bar {
+      background: linear-gradient(135deg, #0A1128 0%, #121E36 100%);
+      color: #FAF8F5;
+      border: 1.5px solid #E5B85C;
+      padding: 14px 20px;
+      border-radius: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    /* Code/JSON Preview Box */
+    pre.payload-box {
+      background: #0A1128;
+      color: #E5B85C;
+      padding: 12px;
+      border-radius: 10px;
+      font-size: 11px;
+      overflow-x: auto;
+      border: 1px solid #25385E;
+      margin-top: 8px;
+    }
+
+    /* Print Styling */
+    .print-header-only { display: none; }
+    body.patient-mode nav.tabs, body.patient-mode #active-patient-pill, body.patient-mode .top-strip, body.patient-mode .clinician-only { display: none !important; }
+    .test-banner { background: var(--warn-bg, #FFF4DC); color: inherit; border: 1px solid var(--gold, #D49B35); border-radius: 14px; padding: 10px 14px; margin: 0 0 14px; font-size: 13px; }
+    input[type="email"] { width: 100%; }
+    #dispatch-card[inert] { opacity: 0.45; }
+    @media print {
+      body { background: #FFFFFF !important; color: #0A1128 !important; }
+      .top-strip, header.brand-header, nav.tabs, .no-print { display: none !important; }
+      main { margin: 0; padding: 0; max-width: 100%; }
+      .panel { display: none !important; }
+      #tab-plan { display: block !important; }
+      .card { box-shadow: none; border: 1px solid #CBD5E1; break-inside: avoid; background: #fff !important; color: #0A1128 !important; }
+      .print-header-only {
+        display: block;
+        border-bottom: 2px solid #D49B35;
+        padding-bottom: 10px;
+        margin-bottom: 16px;
+      }
+      body.print-patient .clinician-only { display: none !important; }
+      body.print-clinician .patient-only-banner { display: none !important; }
+      body.print-patient .patient-only-banner { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Governance & Theme Bar -->
+  <div class="top-strip">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span class="health-irl-badge">✦ HEALTH IRL!</span>
+      <span>BHW Health Core • Nutrition Intelligence v1.5 Candidate • Protected Workspace</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <span id="revision-badge">Revision: Unsaved Draft</span>
+      <button class="theme-toggle-btn" onclick="toggleTheme()" id="theme-btn">◐ Dark Mode</button>
+    </div>
+  </div>
+
+  <!-- BHW Integrative Wellness Brand Header -->
+  <header class="brand-header">
+    <div class="brand-lockup">
+      <!-- Kintsugi Opal Geode SVG Mark -->
+      <svg width="46" height="52" viewBox="0 0 64 72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="BHW Kintsugi Opal Geode">
+        <defs>
+          <linearGradient id="geodeShell" x1="0" y1="0" x2="64" y2="72" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#1E3A5F"/>
+            <stop offset="50%" stop-color="#0A1128"/>
+            <stop offset="100%" stop-color="#2B8C80"/>
+          </linearGradient>
+          <linearGradient id="opalCore" x1="16" y1="14" x2="48" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#4A8E7A"/>
+            <stop offset="50%" stop-color="#254868"/>
+            <stop offset="100%" stop-color="#735C82"/>
+          </linearGradient>
+          <linearGradient id="kintsugiVein" x1="10" y1="10" x2="54" y2="62" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F3D078"/>
+            <stop offset="50%" stop-color="#D49B35"/>
+            <stop offset="100%" stop-color="#E8C5A8"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 3L54 15L60 39L49 62L30 69L11 58L5 34L14 13L32 3Z" fill="url(#geodeShell)" stroke="url(#kintsugiVein)" stroke-width="2.2"/>
+        <path d="M31 11L46 20L50 38L42 54L29 59L17 50L13 33L20 18L31 11Z" fill="url(#opalCore)"/>
+        <!-- Kintsugi Gold Veins -->
+        <path d="M32 3L28 22L38 35L26 51L30 69" stroke="url(#kintsugiVein)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M14 13L28 22M54 15L38 35M11 58L26 51M60 39L38 35" stroke="url(#kintsugiVein)" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+
+      <div class="brand-wordmark">
+        <span class="bhw-title">BHW</span>
+        <span class="bhw-sub">Integrative Wellness</span>
+      </div>
+
+      <div class="brand-divider"></div>
+
+      <div>
+        <div class="app-module-title">Nutrition Intelligence &amp; Clinical Plan Studio</div>
+        <div class="app-module-sub">Test build with synthetic patients. Invites go out from the CrewHQ server through Paubox.</div>
+      </div>
+    </div>
+
+    <div id="active-patient-pill" class="patient-pill unverified">
+      No Verified Patient Attached (Fail-Closed)
+    </div>
+  </header>
+
+  <!-- Navigation Bar -->
+  <nav class="tabs" id="main-tabs">
+    <button class="active" data-tab="tab-registry">1. Patient &amp; invite</button>
+    <button data-tab="tab-questionnaire" id="nav-q" disabled>2. Adaptive Questionnaire</button>
+    <button data-tab="tab-clinical" id="nav-c" disabled>3. Labs &amp; Chart Reconciliation</button>
+    <button data-tab="tab-plan" id="nav-p" disabled>4. Physiology &amp; Goal Plan</button>
+    <button data-tab="tab-library">5. BHW Knowledge Library</button>
+  </nav>
+
+  <main>
+    <!-- ===================================================================== -->
+    <!-- TAB 1: PATIENT REGISTRY & PAUBOX / MYBHW.COM/PATIENT DISPATCH         -->
+    <!-- ===================================================================== -->
+    <section id="tab-registry" class="panel active">
+      <div class="test-banner" role="note"><strong>Test build.</strong> Use the synthetic patients here. Plans save on this page only, and invites can go to BHW0000 alone, to addresses on the test list.</div>
+      <!-- BHW 4 Pillars Strip -->
+      <div class="grid-4" style="margin-bottom:18px;">
+        <div class="pillar-card pillar-eat">✦ Eat without panic<br/><span style="font-size:11px; font-weight:400; opacity:0.9;">Physiology-driven nourishment</span></div>
+        <div class="pillar-card pillar-move">✦ Move daily<br/><span style="font-size:11px; font-weight:400; opacity:0.9;">Muscle preservation &amp; function</span></div>
+        <div class="pillar-card pillar-sleep">✦ Sleep deeper<br/><span style="font-size:11px; font-weight:400; opacity:0.9;">Circadian &amp; autonomic recovery</span></div>
+        <div class="pillar-card pillar-track">✦ Track the wins<br/><span style="font-size:11px; font-weight:400; opacity:0.9;">Biomarker &amp; symptom outcomes</span></div>
+      </div>
+
+      <div class="grid-2">
+        <!-- Attach Existing Patient -->
+        <div class="card kintsugi-accent">
+          <h2>Attach Existing Patient (Registry)</h2>
+          <span class="hint">Fail-closed identity verification: no default patient is preloaded.</span>
+          <label for="registry-select">Canonical BHW Patient ID</label>
+          <select id="registry-select">
+            <option value="">-- Select a verified patient record --</option>
+            <option value="BHW0000">BHW0000 · Alex Rivera (DOB: 1984-05-14 | Synthetic GI/Iron/Fatigue Fixture)</option>
+            <option value="SYN-0001">SYN-0001 · Jordan Vance (DOB: 1956-11-02 | Older Adult / Frailty / Weight Loss Goal)</option>
+            <option value="SYN-0002">SYN-0002 · Samira Patel (DOB: 1978-03-22 | CKD Stage 3b + T2DM)</option>
+          </select>
+          <div class="btn-row">
+            <button class="btn" onclick="attachSelectedPatient()">Verify &amp; Attach Patient →</button>
+            <button class="btn btn-secondary" onclick="resetWorkspace()">Clear / Switch Patient</button>
+          </div>
+
+          <h3>Finalized Chart Revisions</h3>
+          <div id="revision-history-box" class="hint">Attach a patient to inspect prior finalized revisions.</div>
+        </div>
+
+        <!-- Register New Patient -->
+        <div class="card">
+          <h2>Add a practice patient (demo only)</h2>
+          <span class="hint">This adds a practice record to this page with a SYN- number. Real patients are added in the Patient Registry.</span>
+          <div class="grid-2">
+            <div>
+              <label for="new-pt-name">Full Legal Name</label>
+              <input type="text" id="new-pt-name" placeholder="e.g., Taylor Brooks" />
+            </div>
+            <div>
+              <label for="new-pt-dob">Date of Birth</label>
+              <input type="date" id="new-pt-dob" />
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label for="new-pt-sex">Biological Sex / Life Stage</label>
+              <select id="new-pt-sex">
+                <option value="female">Female (Pre-menopausal)</option>
+                <option value="female_post">Female (Post-menopausal)</option>
+                <option value="pregnant_lactating">Pregnant / Lactating (Specialist Review)</option>
+                <option value="male">Male</option>
+              </select>
+            </div>
+            <div>
+              <label for="new-pt-contact">Email (practice only)</label>
+              <input type="email" id="new-pt-contact" placeholder="name@example.test" autocomplete="off" />
+            </div>
+          </div>
+          <label class="check-chip">
+            <input type="checkbox" id="new-pt-consent" />
+            Verified Registry Demographics &amp; Intake Consent
+          </label>
+          <div class="btn-row">
+            <button class="btn btn-secondary" onclick="registerNewPatient()">Check for a match and add</button>
+          </div>
+          <div id="reg-feedback" style="margin-top:8px;"></div>
+        </div>
+      </div>
+
+      <!-- Collection Route: In Person vs Paubox HIPAA Email -> mybhw.com/patient -->
+      <div class="card kintsugi-accent" id="dispatch-card" inert>
+        <h2>
+          <span>How the patient fills it out</span>
+          <span class="tag tag-teal">Endpoint: mybhw.com/patient</span>
+        </h2>
+        <div class="grid-2">
+          <div>
+            <h3>In person</h3>
+            <p class="hint">Clinician/staff-assisted or tablet entry directly inside the protected workspace. Preserves provenance as <strong>Clinician/Staff-Assisted</strong>.</p>
+            <button class="btn btn-teal" onclick="startInPersonIntake()">Launch In-Person Intake →</button>
+          </div>
+
+          <div>
+            <h3>By secure email (Paubox)</h3>
+            <p class="hint">The CrewHQ server makes a time-limited link to <code>mybhw.com/patient</code> that you can cancel, and sends a short Paubox email with no name, condition or form type in it. The Paubox key stays on the server.</p>
+            <label for="invite-recipient">Patient email</label>
+            <input type="email" id="invite-recipient" placeholder="name@example.test" autocomplete="off" />
+            <label class="check-chip"><input type="checkbox" id="invite-send-real" /> Send the email (test list only). Leave this off to preview.</label>
+            <div class="grid-2">
+              <div>
+                <label for="invite-expiry">Link Expiration</label>
+                <select id="invite-expiry">
+                  <option value="24">24 Hours</option>
+                  <option value="72" selected>72 Hours</option>
+                  <option value="168">7 Days</option>
+                </select>
+              </div>
+              <div>
+                <label>Invite status</label>
+                <div id="invite-status-badge" style="padding:9px 0; font-weight:700; color:var(--text-secondary);">Not Assigned</div>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="btn-send-invite" onclick="sendPauboxInvite()">Make invite →</button>
+              <button class="btn btn-secondary" id="btn-open-patient-link" onclick="simulatePatientLinkOpen()" disabled>Preview what the patient sees</button>
+              <button class="btn btn-danger" id="btn-revoke-invite" onclick="revokeInvite()" disabled>Cancel link</button>
+            </div>
+            <div id="invite-link-box" style="margin-top:10px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: ADAPTIVE QUESTIONNAIRE (v1.4 CORE + v1.5 CANDIDATE MODULES)    -->
+    <!-- ===================================================================== -->
+    <section id="tab-questionnaire" class="panel">
+      <div id="patient-portal-banner" class="patient-portal-bar" style="display:none;">
+        <div>
+          <span class="health-irl-badge">mybhw.com/patient</span>
+          <strong style="margin-left:8px;">Preview of the patient form</strong> · This is how the assigned form looks to the patient
+        </div>
+        <button class="btn" onclick="exitPatientView()">Back to staff view</button>
+      </div>
+
+      <!-- Independent Urgent Safety Triage -->
+      <div class="card" style="border: 1.5px solid var(--danger);">
+        <h2 style="color: var(--danger);">Independent Urgent Safety Screening (Runs Before Any Plan)</h2>
+        <span class="hint">Active alarm symptoms trigger immediate urgent care escalation rather than waiting for routine dietary planning.</span>
+        <div class="check-group" id="red-flag-group">
+          <label class="check-chip"><input type="checkbox" value="dyspnea_chest" onchange="evaluateSafetyTriage()"> Severe breathing difficulty / chest pain / throat swelling</label>
+          <label class="check-chip"><input type="checkbox" value="syncope_neuro" onchange="evaluateSafetyTriage()"> Fainting (syncope) or acute neurological weakness/slurred speech</label>
+          <label class="check-chip"><input type="checkbox" value="gi_bleed" onchange="evaluateSafetyTriage()"> Black/bloody stools, vomiting blood, or severe dehydration</label>
+          <label class="check-chip"><input type="checkbox" value="dysphagia" onchange="evaluateSafetyTriage()"> Choking or inability to swallow liquids/solids safely</label>
+          <label class="check-chip"><input type="checkbox" value="severe_hypo" onchange="evaluateSafetyTriage()"> Severe hypoglycemia with confusion</label>
+        </div>
+        <div id="safety-triage-alert"></div>
+      </div>
+
+      <!-- Section 16: Goals & Assessment Foundation -->
+      <div class="card kintsugi-accent">
+        <h2>Section 16: Patient Goals, Priorities &amp; Foundation</h2>
+        <div class="grid-2">
+          <div>
+            <label>Primary Patient Goals (Select all that apply)</label>
+            <div class="check-group" id="goal-checkboxes">
+              <label class="check-chip"><input type="checkbox" value="energy" onchange="updateAdaptiveBranches()"> Improve Energy</label>
+              <label class="check-chip"><input type="checkbox" value="digestive" onchange="updateAdaptiveBranches()"> Digestive Comfort</label>
+              <label class="check-chip"><input type="checkbox" value="muscle" onchange="updateAdaptiveBranches()"> Muscle Strength / Preservation</label>
+              <label class="check-chip"><input type="checkbox" value="glucose" onchange="updateAdaptiveBranches()"> Glucose Stability</label>
+              <label class="check-chip"><input type="checkbox" value="cognition" onchange="updateAdaptiveBranches()"> Cognition / Attention</label>
+              <label class="check-chip"><input type="checkbox" value="fat_loss" onchange="updateAdaptiveBranches()"> Weight / Fat Loss</label>
+              <label class="check-chip"><input type="checkbox" value="sleep" onchange="updateAdaptiveBranches()"> Sleep Quality &amp; Recovery</label>
+            </div>
+            <label for="q-goals-wording">Patient's Own Goal Wording &amp; Success Measure (<code>goals.success_measure</code>)</label>
+            <textarea id="q-goals-wording" placeholder="What specific improvement would make you feel your nutrition plan is working?"></textarea>
+          </div>
+          <div>
+            <div class="grid-2">
+              <div>
+                <label for="q-goals-timeframe">Desired Timeframe (<code>goals.desired_timeframe</code>)</label>
+                <input type="text" id="q-goals-timeframe" placeholder="e.g., 4–6 weeks, 3 months, unsure" />
+              </div>
+              <div>
+                <label for="q-goals-confidence">Confidence to Change Habits (0–10)</label>
+                <input type="number" id="q-goals-confidence" min="0" max="10" value="7" />
+              </div>
+            </div>
+            <label for="q-constraints">Food Preferences, Cultural Foods, Budget &amp; Cooking Access</label>
+            <textarea id="q-constraints" placeholder="e.g., Dairy-free, prefers warm cooked meals, limited weekday prep time, budget-conscious"></textarea>
+            <label for="q-allergies">Confirmed Food Allergies &amp; Unacceptable Restrictions</label>
+            <input type="text" id="q-allergies" placeholder="e.g., Tree nuts, shellfish (separate from intolerances)" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Symptom & Intake Screen (Auto-activates Modules 17-24) -->
+      <div class="card">
+        <h2><code>physiology.screen</code> · Symptom &amp; Intake Screen (Auto-Activates Modules 17–24)</h2>
+        <span class="hint">Selecting items dynamically activates relevant deep-dive branches without redundant questioning.</span>
+        <div class="check-group" id="symptom-screen-group">
+          <label class="check-chip"><input type="checkbox" value="fatigue" onchange="updateAdaptiveBranches()"> Persistent fatigue / post-exertional crash</label>
+          <label class="check-chip"><input type="checkbox" value="gi_bloating" onchange="updateAdaptiveBranches()"> Bloating, reflux, nausea, or altered bowel habits</label>
+          <label class="check-chip"><input type="checkbox" value="early_satiety" onchange="updateAdaptiveBranches()"> Early fullness / reduced appetite / food avoidance</label>
+          <label class="check-chip"><input type="checkbox" value="meal_shakiness" onchange="updateAdaptiveBranches()"> Post-meal sleepiness or pre-meal shakiness/dizziness</label>
+          <label class="check-chip"><input type="checkbox" value="nutrient_signs" onchange="updateAdaptiveBranches()"> Hair shedding, brittle nails, mouth corner cracks, sore tongue, cramps, tingling</label>
+          <label class="check-chip"><input type="checkbox" value="infections" onchange="updateAdaptiveBranches()"> Frequent infections or slow wound healing</label>
+          <label class="check-chip"><input type="checkbox" value="weight_loss_unintended" onchange="updateAdaptiveBranches()"> Unintentional weight loss (&gt;5% in 6 mo)</label>
+          <label class="check-chip"><input type="checkbox" value="none" onchange="updateAdaptiveBranches()"> None of the above</label>
+        </div>
+
+        <div class="grid-3">
+          <div>
+            <label for="q-intake-level">Overall Daily Intake Status</label>
+            <select id="q-intake-level" onchange="updateAdaptiveBranches()">
+              <option value="adequate">Adequate / Typical</option>
+              <option value="low">Low / Skipping Meals (&lt;75% usual)</option>
+              <option value="very_low">Severely Restricted (&lt;50% usual)</option>
+            </select>
+          </div>
+          <div>
+            <label for="q-protein-est">Estimated Daily Protein Intake</label>
+            <select id="q-protein-est">
+              <option value="adequate">Moderate-High (2+ palm-sized portions/day)</option>
+              <option value="low">Low (&lt;1.0 g/kg or skipped protein at breakfast/lunch)</option>
+              <option value="unsure">Unsure</option>
+            </select>
+          </div>
+          <div>
+            <label for="q-hydration">Daily Fluid Intake &amp; Bowel Pattern</label>
+            <select id="q-hydration">
+              <option value="normal">Adequate fluids / Regular formed stools</option>
+              <option value="low_constipation">Low fluids / Constipation tendency</option>
+              <option value="loose_stools">Loose stools / Urgency / Possible malabsorption</option>
+            </select>
+          </div>
+        </div>
+
+        <label for="q-recall24">24-Hour Dietary Recall (<code>intake.recall24h</code> · Preserved Separate from Usual Intake)</label>
+        <textarea id="q-recall24" placeholder="Time, food/drink, preparation, approximate quantity, skipped meals, and whether yesterday was a typical day..."></textarea>
+      </div>
+
+      <!-- Dynamic Adaptive Branches Container -->
+      <div id="adaptive-branches-container"></div>
+
+      <!-- Section 23: Medication & Supplement Reconciliation -->
+      <div class="card">
+        <h2>Section 23: Patient-Reported Supplements &amp; Medication Changes (<code>medications.reconcile</code>)</h2>
+        <div class="grid-2">
+          <div>
+            <label for="q-med-changes">Are your chart medications accurate, or has anything changed?</label>
+            <textarea id="q-med-changes" placeholder="Note any newly started, stopped, or missed prescriptions (does not overwrite chart automatically)..."></textarea>
+          </div>
+          <div>
+            <label for="q-supplements">Current Over-the-Counter Supplements / Herbs (<code>supplements.other</code>)</label>
+            <textarea id="q-supplements" placeholder="Name, dose, frequency, reason, and tolerance..."></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="submitQuestionnaire()">Submit &amp; Lock Intake Provenance → Labs &amp; Chart Reconciliation</button>
+        <button class="btn btn-secondary" onclick="saveDraftOnly()">Save In-Progress Draft</button>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: LABS & CHART RECONCILIATION (CLINICIAN WORKSPACE)              -->
+    <!-- ===================================================================== -->
+    <section id="tab-clinical" class="panel">
+      <div class="alert alert-info">
+        <strong>Chart Reconciliation Rule:</strong> Patient-reported symptoms and recall stay separate from verified chart labs, vitals, and diagnoses. Missing labs are treated as <em>unknown</em> rather than normal.
+      </div>
+
+      <div class="grid-2">
+        <!-- Anthropometrics, Vitals & Chart Diagnoses -->
+        <div class="card">
+          <h2>Chart Anthropometrics, Conditions &amp; Medications</h2>
+          <div class="grid-3">
+            <div>
+              <label for="c-age">Age (yrs)</label>
+              <input type="number" id="c-age" value="42" />
+            </div>
+            <div>
+              <label for="c-weight">Weight (kg)</label>
+              <input type="number" id="c-weight" step="0.1" value="68" />
+            </div>
+            <div>
+              <label for="c-height">Height (cm)</label>
+              <input type="number" id="c-height" value="168" />
+            </div>
+          </div>
+
+          <label>Verified Chart Conditions &amp; Clinical Context</label>
+          <div class="check-group" id="chart-conditions">
+            <label class="check-chip"><input type="checkbox" value="ckd"> Chronic Kidney Disease (CKD)</label>
+            <label class="check-chip"><input type="checkbox" value="t2dm"> Type 2 Diabetes / Prediabetes</label>
+            <label class="check-chip"><input type="checkbox" value="hf"> Heart Failure / Fluid Restriction</label>
+            <label class="check-chip"><input type="checkbox" value="frailty"> Frailty / Sarcopenia Risk</label>
+            <label class="check-chip"><input type="checkbox" value="celiac_ibd"> Celiac / IBD / Bariatric History</label>
+            <label class="check-chip"><input type="checkbox" value="ed_history"> Eating Disorder History (Blocks Deficit)</label>
+          </div>
+
+          <label for="c-meds">Verified Chart Medication List (Checked for Nutrient/Food Interactions)</label>
+          <textarea id="c-meds" placeholder="e.g., Omeprazole 20mg daily, Metformin 1000mg BID, Lisinopril 10mg daily"></textarea>
+        </div>
+
+        <!-- Laboratory Panel Inputs -->
+        <div class="card">
+          <h2>Verified Laboratory Values (Leave Blank if Not Drawn)</h2>
+          <div class="grid-3">
+            <div>
+              <label for="lab-ferritin">Ferritin (ng/mL)</label>
+              <input type="number" id="lab-ferritin" placeholder="e.g., 14" />
+            </div>
+            <div>
+              <label for="lab-hgb">Hemoglobin (g/dL)</label>
+              <input type="number" id="lab-hgb" step="0.1" placeholder="e.g., 11.4" />
+            </div>
+            <div>
+              <label for="lab-b12">Vitamin B12 (pg/mL)</label>
+              <input type="number" id="lab-b12" placeholder="e.g., 265" />
+            </div>
+            <div>
+              <label for="lab-vitd">25-OH Vitamin D (ng/mL)</label>
+              <input type="number" id="lab-vitd" placeholder="e.g., 24" />
+            </div>
+            <div>
+              <label for="lab-a1c">HbA1c (%)</label>
+              <input type="number" id="lab-a1c" step="0.1" placeholder="e.g., 6.1" />
+            </div>
+            <div>
+              <label for="lab-egfr">eGFR (mL/min/1.73m²)</label>
+              <input type="number" id="lab-egfr" placeholder="e.g., 88" />
+            </div>
+            <div>
+              <label for="lab-k">Potassium K+ (mmol/L)</label>
+              <input type="number" id="lab-k" step="0.1" placeholder="e.g., 4.3" />
+            </div>
+            <div>
+              <label for="lab-albumin">Albumin (g/dL)</label>
+              <input type="number" id="lab-albumin" step="0.1" placeholder="e.g., 4.1" />
+            </div>
+            <div>
+              <label for="lab-crp">hs-CRP (mg/L)</label>
+              <input type="number" id="lab-crp" step="0.1" placeholder="e.g., 2.8" />
+            </div>
+          </div>
+          <label for="c-clinician-notes">Clinician Assessment &amp; Physical Exam Notes</label>
+          <textarea id="c-clinician-notes" placeholder="Clinician observations, muscle mass exam, GI differential, or specific clinical questions..."></textarea>
+        </div>
+      </div>
+
+      <!-- Side-by-Side Reconciliation Table -->
+      <div class="card kintsugi-accent">
+        <h2>Provenance Reconciliation Preview (Chart Facts vs. Patient Report)</h2>
+        <div id="reconciliation-table-container">
+          <span class="hint">Click "Process Assessment &amp; Synthesize Plan" below to reconcile intake with chart data.</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="processAssessment()">Process Assessment &amp; Synthesize Goal-Aligned Plan →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: INDIVIDUALIZED ASSESSMENT, PLAN & DUAL PRINT OUTPUTS           -->
+    <!-- ===================================================================== -->
+    <section id="tab-plan" class="panel">
+      <!-- Print-Only Header -->
+      <div class="print-header-only">
+        <strong style="font-size:17px;">BHW Integrative Wellness · Nutrition Intelligence Assessment &amp; Care Plan</strong><br/>
+        <span id="print-meta-line" style="font-size:12px;"></span>
+      </div>
+
+      <div class="patient-only-banner alert alert-info" style="display:none;">
+        <strong>Your Personalized BHW Nutrition Plan</strong> · Reviewed with your care team. Focused on your personal goals, practical daily targets, and realistic food-first steps.
+      </div>
+
+      <!-- Action Toolbar (No-Print) -->
+      <div class="card kintsugi-accent no-print">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong>Assessment Status:</strong> <span id="plan-status-label" class="tag">Draft · Pending Clinician Review</span>
+          </div>
+          <div class="btn-row" style="margin:0;">
+            <button class="btn btn-secondary" onclick="saveDraftOnly()">Save Draft</button>
+            <button class="btn" onclick="finalizeAndSaveToChart()">Approve (saves on this page)</button>
+            <button class="btn btn-teal" onclick="printView('clinician')">Print / PDF Clinician Report</button>
+            <button class="btn btn-secondary" onclick="printView('patient')">Print / PDF Patient Plan</button>
+            <button class="btn btn-secondary" onclick="exportCharmHealthBundle()">Export CharmHealth Package</button>
+          </div>
+        </div>
+        <div id="chart-save-feedback" style="margin-top:8px;"></div>
+      </div>
+
+      <!-- Output Container -->
+      <div id="generated-plan-output">
+        <div class="card">
+          <span class="hint">Complete Tabs 1–3 and click <strong>Process Assessment &amp; Synthesize Goal-Aligned Plan</strong> to generate the physiology-driven, patient-goal-aligned output.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: SHARED BHW SCIENTIFIC KNOWLEDGE LIBRARY & CUSTOM SOURCES       -->
+    <!-- ===================================================================== -->
+    <section id="tab-library" class="panel">
+      <div class="alert alert-info">
+        <strong>Governance Rule (Issue #242 §A):</strong> Clinical Standards/Guidelines govern diagnostic criteria, safety thresholds, and monitoring. Scientific Knowledge Sources (textbooks, peer-reviewed studies, BHW interpretation frameworks) supply mechanistic pathways and nutritional relationships. Add your own reviewed sources below to bind citations into generated plans.
+      </div>
+
+      <div class="card kintsugi-accent">
+        <h2>Register Additional Reviewed Source / Protocol</h2>
+        <div class="grid-3">
+          <div>
+            <label for="src-id">Source ID</label>
+            <input type="text" id="src-id" placeholder="e.g., BHW-LIB-066" />
+          </div>
+          <div>
+            <label for="src-title">Title &amp; Edition / DOI</label>
+            <input type="text" id="src-title" placeholder="e.g., Gropper Advanced Nutrition, 8th Ed, Ch. 13" />
+          </div>
+          <div>
+            <label for="src-layer">Governance Layer</label>
+            <select id="src-layer">
+              <option value="scientific">Scientific Evidence / Mechanism</option>
+              <option value="standard">Clinical Standard / Safety Guideline</option>
+              <option value="bhw_framework">BHW Framework (Cell Up / 5R)</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="src-domain">Trigger Domains (comma-separated)</label>
+            <input type="text" id="src-domain" placeholder="e.g., iron, b12, ppi, gi_5r, muscle, ckd, glucose" />
+          </div>
+          <div>
+            <label for="src-mechanism">Reviewed Summary / Mechanistic Relationship</label>
+            <input type="text" id="src-mechanism" placeholder="e.g., Gastric acid suppression reduces non-heme iron & B12 cleavage..." />
+          </div>
+        </div>
+        <button class="btn" onclick="addLibrarySource()">Add Reviewed Source to Engine →</button>
+      </div>
+
+      <div class="card">
+        <h2>Active Knowledge &amp; Clinical Standards Registry</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Layer &amp; Classification</th>
+              <th>Bibliographic Reference</th>
+              <th>Trigger Domains</th>
+              <th>Reviewed Relationship / Rule</th>
+            </tr>
+          </thead>
+          <tbody id="library-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function esc(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+    function syncThemeButton() {
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      const btn = document.getElementById("theme-btn");
+      btn.textContent = dark ? "☀ Light Mode" : "◐ Dark Mode";
+      btn.setAttribute("aria-pressed", dark ? "true" : "false");
+    }
+    // =========================================================================
+    // 0. THEME TOGGLE (LIGHT ALABASTER <-> DARK MIDNIGHT NAVY)
+    // =========================================================================
+    function toggleTheme() {
+      const root = document.documentElement;
+      const btn = document.getElementById("theme-btn");
+      const isDark = root.getAttribute("data-theme") === "dark";
+      root.setAttribute("data-theme", isDark ? "light" : "dark");
+      try { localStorage.setItem("bhw-theme", isDark ? "light" : "dark"); } catch (e) {}
+      syncThemeButton();
+    }
+    syncThemeButton();
+
+    // =========================================================================
+    // 1. SYNTHETIC FIXTURES (BHW0000 test patient, SYN- demo records)
+    // =========================================================================
+    const PATIENT_REGISTRY = {
+      "BHW0000": {
+        id: "BHW0000",
+        name: "Alex Rivera",
+        dob: "1984-05-14",
+        sex: "female",
+        contact: "alex.rivera.synthetic@bhw.test",
+        age: 42,
+        weight: 61.5,
+        height: 165,
+        conditions: [],
+        meds: "Omeprazole 20 mg daily (14 months)",
+        labs: { ferritin: 14, hgb: 11.4, b12: 265, vitd: 24, a1c: 5.3, egfr: 96, k: 4.1, albumin: 4.0, crp: 2.4 },
+        notes: "Reports 4 months of afternoon fatigue, post-prandial bloating, and brittle nails. Long-term PPI use.",
+        prefillGoals: ["energy", "digestive"],
+        prefillGoalWording: "Have steady energy past 2 PM without bloating after lunch.",
+        prefillSymptoms: ["fatigue", "gi_bloating", "nutrient_signs"],
+        prefillIntake: "low",
+        prefillProtein: "low",
+        prefillRecall: "Yesterday (typical workday): 8am black coffee; 1pm salad with chicken breast (ate half due to bloating); 7pm pasta with marinara. Skipped snacks.",
+        revisions: []
+      },
+      "SYN-0001": {
+        id: "SYN-0001",
+        name: "Jordan Vance",
+        dob: "1956-11-02",
+        sex: "male",
+        contact: "jordan.vance.synthetic@bhw.test",
+        age: 70,
+        weight: 64.0,
+        height: 175,
+        conditions: ["frailty"],
+        meds: "Atorvastatin 20 mg daily",
+        labs: { ferritin: 58, hgb: 13.1, b12: 340, vitd: 28, a1c: 5.7, egfr: 74, k: 4.2, albumin: 3.6, crp: 1.9 },
+        notes: "Unintentional 4 kg weight loss over 5 months; requests weight loss diet for midsection despite low BMI (20.9) and chair-rise weakness.",
+        prefillGoals: ["fat_loss", "muscle"],
+        prefillGoalWording: "Lose belly fat while getting my leg strength back.",
+        prefillSymptoms: ["fatigue", "early_satiety", "weight_loss_unintended"],
+        prefillIntake: "low",
+        prefillProtein: "low",
+        prefillRecall: "Yesterday: Toast and tea at 9am; half bowl soup at 2pm; small piece of fish and rice at 6pm.",
+        revisions: []
+      },
+      "SYN-0002": {
+        id: "SYN-0002",
+        name: "Samira Patel",
+        dob: "1978-03-22",
+        sex: "female_post",
+        contact: "samira.patel.synthetic@bhw.test",
+        age: 48,
+        weight: 82.0,
+        height: 162,
+        conditions: ["ckd", "t2dm"],
+        meds: "Metformin 1000 mg BID, Lisinopril 10 mg daily, Empagliflozin 10 mg daily",
+        labs: { ferritin: 72, hgb: 12.6, b12: 290, vitd: 21, a1c: 7.4, egfr: 38, k: 5.1, albumin: 3.9, crp: 3.1 },
+        notes: "CKD Stage 3b (eGFR 38) with borderline elevated potassium (5.1) and T2DM. Long-term metformin.",
+        prefillGoals: ["glucose", "energy"],
+        prefillGoalWording: "Lower my A1c safely without feeling wiped out.",
+        prefillSymptoms: ["fatigue", "meal_shakiness"],
+        prefillIntake: "adequate",
+        prefillProtein: "adequate",
+        prefillRecall: "Yesterday: Oatmeal with banana at 8am; lentil bowl with spinach at 1pm; chapati, dal, and yogurt at 8pm.",
+        revisions: []
+      }
+    };
+
+    // =========================================================================
+    // 2. SHARED BHW SCIENTIFIC KNOWLEDGE & CLINICAL STANDARDS LIBRARY
+    // =========================================================================
+    const KNOWLEDGE_LIBRARY = [
+      {
+        id: "BHW-LIB-001",
+        layer: "scientific",
+        classification: "Biochemistry / Physiology Textbook",
+        title: "Gropper & Smith, Advanced Nutrition and Human Metabolism (8th Ed., Ch. 13 & 9)",
+        domains: ["iron", "b12", "ppi", "energy"],
+        summary: "Gastric HCl and pepsin cleave protein-bound B12 and reduce ferric (Fe3+) to absorbable ferrous (Fe2+) iron via DMT1; chronic PPI therapy impairs both pathways and compromises mitochondrial oxidative phosphorylation."
+      },
+      {
+        id: "BHW-LIB-012",
+        layer: "bhw_framework",
+        classification: "BHW Cell Up interpretation framework",
+        title: "BHW Cell Up energy reserve and absorption sequencing guide v1.4",
+        domains: ["energy", "gi_5r", "iron", "b12"],
+        summary: "Sequence digestive/absorptive stabilization (5R: Remove triggers, Replace digestive support where indicated, Reinoculate, Repair mucosa, Rebalance) alongside substrate repletion so cellular ATP synthesis is not bottlenecked by malabsorption."
+      },
+      {
+        id: "BHW-LIB-019",
+        layer: "scientific",
+        classification: "Peer-Reviewed Clinical Nutrition",
+        title: "Bauer et al., PROT-AGE Study Group (JAMDA) & Wolfe Muscle Protein Synthesis Kinetics",
+        domains: ["muscle", "frailty", "fat_loss", "elderly"],
+        summary: "Older adults and individuals with anabolic resistance or unintentional weight loss require 1.2–1.5 g/kg/day high-leucine protein distributed at ~25–35 g per meal; intentional caloric deficits accelerate lean-mass loss and frailty."
+      },
+      {
+        id: "BHW-LIB-027",
+        layer: "scientific",
+        classification: "Pharmacology-Nutrient Interaction",
+        title: "ADA / Peer-Reviewed Metformin-Cobalamin Malabsorption Evidence",
+        domains: ["b12", "t2dm", "metformin"],
+        summary: "Long-term metformin interferes with calcium-dependent ileal intrinsic factor-B12 receptor binding, risking subclinical B12 depletion and peripheral neuropathy."
+      },
+      {
+        id: "BHW-LIB-034",
+        layer: "standard",
+        classification: "Clinical Standard / Safety Guideline",
+        title: "KDIGO 2024 Clinical Practice Guideline for CKD & Diabetes Nutrition",
+        domains: ["ckd", "t2dm", "potassium", "renal"],
+        summary: "In non-dialysis CKD G3–G5, avoid excessive protein (>1.3 g/kg/d) and individualize potassium restriction based on actual serum K+ (>5.0 mmol/L) and RAASi therapy rather than blanket potassium elimination."
+      },
+      {
+        id: "BHW-LIB-041",
+        layer: "standard",
+        classification: "Clinical Standard / Safety Guideline",
+        title: "USPSTF / ACG Iron Deficiency & GI Alarm Evaluation Standard",
+        domains: ["iron", "gi_bleed", "safety"],
+        summary: "Unexplained iron deficiency or ferritin <30 ng/mL with GI symptoms or unintentional weight loss requires evaluation for occult GI blood loss or celiac malabsorption rather than empiric high-dose iron alone."
+      }
+    ];
+
+    // =========================================================================
+    // 3. APPLICATION STATE (NO REAL PHI IN LOCALSTORAGE)
+    // =========================================================================
+    let state = {
+      patient: null,
+      route: null, // 'in_person' | 'electronic'
+      invite: {
+        status: "unassigned",
+        token: null,
+        expiresAt: null,
+        pauboxPayload: null
+      },
+      intakeSubmitted: false,
+      intakeProvenance: null,
+      latestAnalysis: null,
+      currentDraftStatus: "unprocessed"
+    };
+
+    // =========================================================================
+    // 4. TAB & LIBRARY HELPERS
+    // =========================================================================
+    document.querySelectorAll("nav.tabs button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.disabled) return;
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    function switchTab(tabId) {
+      document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tabId));
+      document.querySelectorAll("main .panel").forEach(p => p.classList.toggle("active", p.id === tabId));
+    }
+
+    function renderLibraryTable() {
+      const tbody = document.getElementById("library-table-body");
+      tbody.innerHTML = KNOWLEDGE_LIBRARY.map(s => {
+        const badgeClass = s.layer === "standard" ? "tag-gold" : (s.layer === "bhw_framework" ? "tag-teal" : "");
+        return `
+          <tr>
+            <td><strong>${esc(s.id)}</strong></td>
+            <td><span class="tag ${badgeClass}">${esc(s.classification)}</span></td>
+            <td>${esc(s.title)}</td>
+            <td><code>${esc(s.domains.join(", "))}</code></td>
+            <td>${esc(s.summary)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+    renderLibraryTable();
+
+    function addLibrarySource() {
+      const id = document.getElementById("src-id").value.trim();
+      const title = document.getElementById("src-title").value.trim();
+      const layer = document.getElementById("src-layer").value;
+      const domains = document.getElementById("src-domain").value.split(",").map(x => x.trim().toLowerCase()).filter(Boolean);
+      const summary = document.getElementById("src-mechanism").value.trim();
+      if (!id || !title || !summary) {
+        alert("Please provide Source ID, Title/Citation, and Reviewed Summary.");
+        return;
+      }
+      KNOWLEDGE_LIBRARY.push({
+        id,
+        layer,
+        classification: layer === "standard" ? "Clinical Standard (Clinician Added)" : "Reviewed Source (Clinician Added)",
+        title,
+        domains: domains.length ? domains : ["general"],
+        summary
+      });
+      renderLibraryTable();
+      document.getElementById("src-id").value = "";
+      document.getElementById("src-title").value = "";
+      document.getElementById("src-domain").value = "";
+      document.getElementById("src-mechanism").value = "";
+    }
+
+    // =========================================================================
+    // 5. PATIENT REGISTRY ATTACHMENT & REGISTRATION (FAIL-CLOSED)
+    // =========================================================================
+    function attachSelectedPatient() {
+      const id = document.getElementById("registry-select").value;
+      if (!id || !PATIENT_REGISTRY[id]) {
+        alert("Fail-Closed Gate: Select a valid canonical BHW Patient ID from the Registry.");
+        return;
+      }
+      if (state.patient && state.patient.id !== id) {
+        if (!confirm(`Switch active patient from ${state.patient.id} to ${id}? Unsaved inputs will be cleared to prevent cross-patient contamination.`)) {
+          return;
+        }
+      }
+      loadPatientContext(PATIENT_REGISTRY[id]);
+    }
+
+    function registerNewPatient() {
+      const name = document.getElementById("new-pt-name").value.trim();
+      const dob = document.getElementById("new-pt-dob").value;
+      const sex = document.getElementById("new-pt-sex").value;
+      const contact = document.getElementById("new-pt-contact").value.trim();
+      const consent = document.getElementById("new-pt-consent").checked;
+      const feedback = document.getElementById("reg-feedback");
+
+      if (!name || !dob || !contact || !consent) {
+        feedback.innerHTML = `<div class="alert alert-danger">Add a name, date of birth, email and the consent check first.</div>`;
+        return;
+      }
+
+      const dup = Object.values(PATIENT_REGISTRY).find(p => p.name.toLowerCase() === name.toLowerCase() && p.dob === dob);
+      if (dup) {
+        feedback.innerHTML = `<div class="alert alert-warn">Duplicate Match Found: <strong>${esc(dup.id)} (${esc(dup.name)})</strong> already exists in Registry. Attach the existing record instead of creating a duplicate.</div>`;
+        return;
+      }
+
+      // Demo only: real canonical IDs come from the Patient Registry, not this page.
+      const newId = "SYN-" + String(Object.keys(PATIENT_REGISTRY).length).padStart(4, "0");
+      const born = new Date(dob + "T00:00:00");
+      const today = new Date();
+      let age = today.getFullYear() - born.getFullYear();
+      if (today < new Date(today.getFullYear(), born.getMonth(), born.getDate())) age -= 1;
+      if (!(age >= 0 && age < 130)) {
+        feedback.innerHTML = `<div class="alert alert-danger">Check the date of birth.</div>`;
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
+        feedback.innerHTML = `<div class="alert alert-danger">The email doesn't look right.</div>`;
+        return;
+      }
+      const newRecord = {
+        id: newId,
+        name,
+        dob,
+        sex,
+        contact,
+        age,
+        weight: 70,
+        height: 170,
+        conditions: [],
+        meds: "",
+        labs: {},
+        notes: "",
+        prefillGoals: [],
+        prefillGoalWording: "",
+        prefillSymptoms: [],
+        prefillIntake: "adequate",
+        prefillProtein: "adequate",
+        prefillRecall: "",
+        revisions: []
+      };
+      PATIENT_REGISTRY[newId] = newRecord;
+
+      const opt = document.createElement("option");
+      opt.value = newId;
+      opt.textContent = `${newId} · ${name} (DOB: ${dob} | Newly Registered)`;
+      document.getElementById("registry-select").appendChild(opt);
+      document.getElementById("registry-select").value = newId;
+
+      feedback.innerHTML = `<div class="alert alert-info">Practice record <strong>${esc(newId)}</strong> added to this page and attached.${age < 18 ? " This is a minor, so pediatric targets need your review." : ""}</div>`;
+      loadPatientContext(newRecord);
+    }
+
+    function loadPatientContext(pt) {
+      state.patient = JSON.parse(JSON.stringify(pt));
+      state.route = null;
+      state.invite = { status: "unassigned", token: null, expiresAt: null, pauboxPayload: null };
+      state.intakeSubmitted = false;
+      state.latestAnalysis = null;
+      state.currentDraftStatus = "unprocessed";
+
+      const pill = document.getElementById("active-patient-pill");
+      pill.className = "patient-pill verified";
+      pill.textContent = `Verified: ${pt.id} | ${pt.name} (DOB: ${pt.dob})`;
+
+      document.getElementById("dispatch-card").inert = false;
+      document.getElementById("invite-recipient").value = "";
+      document.getElementById("btn-send-invite").disabled = pt.id !== "BHW0000";
+      document.getElementById("btn-send-invite").title = pt.id === "BHW0000" ? "" : "Invites are limited to BHW0000 in this test build.";
+      document.getElementById("nav-q").disabled = false;
+      document.getElementById("nav-c").disabled = false;
+      document.getElementById("nav-p").disabled = false;
+
+      document.getElementById("invite-status-badge").textContent = pt.id === "BHW0000" ? "No invite yet" : "Invites are limited to BHW0000 here";
+      document.getElementById("invite-status-badge").style.color = "var(--text-secondary)";
+      document.getElementById("invite-link-box").innerHTML = "";
+      document.getElementById("btn-open-patient-link").disabled = true;
+      document.getElementById("btn-revoke-invite").disabled = true;
+
+      clearAllFormInputs();
+      prefillFromFixture(pt);
+      renderRevisionHistory();
+      updateRevisionBadge("New Assessment Context • Unsaved");
+    }
+
+    function clearAllFormInputs() {
+      document.querySelectorAll("#tab-questionnaire input[type='checkbox'], #tab-clinical input[type='checkbox']").forEach(cb => cb.checked = false);
+      document.querySelectorAll("#tab-questionnaire textarea, #tab-questionnaire input[type='text'], #tab-clinical textarea, #tab-clinical input[type='number']").forEach(el => el.value = "");
+      document.getElementById("safety-triage-alert").innerHTML = "";
+      document.getElementById("adaptive-branches-container").innerHTML = "";
+      document.getElementById("reconciliation-table-container").innerHTML = `<span class="hint">Click "Process Assessment & Synthesize Plan" to reconcile intake with chart data.</span>`;
+      document.getElementById("generated-plan-output").innerHTML = `<div class="card"><span class="hint">Complete Tabs 1–3 and click <strong>Process Assessment & Synthesize Goal-Aligned Plan</strong>.</span></div>`;
+      document.getElementById("chart-save-feedback").innerHTML = "";
+    }
+
+    function prefillFromFixture(pt) {
+      document.getElementById("c-age").value = pt.age || "";
+      document.getElementById("c-weight").value = pt.weight || "";
+      document.getElementById("c-height").value = pt.height || "";
+      document.getElementById("c-meds").value = pt.meds || "";
+      document.getElementById("c-clinician-notes").value = pt.notes || "";
+      (pt.conditions || []).forEach(cond => {
+        const cb = document.querySelector(`#chart-conditions input[value="${cond}"]`);
+        if (cb) cb.checked = true;
+      });
+      if (pt.labs) {
+        if (pt.labs.ferritin != null) document.getElementById("lab-ferritin").value = pt.labs.ferritin;
+        if (pt.labs.hgb != null) document.getElementById("lab-hgb").value = pt.labs.hgb;
+        if (pt.labs.b12 != null) document.getElementById("lab-b12").value = pt.labs.b12;
+        if (pt.labs.vitd != null) document.getElementById("lab-vitd").value = pt.labs.vitd;
+        if (pt.labs.a1c != null) document.getElementById("lab-a1c").value = pt.labs.a1c;
+        if (pt.labs.egfr != null) document.getElementById("lab-egfr").value = pt.labs.egfr;
+        if (pt.labs.k != null) document.getElementById("lab-k").value = pt.labs.k;
+        if (pt.labs.albumin != null) document.getElementById("lab-albumin").value = pt.labs.albumin;
+        if (pt.labs.crp != null) document.getElementById("lab-crp").value = pt.labs.crp;
+      }
+
+      (pt.prefillGoals || []).forEach(g => {
+        const cb = document.querySelector(`#goal-checkboxes input[value="${g}"]`);
+        if (cb) cb.checked = true;
+      });
+      document.getElementById("q-goals-wording").value = pt.prefillGoalWording || "";
+      (pt.prefillSymptoms || []).forEach(s => {
+        const cb = document.querySelector(`#symptom-screen-group input[value="${s}"]`);
+        if (cb) cb.checked = true;
+      });
+      document.getElementById("q-intake-level").value = pt.prefillIntake || "adequate";
+      document.getElementById("q-protein-est").value = pt.prefillProtein || "adequate";
+      document.getElementById("q-recall24").value = pt.prefillRecall || "";
+      updateAdaptiveBranches();
+    }
+
+    function resetWorkspace() {
+      state.patient = null;
+      document.getElementById("registry-select").value = "";
+      const pill = document.getElementById("active-patient-pill");
+      pill.className = "patient-pill unverified";
+      pill.textContent = "No Verified Patient Attached (Fail-Closed)";
+      document.getElementById("dispatch-card").inert = true;
+      document.getElementById("nav-q").disabled = true;
+      document.getElementById("nav-c").disabled = true;
+      document.getElementById("nav-p").disabled = true;
+      clearAllFormInputs();
+      updateRevisionBadge("No Active Patient");
+      switchTab("tab-registry");
+    }
+
+    // =========================================================================
+    // 6. COLLECTION ROUTES: IN-PERSON VS PAUBOX + MYBHW.COM/PATIENT
+    // =========================================================================
+    function startInPersonIntake() {
+      if (!state.patient) return;
+      state.route = "in_person";
+      state.intakeProvenance = "In-Person Workspace Entry (Clinician/Staff-Assisted)";
+      document.getElementById("patient-portal-banner").style.display = "none";
+      switchTab("tab-questionnaire");
+    }
+
+    function crewToken() {
+      try { return sessionStorage.getItem("crewos_token") || ""; } catch (e) { return ""; }
+    }
+
+    async function inviteRequest(body) {
+      const res = await fetch("/.netlify/functions/nutrition-invite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${crewToken()}` },
+        body: JSON.stringify(body)
+      });
+      let data = {};
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) throw new Error(data.error || `The invite service answered ${res.status}.`);
+      return data;
+    }
+
+    function setInviteStatus(text, color) {
+      const badge = document.getElementById("invite-status-badge");
+      badge.textContent = text;
+      badge.style.color = color || "var(--text-secondary)";
+    }
+
+    async function sendPauboxInvite() {
+      if (!state.patient) return;
+      const box = document.getElementById("invite-link-box");
+      const recipient = document.getElementById("invite-recipient").value.trim();
+      const hours = parseInt(document.getElementById("invite-expiry").value, 10);
+      const send = document.getElementById("invite-send-real").checked;
+      if (state.patient.id !== "BHW0000") {
+        box.innerHTML = `<div class="alert alert-warn">Invites are limited to BHW0000 until the Patient Registry contact lookup is connected.</div>`;
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+        box.innerHTML = `<div class="alert alert-danger">Add the email the invite goes to.</div>`;
+        return;
+      }
+      const button = document.getElementById("btn-send-invite");
+      button.disabled = true;
+      setInviteStatus("Working on it…");
+      try {
+        const result = await inviteRequest({ action: "create", patientId: state.patient.id, recipient, hours, send });
+        state.route = "electronic";
+        state.invite = { status: result.invite.status, token: new URL(result.portalUrl).searchParams.get("invite"), expiresAt: result.invite.expiresAt, portalUrl: result.portalUrl };
+        const expiry = new Date(result.invite.expiresAt).toLocaleString();
+        setInviteStatus(result.sent ? `Sent through Paubox · link works until ${expiry}` : `Preview only, nothing sent · link works until ${expiry}`, result.sent ? "var(--teal)" : "var(--text-secondary)");
+        document.getElementById("btn-open-patient-link").disabled = false;
+        document.getElementById("btn-revoke-invite").disabled = false;
+        box.innerHTML = `
+          <div class="alert ${result.sent ? "alert-info" : "alert-warn"}" style="margin-bottom:0;">
+            <strong>${result.sent ? "Email sent through Paubox" : "Nothing was sent"}</strong>${result.sent ? ` · tracking ${esc(result.pauboxTrackingId || "not returned")}` : ` · ${esc(result.reason)}`}<br/>
+            <strong>Patient link:</strong> <code>${esc(result.portalUrl)}</code><br/>
+            <span class="hint">The server keeps this link tied to ${esc(state.patient.id)}. mybhw.com doesn't open invite links yet, so the link shows the regular sign-in for now.</span>
+            ${result.pauboxPayload ? `<details><summary style="cursor:pointer; font-weight:700; font-size:12px;">See the email that would go out</summary><pre class="payload-box">${esc(JSON.stringify(result.pauboxPayload, null, 2))}</pre></details>` : ""}
+          </div>`;
+      } catch (error) {
+        setInviteStatus("Not sent", "var(--danger)");
+        box.innerHTML = `<div class="alert alert-danger" style="margin-bottom:0;">${esc(error.message)}</div>`;
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function revokeInvite() {
+      if (!state.invite.token) return;
+      const box = document.getElementById("invite-link-box");
+      try {
+        await inviteRequest({ action: "revoke", token: state.invite.token, patientId: state.patient.id });
+        state.invite.status = "revoked";
+        setInviteStatus("Link canceled", "var(--danger)");
+        document.getElementById("btn-open-patient-link").disabled = true;
+        document.getElementById("btn-revoke-invite").disabled = true;
+        box.innerHTML = `<div class="alert alert-danger" style="margin-bottom:0;">The link is canceled on the server, so it won't open the form.</div>`;
+      } catch (error) {
+        box.innerHTML = `<div class="alert alert-danger" style="margin-bottom:0;">The link wasn't canceled: ${esc(error.message)}</div>`;
+      }
+    }
+
+    function simulatePatientLinkOpen() {
+      if (state.invite.status === "revoked" || !state.invite.token) {
+        alert("403 Fail-Closed: Invitation is revoked or unassigned.");
+        return;
+      }
+      if (new Date() > new Date(state.invite.expiresAt)) {
+        state.invite.status = "expired";
+        alert("410 Fail-Closed: Invitation token has expired.");
+        return;
+      }
+      state.intakeProvenance = "Preview of the patient form (staff entered)";
+      document.body.classList.add("patient-mode");
+      document.getElementById("patient-portal-banner").style.display = "flex";
+      switchTab("tab-questionnaire");
+    }
+
+    function exitPatientView() {
+      document.getElementById("patient-portal-banner").style.display = "none";
+      document.body.classList.remove("patient-mode");
+      switchTab("tab-registry");
+    }
+
+    // =========================================================================
+    // 7. ADAPTIVE QUESTIONNAIRE BRANCHING & INDEPENDENT SAFETY TRIAGE
+    // =========================================================================
+    function evaluateSafetyTriage() {
+      const checked = Array.from(document.querySelectorAll("#red-flag-group input:checked")).map(el => el.value);
+      const box = document.getElementById("safety-triage-alert");
+      if (checked.length === 0) {
+        box.innerHTML = "";
+        return [];
+      }
+      box.innerHTML = `
+        <div class="alert alert-danger" style="margin-bottom:0;">
+          <strong>URGENT CLINICAL SAFETY ESCALATION TRIGGERED:</strong> Active alarm features reported (${checked.join(", ")}).
+          Do NOT delay medical evaluation for routine dietary planning. Direct patient to urgent/emergency medical evaluation and verify swallowing/hemodynamic safety before prescribing oral nutrition changes.
+        </div>
+      `;
+      return checked;
+    }
+
+    function updateAdaptiveBranches() {
+      const goals = Array.from(document.querySelectorAll("#goal-checkboxes input:checked")).map(el => el.value);
+      const symptoms = Array.from(document.querySelectorAll("#symptom-screen-group input:checked")).map(el => el.value);
+      const intakeLevel = document.getElementById("q-intake-level").value;
+      const container = document.getElementById("adaptive-branches-container");
+
+      let html = "";
+
+      if (goals.includes("energy") || symptoms.includes("fatigue") || intakeLevel !== "adequate") {
+        html += `
+          <div class="card">
+            <h2>Module 17: Energy Availability &amp; Recovery (Adaptive Branch)</h2>
+            <div class="grid-2">
+              <div>
+                <label for="m17-pattern">Daily Energy Pattern (<code>energy.daily_pattern</code>)</label>
+                <select id="m17-pattern">
+                  <option value="afternoon_crash">Morning okay, sharp afternoon crash (1–4 PM)</option>
+                  <option value="waking_exhausted">Unrefreshed upon waking, sluggish all day</option>
+                  <option value="post_meal_fatigue">Fatigue/brain fog specifically after meals</option>
+                  <option value="variable">Variable / Unsure</option>
+                </select>
+              </div>
+              <div>
+                <label for="m17-exertion">Exertion &amp; Recovery Response (<code>energy.exertion_recovery</code>)</label>
+                <select id="m17-exertion">
+                  <option value="normal_recovery">Normal recovery within 1–2 hours</option>
+                  <option value="delayed_worsening">Delayed fatigue/weakness lasting 24+ hours after exertion</option>
+                  <option value="breathless_weak">Early breathlessness or muscle heaviness on stairs/walking</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (goals.includes("glucose") || symptoms.includes("meal_shakiness")) {
+        html += `
+          <div class="card">
+            <h2>Module 18: Glucose &amp; Meal-Related Regulation (Adaptive Branch)</h2>
+            <div class="grid-2">
+              <div>
+                <label for="m18-timing">Symptom Timing Relative to Meals (<code>glucose.timing</code>)</label>
+                <select id="m18-timing">
+                  <option value="before_meals">3–5 hours after eating / when delayed meal</option>
+                  <option value="1_2h_post">1–2 hours after high-carbohydrate meal</option>
+                  <option value="overnight">Overnight / early morning</option>
+                  <option value="unsure">Variable / Unsure</option>
+                </select>
+              </div>
+              <div>
+                <label for="m18-measured">Home Glucometer / CGM Reading if Checked (<code>glucose.measured</code>)</label>
+                <input type="text" id="m18-measured" placeholder="e.g., 68 mg/dL before dinner, or 'Not checked'" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (symptoms.includes("nutrient_signs") || symptoms.includes("fatigue")) {
+        html += `
+          <div class="card">
+            <h2>Module 20: Nutrient-Related Physical &amp; Neurological Signs (Adaptive Branch)</h2>
+            <div class="check-group" id="m20-signs">
+              <label class="check-chip"><input type="checkbox" value="hair_nails" checked> Hair shedding / brittle or spoon-shaped nails</label>
+              <label class="check-chip"><input type="checkbox" value="oral_mucosal"> Mouth corner cracks (angular cheilitis) / sore tongue</label>
+              <label class="check-chip"><input type="checkbox" value="paresthesia"> Numbness, tingling, or burning in hands/feet</label>
+              <label class="check-chip"><input type="checkbox" value="cramps_rls"> Muscle cramps or restless legs at night</label>
+            </div>
+          </div>
+        `;
+      }
+
+      if (goals.includes("digestive") || symptoms.includes("gi_bloating") || symptoms.includes("early_satiety")) {
+        html += `
+          <div class="card">
+            <h2>Module 21: Digestive &amp; Absorptive History (Adaptive Branch)</h2>
+            <div class="grid-2">
+              <div>
+                <label for="m21-history">Prior GI Conditions / Surgeries (<code>assimilation.history</code>)</label>
+                <input type="text" id="m21-history" placeholder="e.g., GERD, IBS, cholecystectomy, celiac, none" />
+              </div>
+              <div>
+                <label for="m21-restrictions">Foods Avoided Due to GI Symptoms (<code>assimilation.restrictions</code>)</label>
+                <input type="text" id="m21-restrictions" placeholder="e.g., Raw vegetables, beans, dairy, high-fat meals" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (goals.includes("muscle") || goals.includes("fat_loss") || symptoms.includes("weight_loss_unintended")) {
+        html += `
+          <div class="card">
+            <h2>Module 24: Physical Activity &amp; Functional Status (Adaptive Branch)</h2>
+            <div class="grid-2">
+              <div>
+                <label for="m24-activity">Current Weekly Activity &amp; Resistance Training (<code>function.activity</code>)</label>
+                <input type="text" id="m24-activity" placeholder="e.g., Walks 20 min 3x/wk, no resistance training" />
+              </div>
+              <div>
+                <label for="m24-limits">Functional Tasks Becoming Harder (<code>function.limitations</code>)</label>
+                <input type="text" id="m24-limits" placeholder="e.g., Rising from low chair, carrying groceries, stairs" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function saveDraftOnly() {
+      if (!state.patient) return;
+      state.currentDraftStatus = "draft";
+      updateRevisionBadge(`Draft Saved (${new Date().toLocaleTimeString()}) • Not Finalized`);
+      document.getElementById("plan-status-label").textContent = "Saved Draft · Pending Clinician Approval";
+      alert(`Draft saved in protected session for ${state.patient.id}.`);
+    }
+
+    function submitQuestionnaire() {
+      if (!state.patient) return;
+      state.intakeSubmitted = true;
+      if (!state.intakeProvenance) {
+        state.intakeProvenance = "In-Person Workspace Entry (Clinician/Staff-Assisted)";
+      }
+      if (state.route === "electronic") {
+        document.getElementById("patient-portal-banner").style.display = "none";
+        document.body.classList.remove("patient-mode");
+      }
+      switchTab("tab-clinical");
+    }
+
+    // =========================================================================
+    // 8. DETERMINISTIC PHYSIOLOGY + GOAL-ALIGNMENT ENGINE
+    // =========================================================================
+    function collectAllInputs() {
+      const goals = Array.from(document.querySelectorAll("#goal-checkboxes input:checked")).map(el => el.value);
+      const symptoms = Array.from(document.querySelectorAll("#symptom-screen-group input:checked")).map(el => el.value);
+      const redFlags = evaluateSafetyTriage();
+      const conditions = Array.from(document.querySelectorAll("#chart-conditions input:checked")).map(el => el.value);
+      const m20Signs = Array.from(document.querySelectorAll("#m20-signs input:checked")).map(el => el.value);
+
+      const numOrNull = id => {
+        const v = document.getElementById(id).value;
+        return v === "" ? null : parseFloat(v);
+      };
+
+      return {
+        goals,
+        goalWording: esc(document.getElementById("q-goals-wording").value.trim()),
+        timeframe: esc(document.getElementById("q-goals-timeframe").value.trim()) || "Not specified",
+        confidence: parseInt(document.getElementById("q-goals-confidence").value || "7", 10),
+        constraints: esc(document.getElementById("q-constraints").value.trim()),
+        allergies: esc(document.getElementById("q-allergies").value.trim()),
+        symptoms,
+        redFlags,
+        intakeLevel: document.getElementById("q-intake-level").value,
+        proteinEst: document.getElementById("q-protein-est").value,
+        hydration: document.getElementById("q-hydration").value,
+        recall24: esc(document.getElementById("q-recall24").value.trim()),
+        medChanges: esc(document.getElementById("q-med-changes").value.trim()),
+        supplements: esc(document.getElementById("q-supplements").value.trim()),
+        m20Signs,
+        age: numOrNull("c-age") || 40,
+        weight: numOrNull("c-weight") || 70,
+        height: numOrNull("c-height") || 170,
+        conditions,
+        chartMeds: esc(document.getElementById("c-meds").value.trim()),
+        notes: esc(document.getElementById("c-clinician-notes").value.trim()),
+        labs: {
+          ferritin: numOrNull("lab-ferritin"),
+          hgb: numOrNull("lab-hgb"),
+          b12: numOrNull("lab-b12"),
+          vitd: numOrNull("lab-vitd"),
+          a1c: numOrNull("lab-a1c"),
+          egfr: numOrNull("lab-egfr"),
+          k: numOrNull("lab-k"),
+          albumin: numOrNull("lab-albumin"),
+          crp: numOrNull("lab-crp")
+        }
+      };
+    }
+
+    function processAssessment() {
+      if (!state.patient) return;
+      const d = collectAllInputs();
+      const bmi = +(d.weight / Math.pow(d.height / 100, 2)).toFixed(1);
+
+      const reconRows = [
+        {
+          domain: "Medications",
+          chart: d.chartMeds || "None documented in chart",
+          patient: d.medChanges || "No changes reported by patient",
+          status: d.medChanges ? "Discrepancy / Update Needs Clinician Reconciliation" : "Aligned"
+        },
+        {
+          domain: "Iron & Oxygen Delivery",
+          chart: `Ferritin: ${d.labs.ferritin ?? "Not drawn"} ng/mL | Hgb: ${d.labs.hgb ?? "Not drawn"} g/dL`,
+          patient: d.symptoms.includes("fatigue") || d.m20Signs.includes("hair_nails") ? "Fatigue / hair-nail changes reported" : "No fatigue/nail symptoms reported",
+          status: (d.labs.ferritin !== null && d.labs.ferritin < 30) ? "Confirmed Low Iron Stores (Evaluate Etiology)" : (d.labs.ferritin === null ? "Lab unknown · symptoms alone don't show a deficiency" : "Reconciled")
+        },
+        {
+          domain: "B12 & Methylation",
+          chart: `B12: ${d.labs.b12 ?? "Not drawn"} pg/mL | Meds: ${/omeprazole|pantoprazole|metformin/i.test(d.chartMeds) ? "Acid/Ileal Absorption Risk Med" : "No high-risk med"}`,
+          patient: d.m20Signs.includes("paresthesia") || d.symptoms.includes("fatigue") ? "Neurological/energy symptoms noted" : "No paresthesia reported",
+          status: (d.labs.b12 !== null && d.labs.b12 < 300) ? "Borderline/Low B12 · Consider MMA/Homocysteine & Repletion" : "Reconciled"
+        },
+        {
+          domain: "Renal & Electrolytes",
+          chart: `eGFR: ${d.labs.egfr ?? "Not drawn"} | K+: ${d.labs.k ?? "Not drawn"} mmol/L | CKD Flag: ${d.conditions.includes("ckd") ? "Yes" : "No"}`,
+          patient: `Hydration/GI: ${d.hydration}`,
+          status: (d.labs.k !== null && d.labs.k > 5.0) ? "Elevated Potassium · Individualize K+ Intake" : "Reconciled"
+        },
+        {
+          domain: "Energy & Weight Trajectory",
+          chart: `Weight: ${d.weight} kg | BMI: ${bmi} kg/m² | Frailty Flag: ${d.conditions.includes("frailty") ? "Yes" : "No"}`,
+          patient: `Intake: ${d.intakeLevel} | Goal: ${d.goals.join(", ") || "General wellbeing"}`,
+          status: (d.goals.includes("fat_loss") && (d.conditions.includes("frailty") || d.symptoms.includes("weight_loss_unintended") || d.intakeLevel !== "adequate" || d.conditions.includes("ed_history")))
+            ? "GOAL CONFLICT: Fat-loss goal conflicts with frailty / unintentional loss / low intake"
+            : "Aligned"
+        }
+      ];
+
+      document.getElementById("reconciliation-table-container").innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>Clinical Domain</th>
+              <th>Verified Chart Fact <span class="tag tag-teal">EHR</span></th>
+              <th>Patient-Reported Intake <span class="tag">Self-Report</span></th>
+              <th>Reconciliation Disposition</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${reconRows.map(r => `<tr><td><strong>${r.domain}</strong></td><td>${r.chart}</td><td>${r.patient}</td><td>${r.status}</td></tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+
+      const safetyAlerts = [];
+      const activeCitations = new Set();
+
+      if (d.redFlags.length > 0) {
+        safetyAlerts.push(`URGENT ALARM SYMPTOMS (${d.redFlags.join(", ")}): Immediate medical triage required prior to outpatient nutrition initiation.`);
+      }
+      if (state.patient.sex === "pregnant_lactating") {
+        safetyAlerts.push("PREGNANCY / LACTATION GATE: Route to perinatal nutrition specialist review; adult weight-loss targets blocked.");
+      }
+
+      let energyDirection = "Maintenance & Metabolic Stabilization";
+      let kcalFactor = 28;
+      let goalConflictExplanation = null;
+
+      const unsafeForDeficit = d.conditions.includes("frailty") ||
+        d.conditions.includes("ed_history") ||
+        d.symptoms.includes("weight_loss_unintended") ||
+        d.intakeLevel !== "adequate" ||
+        state.patient.sex === "pregnant_lactating" ||
+        bmi < 19.5;
+
+      if (unsafeForDeficit) {
+        energyDirection = "Nutritional Restoration & Muscle Preservation (Intentional Deficit Blocked)";
+        kcalFactor = 31;
+        if (d.goals.includes("fat_loss")) {
+          goalConflictExplanation = `Patient requested weight/fat loss ("${d.goalWording || "fat loss"}"), but chart/intake shows ${d.conditions.includes("frailty") ? "frailty risk" : ""}${d.symptoms.includes("weight_loss_unintended") ? " unintentional weight loss" : ""}${d.intakeLevel !== "adequate" ? " inadequate baseline intake" : ""}. Per clinical safety rules, an intentional caloric deficit is unsafe now and would accelerate lean-mass loss. Phase 1 prioritizes protein/energy restoration and strength; body composition goals can be revisited safely once intake and muscle function stabilize.`;
+          activeCitations.add("BHW-LIB-019");
+        }
+      } else if (d.goals.includes("fat_loss") && bmi >= 25) {
+        energyDirection = "Modest, Muscle-Sparing Fat Loss (~350–450 kcal/day gentle deficit)";
+        kcalFactor = 24;
+        activeCitations.add("BHW-LIB-019");
+      } else if (d.goals.includes("muscle")) {
+        energyDirection = "Eucaloric Recomposition & Lean Mass Support";
+        kcalFactor = 29;
+        activeCitations.add("BHW-LIB-019");
+      }
+
+      let proteinPerKg = 1.2;
+      let proteinNote = "Distributed evenly (25–35 g/meal) to stimulate muscle protein synthesis.";
+      if (d.conditions.includes("ckd") || (d.labs.egfr !== null && d.labs.egfr < 60)) {
+        proteinPerKg = 0.85;
+        proteinNote = "Moderated to ~0.8–0.9 g/kg/d per KDIGO non-dialysis CKD guidance while preserving essential amino acid quality.";
+        activeCitations.add("BHW-LIB-034");
+      } else if (d.conditions.includes("frailty") || d.goals.includes("muscle") || d.age >= 65) {
+        proteinPerKg = 1.35;
+        activeCitations.add("BHW-LIB-019");
+      }
+
+      const targetKcal = Math.round((d.weight * kcalFactor) / 50) * 50;
+      const targetProteinG = Math.round(d.weight * proteinPerKg);
+      const targetFatG = Math.round((targetKcal * 0.30) / 9);
+      const targetCarbG = Math.round((targetKcal - (targetProteinG * 4) - (targetFatG * 9)) / 4);
+      const targetFiberG = d.symptoms.includes("gi_bloating") ? "22–28 g (titrate gradually as bloating settles)" : "28–35 g";
+      const targetFluidMl = d.conditions.includes("hf") ? "Per Cardiology fluid restriction order (keep to the ordered amount)" : `${Math.round(d.weight * 30)} mL (~${(d.weight * 0.03).toFixed(1)} L)`;
+
+      const patterns = [];
+      const hasPPI = /omeprazole|pantoprazole|esomeprazole|famotidine/i.test(d.chartMeds);
+      const hasMetformin = /metformin/i.test(d.chartMeds);
+
+      if ((d.labs.ferritin !== null && d.labs.ferritin < 35) || (d.labs.b12 !== null && d.labs.b12 < 350) || hasPPI || hasMetformin) {
+        activeCitations.add("BHW-LIB-001");
+        if (hasMetformin) activeCitations.add("BHW-LIB-027");
+        if (d.labs.ferritin !== null && d.labs.ferritin < 30) activeCitations.add("BHW-LIB-041");
+        patterns.push({
+          title: "Substrate Assimilation & Cellular Oxygen/ATP Bottleneck (Iron / Cobalamin Axis)",
+          findings: `Ferritin ${d.labs.ferritin ?? "N/A"} ng/mL, Hgb ${d.labs.hgb ?? "N/A"} g/dL, B12 ${d.labs.b12 ?? "N/A"} pg/mL; Meds: ${d.chartMeds || "None"}.`,
+          mechanism: "Iron is required for hemoglobin oxygen transport and mitochondrial cytochrome electron transport; B12 acts as an essential cofactor for methionine synthase and methylmalonyl-CoA mutase. Gastric acid suppression (PPI) impairs ferric-to-ferrous iron reduction and protein-bound B12 cleavage, while metformin impairs ileal B12-IF uptake.",
+          alternatives: "Evaluate occult GI blood loss, menstrual losses, or celiac malabsorption before assuming dietary insufficiency alone.",
+          citations: ["BHW-LIB-001", hasMetformin ? "BHW-LIB-027" : null, "BHW-LIB-041"].filter(Boolean)
+        });
+      }
+
+      if (d.symptoms.includes("gi_bloating") || d.symptoms.includes("early_satiety") || d.conditions.includes("celiac_ibd")) {
+        activeCitations.add("BHW-LIB-012");
+        patterns.push({
+          title: "GI Motility, Gastric Acidity & Mucosal Assimilation (BHW 5R Sequence)",
+          findings: `Symptoms: ${d.symptoms.join(", ")}; Hydration/Stool: ${d.hydration}.`,
+          mechanism: "Post-prandial bloating and early satiety reduce total meal volume and protein intake, creating a downstream energy/micronutrient deficit. Sequence gentle meal sizing, cooked/well-tolerated textures, and targeted trigger evaluation before stacking restrictive diets.",
+          alternatives: "Rule out structural GI pathology, celiac disease, or SIBO if symptoms persist despite dietary pacing.",
+          citations: ["BHW-LIB-012"]
+        });
+      }
+
+      if (d.conditions.includes("ckd") || d.conditions.includes("t2dm") || (d.labs.a1c !== null && d.labs.a1c >= 5.7) || d.symptoms.includes("meal_shakiness")) {
+        activeCitations.add("BHW-LIB-034");
+        patterns.push({
+          title: "Glycemic Stability & Renal-Electrolyte Homeostasis",
+          findings: `HbA1c ${d.labs.a1c ?? "N/A"}%, eGFR ${d.labs.egfr ?? "N/A"}, K+ ${d.labs.k ?? "N/A"} mmol/L.`,
+          mechanism: "Pairing low-glycemic-load carbohydrates with adequate protein and soluble fiber blunts postprandial glucose excursions and reactive adrenergic symptoms. Where eGFR <60 or serum K+ >5.0 mmol/L, protein and potassium targets are individualized rather than applying blanket restrictions.",
+          alternatives: "Distinguish adrenergic postprandial symptoms from true biochemical hypoglycemia (<70 mg/dL).",
+          citations: ["BHW-LIB-034"]
+        });
+      }
+
+      if (patterns.length === 0) {
+        patterns.push({
+          title: "Foundational Whole-Person Metabolic & Nutrient Adequacy",
+          findings: `BMI ${bmi} kg/m², Intake: ${d.intakeLevel}, Goals: ${d.goals.join(", ") || "General wellbeing"}.`,
+          mechanism: "Prioritize consistent meal timing, adequate leucine-rich protein, colorful phytonutrient diversity, and hydration aligned with patient preferences.",
+          alternatives: "Obtain baseline CBC, ferritin, B12, 25-OH Vitamin D, and CMP if fatigue or dietary restrictions persist.",
+          citations: ["BHW-LIB-019"]
+        });
+      }
+
+      const isDairyFree = /dairy/i.test(d.constraints + " " + d.allergies);
+      const isNutFree = /nut/i.test(d.constraints + " " + d.allergies);
+      const highKRestriction = d.labs.k !== null && d.labs.k > 5.0;
+
+      const foodActions = [
+        `<strong>Anchor Morning Protein (~${Math.round(targetProteinG * 0.3)} g):</strong> ${isDairyFree ? "2–3 pasture-raised eggs or scrambled tofu with sautéed zucchini and sourdough/oats" : "Greek yogurt bowl or 2–3 eggs with sautéed greens and oats"} to stabilize energy and muscle synthesis.`,
+        `<strong>Iron &amp; Cofactor Pairing (Food-First):</strong> Pair heme/non-heme iron sources (lean poultry, fish, lentils, pumpkin seeds) with vitamin C-rich produce (${highKRestriction ? "bell peppers, berries, lemon juice, favoring lower-potassium options" : "bell peppers, citrus, berries"}) and separate coffee/tea by 60 minutes to avoid polyphenol iron inhibition.`,
+        `<strong>GI-Gentle Meal Pacing:</strong> ${d.symptoms.includes("gi_bloating") || d.symptoms.includes("early_satiety") ? "Use 4 smaller, warm, cooked meals rather than 2 large raw meals; chew thoroughly to reduce bloating." : "Maintain 3 balanced meals spaced 4–5 hours apart."}`,
+        `<strong>Allergy &amp; Preference Guardrails:</strong> Leaves out ${d.allergies || "none reported"}. ${isNutFree ? "Uses pumpkin/sunflower seeds instead of tree nuts." : ""} ${d.constraints ? "Adapted for: " + d.constraints : ""}`
+      ];
+
+      const citationObjs = Array.from(activeCitations).map(cid => KNOWLEDGE_LIBRARY.find(k => k.id === cid)).filter(Boolean);
+
+      state.latestAnalysis = { d, bmi, energyDirection, targetKcal, targetProteinG, targetCarbG, targetFatG, targetFiberG, targetFluidMl, patterns, foodActions, citationObjs, safetyAlerts, goalConflictExplanation };
+
+      document.getElementById("generated-plan-output").innerHTML = `
+        ${safetyAlerts.length ? `<div class="alert alert-danger">${safetyAlerts.join("<br/>")}</div>` : ""}
+        ${goalConflictExplanation ? `<div class="alert alert-warn"><strong>Shared Decision-Making · Goal vs. Physiology Reconciliation:</strong> ${goalConflictExplanation}</div>` : ""}
+
+        <div class="card kintsugi-accent">
+          <h2>1. Individualized Nutrition Direction &amp; Daily Targets</h2>
+          <p><strong>Patient's Stated Goal:</strong> "${d.goalWording || "Improve overall health and energy"}" &nbsp;|&nbsp; <strong>Desired Timeframe:</strong> ${d.timeframe} &nbsp;|&nbsp; <strong>Confidence:</strong> ${d.confidence}/10</p>
+          <p><strong>Recommended Energy Direction:</strong> <span class="tag tag-gold">${energyDirection}</span></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Energy Target</th>
+                <th>Protein Target</th>
+                <th>Carbohydrate</th>
+                <th>Healthy Fats</th>
+                <th>Fiber Target</th>
+                <th>Fluid Guidance</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>~${targetKcal} kcal/day</strong><br/><span class="hint">${kcalFactor} kcal/kg (${d.weight} kg)</span></td>
+                <td><strong>~${targetProteinG} g/day</strong><br/><span class="hint">${proteinPerKg} g/kg · ${proteinNote}</span></td>
+                <td><strong>~${targetCarbG} g/day</strong><br/><span class="hint">Whole-food, fiber-paired</span></td>
+                <td><strong>~${targetFatG} g/day</strong><br/><span class="hint">30% kcal (omega-3 focus)</span></td>
+                <td><strong>${targetFiberG}</strong></td>
+                <td><strong>${targetFluidMl}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card clinician-only">
+          <h2>2. Clinician Synthesis · Physiological Mechanisms &amp; Differential (Clinician Report Only)</h2>
+          ${patterns.map(p => `
+            <div style="margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border-subtle);">
+              <strong>${p.title}</strong> ${p.citations.map(c => `<span class="tag tag-teal">${c}</span>`).join(" ")}<br/>
+              <span class="hint"><strong>Contributing Findings:</strong> ${p.findings}</span>
+              <p style="margin:4px 0;"><strong>Mechanism:</strong> ${p.mechanism}</p>
+              <p style="margin:4px 0; color:var(--text-secondary);"><strong>Alternatives / Confirmations Needed:</strong> ${p.alternatives}</p>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card">
+          <h2>3. Practical Food-First Plan &amp; Actionable Next Steps</h2>
+          <ul>
+            ${foodActions.map(a => `<li style="margin-bottom:8px;">${a}</li>`).join("")}
+          </ul>
+          <h3>Sequenced Follow-Up &amp; Monitoring (4–6 Weeks)</h3>
+          <ul>
+            <li><strong>Weeks 1–2 (Foundation):</strong> Implement morning protein anchor and GI-friendly meal pacing; track energy and digestive tolerance.</li>
+            <li><strong>Weeks 3–6 (Reassessment):</strong> Review symptom trajectory, dietary adequacy, and repeat targeted labs (${d.labs.ferritin !== null && d.labs.ferritin < 30 ? "Ferritin/CBC in 8–12 weeks; " : ""}${d.labs.b12 !== null && d.labs.b12 < 300 ? "B12/MMA; " : ""}${d.conditions.includes("ckd") ? "BMP/K+ per nephrology schedule" : "as clinically indicated"}).</li>
+            <li><strong>Clinician Note on Supplements:</strong> No automatic supplement orders are generated here. Any targeted iron, B12, or Vitamin D supplementation requires clinician verification of dose, interaction checks, and stop criteria.</li>
+          </ul>
+        </div>
+
+        <div class="card clinician-only">
+          <h2>4. Linked Scientific Knowledge &amp; Clinical Standards Citations</h2>
+          <ul>
+            ${citationObjs.map(c => `<li><strong>[${esc(c.id)}]</strong> (${esc(c.classification)}) · <em>${esc(c.title)}</em>: ${esc(c.summary)}</li>`).join("")}
+          </ul>
+          <span class="hint"><strong>Provenance:</strong> Patient ${state.patient.id} | Intake Route: ${state.intakeProvenance || "Direct Workspace"} | Endpoint: mybhw.com/patient | Engine: BHW Nutrition Intelligence v1.5 Candidate</span>
+        </div>
+      `;
+
+      state.currentDraftStatus = "draft";
+      updateRevisionBadge("Assessment Processed • Draft Ready for Review");
+      switchTab("tab-plan");
+    }
+
+    // =========================================================================
+    // 9. CHART SAVE (IMMUTABLE REVISION + READ-BACK) & DUAL PRINT
+    // =========================================================================
+    function finalizeAndSaveToChart() {
+      if (!state.patient || !state.latestAnalysis) {
+        alert("Process the assessment first before finalizing to the patient chart.");
+        return;
+      }
+      const revNumber = (PATIENT_REGISTRY[state.patient.id].revisions.length) + 1;
+      const timestamp = new Date().toISOString();
+      const revisionRecord = {
+        revisionId: `${state.patient.id}-REV-${String(revNumber).padStart(3, "0")}`,
+        timestamp,
+        status: "Approved on this page",
+        provenance: state.intakeProvenance || "Clinician Workspace",
+        snapshot: JSON.parse(JSON.stringify(state.latestAnalysis))
+      };
+
+      PATIENT_REGISTRY[state.patient.id].revisions.push(revisionRecord);
+      const readBack = PATIENT_REGISTRY[state.patient.id].revisions.find(r => r.revisionId === revisionRecord.revisionId);
+
+      if (!readBack) {
+        document.getElementById("chart-save-feedback").innerHTML = `<div class="alert alert-danger">Chart Persistence Failed: Read-back verification failed.</div>`;
+        return;
+      }
+
+      state.currentDraftStatus = "finalized";
+      document.getElementById("plan-status-label").textContent = `FINALIZED (${readBack.revisionId})`;
+      document.getElementById("plan-status-label").className = "tag tag-gold";
+      updateRevisionBadge(`Approved on this page: ${readBack.revisionId}`);
+      renderRevisionHistory();
+
+      document.getElementById("chart-save-feedback").innerHTML = `
+        <div class="alert alert-info" style="margin-bottom:0;">
+          <strong>Approved on this page:</strong> revision <code>${esc(readBack.revisionId)}</code> at ${new Date(readBack.timestamp).toLocaleString()} for <strong>${esc(state.patient.id)}</strong>.<br/>
+          <span class="hint">This build doesn't save to Health Core or CharmHealth, and the revision goes away when the page closes. Print or export it to keep a copy.</span>
+        </div>
+      `;
+    }
+
+    function renderRevisionHistory() {
+      if (!state.patient) return;
+      const revs = PATIENT_REGISTRY[state.patient.id].revisions || [];
+      const box = document.getElementById("revision-history-box");
+      if (revs.length === 0) {
+        box.innerHTML = `<span class="hint">No finalized revisions yet for ${state.patient.id}.</span>`;
+        return;
+      }
+      box.innerHTML = revs.map(r => `
+        <div style="padding:6px 0; border-bottom:1px solid var(--border-subtle); font-size:12px;">
+          <strong>${esc(r.revisionId)}</strong> · ${new Date(r.timestamp).toLocaleString()} (${esc(r.status)})
+        </div>
+      `).join("");
+    }
+
+    function printView(mode) {
+      if (!state.patient || !state.latestAnalysis) {
+        alert("Generate the assessment first before printing.");
+        return;
+      }
+      const statusLabel = state.currentDraftStatus === "finalized" ? "Approved by clinician" : "Draft, pending clinician review";
+      document.getElementById("print-meta-line").textContent =
+        `Patient: ${state.patient.name} (${state.patient.id}, DOB: ${state.patient.dob}) | Status: ${statusLabel} | Generated: ${new Date().toLocaleString()}`;
+
+      document.body.classList.remove("print-clinician", "print-patient");
+      document.body.classList.add(mode === "patient" ? "print-patient" : "print-clinician");
+      window.print();
+    }
+
+    function exportCharmHealthBundle() {
+      if (!state.patient || !state.latestAnalysis) {
+        alert("Generate an assessment before exporting.");
+        return;
+      }
+      const bundle = {
+        exportBoundary: "MANUAL_CHARMHEALTH_UPLOAD_PACKAGE",
+        externalSyncVerified: false,
+        patientId: state.patient.id,
+        patientName: state.patient.name,
+        dob: state.patient.dob,
+        status: state.currentDraftStatus,
+        exportedAt: new Date().toISOString(),
+        assessment: state.latestAnalysis
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.patient.id}-nutrition-intelligence-charmhealth-export.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateRevisionBadge(text) {
+      document.getElementById("revision-badge").textContent = text;
+    }
+  </script>
+<script src="/staff-chat-launcher.js" defer></script>
+</body>
+</html>
