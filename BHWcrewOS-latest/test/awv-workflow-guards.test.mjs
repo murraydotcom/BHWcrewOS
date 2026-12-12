@@ -11,7 +11,7 @@ const cloudPath = require.resolve("../netlify/functions/lib/cloud-patients.js");
 const actionPath = require.resolve("../netlify/functions/action.js");
 const testPatient = { bhwPatientId: "BHW0000", name: "Synthetic Test Patient", dob: "1950-01-02" };
 
-function loadAction({ visits = [] } = {}) {
+function loadAction({ visits = [], respond = null } = {}) {
   const cloudWrites = [];
   require.cache[libPath] = {
     id: libPath, filename: libPath, loaded: true,
@@ -33,6 +33,8 @@ function loadAction({ visits = [] } = {}) {
       parsePatientName: () => ({}),
       cloudRequest: async (path, options = {}) => {
         cloudWrites.push({ path, method: options.method || "GET", body: options.body });
+        const custom = respond && respond(path, options);
+        if (custom) return custom;
         if (path.startsWith("/v1/wellness-visits") && !options.method) return { visits };
         return { visit: { id: "visit-new", updatedAt: "2026-12-12T00:00:00Z" } };
       },
@@ -138,4 +140,99 @@ test("the next AWV is due from the 1st of the same month a year after the last o
   const twoMonths = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 5));
   const recent = await stediCheck([visitOn("G0439", iso(twoMonths))]);
   assert.equal(recent.awvStatus, "Recently done");
+});
+
+// ---- Patient-completed HRA: send through the portal, pull answers into step 1 ----
+function loadActionWith({ visits, responses = [] }) {
+  return loadAction({
+    visits,
+    respond: (path) => {
+      if (path.startsWith("/v1/questionnaire-responses")) return { responses };
+      if (path.includes("/charmed/screening-invitations")) return { eventId: "evt-synthetic", destination: "s***@example.test" };
+      return null;
+    },
+  });
+}
+
+test("Send HRA builds a Primary Care portal task bound to the AWV visit", async () => {
+  const visit = { id: "visit-open", bhwPatientId: "BHW0000", status: "In Progress", steps: [] };
+  const { handler, cloudWrites } = loadActionWith({ visits: [visit] });
+  const response = await run(handler, { action: "awv-hra-send", id: "visit-open" });
+  assert.equal(response.status, 200);
+  const send = cloudWrites.find((c) => c.path.includes("screening-invitations"));
+  assert.equal(send.path, "/v1/patients/BHW0000/charmed/screening-invitations");
+  assert.deepEqual(send.body, {
+    assessmentId: "visit-open", kind: "awv", audience: "self",
+    screenings: ["Annual Wellness Visit — Health Risk Assessment"], staffApprovalAttestation: true,
+  });
+});
+
+test("Send HRA refuses a finished AWV", async () => {
+  const visit = { id: "visit-done", bhwPatientId: "BHW0000", status: "Completed", steps: [] };
+  const { handler, cloudWrites } = loadActionWith({ visits: [visit] });
+  const response = await run(handler, { action: "awv-hra-send", id: "visit-done" });
+  assert.equal(response.status, 409);
+  assert.equal(cloudWrites.some((c) => c.path.includes("screening-invitations")), false);
+});
+
+test("Pull answers returns the newest HRA response for this AWV only", async () => {
+  const visit = { id: "visit-open", bhwPatientId: "BHW0000", status: "In Progress", steps: [] };
+  const responses = [
+    { assessmentId: "visit-open", screeningId: "awv-hra", submittedAt: "2026-12-10T10:00:00Z", answers: { fell: "Yes" } },
+    { assessmentId: "visit-open", screeningId: "awv-hra", submittedAt: "2026-12-11T10:00:00Z", answers: { fell: "No" } },
+    { assessmentId: "visit-other", screeningId: "awv-hra", submittedAt: "2026-12-12T10:00:00Z", answers: { fell: "Yes" } },
+  ];
+  const { handler } = loadActionWith({ visits: [visit], responses });
+  const response = await run(handler, { action: "awv-hra-answers", id: "visit-open" });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.found, true);
+  assert.deepEqual(response.body.answers, { fell: "No" });
+  const none = await run(loadActionWith({ visits: [visit], responses: [] }).handler, { action: "awv-hra-answers", id: "visit-open" });
+  assert.equal(none.body.found, false);
+});
+
+test("each patient HRA answer maps to a valid wizard answer, and staff entries are kept", async () => {
+  const form = await readFile(new URL("../bhw-questionnaire.html", import.meta.url), "utf8");
+  const formScript = form.slice(form.indexOf("const YNA ="), form.indexOf("const QUESTIONNAIRES ="))
+    + form.slice(form.indexOf("const QUESTIONNAIRES ="), form.indexOf("\n};", form.indexOf("const QUESTIONNAIRES =")) + 3)
+    + "\nglobalThis.__hra = QUESTIONNAIRES['awv-hra'];";
+  const formCtx = {}; vm.createContext(formCtx); vm.runInContext(formScript, formCtx);
+  const questions = formCtx.__hra.questions.filter((q) => q.id);
+
+  const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
+  const pageScript = page.slice(page.indexOf("const YN ="), page.indexOf("function awvCard"))
+    + page.slice(page.indexOf("const HRA_OPTION_LISTS"), page.indexOf("function printClockSheet"))
+    + "\nglobalThis.__flow = AWV_FLOW; globalThis.__map = hraMapAnswers; globalThis.__apply = awvApplyHra; globalThis.__setAwv = (v) => { AWV = v; };";
+  const ctx = { AWV: null }; vm.createContext(ctx); vm.runInContext("var AWV = null;\n" + pageScript.replace(/\blet AWV\b[^;]*;/, ""), ctx);
+  const items = Object.fromEntries(ctx.__flow[0].items.filter((it) => it.k).map((it) => [it.k, it]));
+
+  for (const pickIndex of [0, 1, 2]) {
+    const answers = {};
+    for (const q of questions) {
+      if (q.type === "long") answers[q.id] = `synthetic ${q.id}`;
+      else if (q.type === "single") answers[q.id] = q.options[Math.min(pickIndex, q.options.length - 1)];
+      else if (q.type === "multi") answers[q.id] = q.options.slice(pickIndex, pickIndex + 2);
+    }
+    const mapped = ctx.__map(answers);
+    for (const [key, value] of Object.entries(mapped)) {
+      const item = items[key];
+      assert.ok(item, `unknown wizard field ${key}`);
+      if (item.t === "radio") assert.ok(item.o.includes(value), `${key}: ${value}`);
+      if (item.t === "multi") for (const v of value) assert.ok(item.o.includes(v), `${key}: ${v}`);
+    }
+    // Every patient question lands somewhere in step 1.
+    const covered = new Set(["sleepApnea", "meds", "allergies", "other"]);
+    for (const q of questions) {
+      const src = page.slice(page.indexOf("const HRA_TEXT"), page.indexOf("function hraMapAnswers"));
+      assert.ok(covered.has(q.id) || new RegExp(`\\b${q.id}:`).test(src), `patient question ${q.id} is not mapped`);
+    }
+  }
+
+  ctx.__setAwv({ answers: [{ fell: "Yes", cur: "staff entry" }, {}, {}, {}, {}] });
+  const filled = vm.runInContext("__apply({ fell: 'No', currentConditions: 'patient entry', seatbelt: 'Yes' })", ctx);
+  assert.equal(filled, 1);
+  const kept = vm.runInContext("AWV.answers[0]", ctx);
+  assert.equal(kept.fell, "Yes");
+  assert.equal(kept.cur, "staff entry");
+  assert.equal(kept.seatbelt, "Yes");
 });

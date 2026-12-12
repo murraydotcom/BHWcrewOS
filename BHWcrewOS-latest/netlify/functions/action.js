@@ -711,6 +711,56 @@ exports.handler = async (event) => {
         return json(200, { ok: true, sent: screeners, eventId: result.eventId, destination: result.destination });
       }
 
+      case "awv-hra-send":
+      case "awv-hra-answers": {
+        // The patient-facing HRA rides the protected portal task path: Cloud
+        // sends one PHI-free email, the patient answers in the portal, and the
+        // answers stay bound to this AWV visit by its id.
+        if (session.access !== "Admin" && !vis.includes("Care Management") && !vis.includes("Primary Care")) {
+          return json(403, { error: "AWV work is limited to Care Management and Primary Care." });
+        }
+        if (!b.id) return json(400, { error: "Missing AWV encounter" });
+        const list = await cloudRequest("/v1/wellness-visits", { actor: session });
+        const visit = (list.visits || []).find((item) => item.id === b.id) || null;
+        if (!visit) return json(404, { error: "That AWV is no longer available. Refresh and try again." });
+
+        if (b.action === "awv-hra-answers") {
+          const result = await cloudRequest(`/v1/questionnaire-responses?assessmentId=${encodeURIComponent(visit.id)}`, { actor: session });
+          const latest = (result.responses || [])
+            .filter((item) => item.assessmentId === visit.id && item.screeningId === "awv-hra")
+            .sort((a, c) => String(c.submittedAt || "").localeCompare(String(a.submittedAt || "")))[0];
+          if (!latest) return json(200, { ok: true, found: false });
+          return json(200, {
+            ok: true,
+            found: true,
+            submittedAt: latest.submittedAt || "",
+            respondent: latest.respondent || "",
+            answers: latest.answers || {},
+            flags: latest.flags || "",
+          });
+        }
+
+        const nowMs = Date.now();
+        const authTime = Number(session.authTime) || 0;
+        if (session.scope !== "clinical" || !authTime || authTime > nowMs + 60_000 || nowMs - authTime > 15 * 60 * 1000) {
+          return json(403, { error: "Clinical mode is locked. Verify your CrewOS PIN again." });
+        }
+        if (visit.status !== "In Progress") return json(409, { error: "Send the HRA only for an AWV that is in progress." });
+        const patient = await requireCloudPatient(visit.bhwPatientId, session);
+        const result = await cloudRequest(`/v1/patients/${encodeURIComponent(patient.bhwPatientId)}/charmed/screening-invitations`, {
+          actor: session,
+          method: "POST",
+          body: {
+            assessmentId: visit.id,
+            kind: "awv",
+            audience: "self",
+            screenings: ["Annual Wellness Visit — Health Risk Assessment"],
+            staffApprovalAttestation: true,
+          },
+        });
+        return json(200, { ok: true, eventId: result.eventId, destination: result.destination || "" });
+      }
+
       case "awv-sign": {
         const isProvider = /CRNP|PMHNP|MD|DO/i.test(session.role || "") || session.access === "Admin";
         if (!isProvider) return json(403, { error: "Only a provider can review and sign an AWV" });

@@ -1316,6 +1316,87 @@ function awvPrepCard(){
     </div>
   </div>`;
 }
+// ---- Patient-completed HRA (protected portal task) ----
+// Staff send the HRA as a portal task; the patient answers at home; staff pull
+// the answers into step 1, review them with the patient, and save as usual.
+function awvHraPanel(){
+  const pulled = AWV.hraPulled;
+  const confirm = AWV.hraConfirm;
+  return `<div style="background:var(--surface-2,#f4f7f8);border:1px solid #cfdde3;border-left:4px solid #5f8ba0;border-radius:12px;padding:12px 14px;margin:2px 0 14px">
+    <div style="font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#3f6f84;margin-bottom:7px">📨 Patient's own HRA</div>
+    <p class="lede" style="margin:0 0 8px">The patient can fill out this HRA in the BHW patient portal before the visit. Their answers fill in the empty fields below for you to review together.</p>
+    ${confirm?`<div class="lede" style="margin:0 0 8px"><b>Send now?</b> This emails the patient a link to their secure portal task. The email names no screening and no health details. It needs current email consent on file.</div>
+      <div class="macts" style="justify-content:flex-start;margin:0"><button class="btn sm" onclick="awvHraSend()">Send to patient portal</button><button class="btn sm sec" onclick="AWV.hraConfirm=false;awvRender()">Cancel</button></div>`
+    :`<div class="macts" style="justify-content:flex-start;margin:0"><button class="btn sm sec" onclick="AWV.hraConfirm=true;awvRender()">Send HRA to patient portal</button><button class="btn sm sec" onclick="awvHraPull()">Pull in patient's answers</button></div>`}
+    ${AWV.hraSent?`<div class="lede" style="margin:8px 0 0">Sent${AWV.hraSent.destination?` to ${esc(AWV.hraSent.destination)}`:""}. Pull in the answers once the patient submits.</div>`:""}
+    ${pulled?`<div class="lede" style="margin:8px 0 0">Filled ${pulled.filled} answer${pulled.filled===1?"":"s"} from the patient's HRA${pulled.submittedAt?` (submitted ${esc(String(pulled.submittedAt).slice(0,10))})`:""}. Fields staff had already entered were kept.${pulled.flags?` Patient-side flags: ${esc(pulled.flags)}.`:""}</div>`:""}
+  </div>`;
+}
+async function awvHraSend(){
+  try{
+    const res = await api(API_ACT, { action:"awv-hra-send", id:AWV.id });
+    AWV.hraConfirm = false; AWV.hraSent = { destination: res.destination||"" };
+    awvRender(); toast("HRA sent to the patient portal.");
+  }catch(e){ AWV.hraConfirm = false; awvRender(); const el=document.getElementById("f-err"); if(el) el.textContent = e.message; }
+}
+async function awvHraPull(){
+  try{
+    const res = await api(API_ACT, { action:"awv-hra-answers", id:AWV.id });
+    if(!res.found){ toast("No answers from the patient yet."); return; }
+    const filled = awvApplyHra(res.answers||{});
+    AWV.hraPulled = { filled, submittedAt: res.submittedAt||"", flags: res.flags||"" };
+    awvRender();
+    toast(filled ? "Patient answers added. Review them, then tap Next to save." : "The patient's answers matched what was already entered.");
+  }catch(e){ const el=document.getElementById("f-err"); if(el) el.textContent = e.message; }
+}
+// Patient form option lists whose wording differs from the wizard's; the
+// wizard option at the same position is used.
+const HRA_OPTION_LISTS = {
+  diet:["Everyday","5–6 days","3–4 days","1–2 days","Never","N/A"],
+  pain:["Yes, my pain is currently unmanaged","Yes, my pain is currently adequately managed","No, I do not experience pain routinely","N/A"],
+  support:["Yes","No","I am independent and require no additional support","N/A"],
+  hearingAids:["Yes, but they are inadequate","Yes, and they are adequate","No, I do not use hearing aids"],
+  familyHistory:["Abdominal Aortic Aneurysm (AAA)","Alzheimer's disease / dementia","Arthritis","Asthma / wheezing","Blood clots","Breast cancer","Colon cancer","Depression","Diabetes","Glaucoma","Heart disease","High cholesterol","High blood pressure","Kidney failure","Ovarian cancer","Prostate cancer","Stroke","Uterine cancer","Other","None of the above"],
+  adl:["Dressing","Feeding","Walking","Bathing","Grooming","Toileting","N/A"],
+  iadl:["Preparing meals","Managing finances","Housekeeping","Shopping","Transportation","Medication management","Using the phone","N/A"],
+  lifePlanning:["I do not have life-planning documents in place","Medical Power of Attorney","Living Will or Advance Directive","POLST (Physician Orders for Life-Sustaining Treatment)","Do Not Resuscitate order","Organ and Tissue Donation","N/A"],
+};
+const HRA_TEXT = { currentConditions:"cur", pastConditions:"past", addlHealth:"condnotes", surgical:"surg", hospitalizations:"hosp", providers:"provs" };
+const HRA_SAME = { medProblems:"medprob", medAccess:"medaccess", alcohol:"alcohol", smoke:"nicotine", drugs:"recdrugs", rxNonMedical:"rxmisuse", opioids:"opioids",
+  mhDown:"phq1", mhInterest:"phq2", mhNervous:"gad1", mhWorry:"gad2", emotSupport:"support", physHealth:"health", dental:"dental", exercise:"exercise",
+  sleepHours:"sleephrs", seatbelt:"seatbelt", sun:"sun", hearingDiff:"hearing", fell:"fell", unsteady:"unsteady", worryFall:"fearfall", walkways:"walkways",
+  handrails:"handrails", callHelp:"emergency", bathSafety:"bath", lighting:"lighting", detectors:"detectors", wantLifePlanning:"wantdocs",
+  caregiver:"caregiver", ccm:"ccm", rpm:"rpm", hrsn:"hrsn" };
+const HRA_BY_POSITION = { diet:"diet", pain:"pain", support:"supportok", hearingAids:"hearingaid", familyHistory:"famhx", adl:"adl", iadl:"iadl", lifePlanning:"lifedocs" };
+function hraMapAnswers(a){
+  const items = Object.fromEntries(AWV_FLOW[0].items.filter(it=>it.k).map(it=>[it.k,it]));
+  const out = {};
+  const opt = (k, v) => { const it = items[k]; return it && it.o && it.o.includes(v) ? v : undefined; };
+  for(const [from,to] of Object.entries(HRA_TEXT)) if(typeof a[from]==="string" && a[from].trim()) out[to] = a[from].trim();
+  for(const [from,to] of Object.entries(HRA_SAME)){ const v = opt(to, a[from]); if(v!==undefined) out[to] = v; }
+  for(const [from,to] of Object.entries(HRA_BY_POSITION)){
+    const list = HRA_OPTION_LISTS[from], target = items[to] && items[to].o;
+    if(!list || !target || a[from]===undefined) continue;
+    const pick = v => { const i = list.indexOf(v); return i>-1 && target[i]!==undefined ? target[i] : undefined; };
+    if(items[to].t==="multi"){ const vals = (Array.isArray(a[from])?a[from]:[a[from]]).map(pick).filter(v=>v!==undefined); if(vals.length) out[to] = vals; }
+    else { const v = pick(a[from]); if(v!==undefined) out[to] = v; }
+  }
+  if(typeof a.meds==="string" && a.meds.trim()){ out.meds = "Entered as free text"; out.medlist = a.meds.trim(); }
+  if(typeof a.allergies==="string" && a.allergies.trim()){ out.allergy = "Entered as free text"; out.allergylist = a.allergies.trim(); }
+  if(Array.isArray(a.sleepApnea)){
+    const has = t => a.sleepApnea.includes(t) ? "Yes" : "No";
+    out.snore = has("I snore"); out.daytired = has("I feel significantly tired or sleepy during the day");
+    out.apnea = has("I've been told I stop breathing or gasp for air while sleeping"); out.htn = has("I have high blood pressure");
+  }
+  if(typeof a.other==="string" && a.other.trim()) out.condnotes = [out.condnotes, `Patient added: ${a.other.trim()}`].filter(Boolean).join(" · ");
+  return out;
+}
+function awvApplyHra(answers){
+  const A = AWV.answers[0]; let filled = 0;
+  const empty = v => v===undefined || v===null || v==="" || (Array.isArray(v) && !v.length);
+  for(const [k,v] of Object.entries(hraMapAnswers(answers))){ if(empty(A[k])){ A[k] = v; filled++; } }
+  return filled;
+}
 function printClockSheet(){
   const pn = patLabel(AWV.patientId);
   const w = window.open("", "_blank"); if(!w) return;
@@ -1346,7 +1427,7 @@ function awvRender(){
   openModal(`<h3>${s.icon} Step ${AWV.step+1} of 5 — ${esc(s.t)}</h3>
   <div class="msub">${esc(patLabel(AWV.patientId))} · saves when you tap Next</div>
   <div class="awv-bar">${bar}</div>
-  ${AWV.step===0?awvPrepCard():""}
+  ${AWV.step===0?awvPrepCard()+awvHraPanel():""}
   <div class="f awv-body">${items}</div>
   ${computed}
   <div class="ferr" id="f-err"></div>
