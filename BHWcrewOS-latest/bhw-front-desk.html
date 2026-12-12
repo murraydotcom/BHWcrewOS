@@ -716,7 +716,7 @@ async function verifySelectedPatient(fresh=false){
     const dos=document.getElementById('verify-dos').value;
     const response=await crewFetch(VERIFY_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'check',patientId:id,...(dos?{dos}:{})})});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok || data.error)throw new Error(data.error||'Eligibility request failed');
+    if(!response.ok || data.error)throw new Error((data.error||'Eligibility request failed')+(data.reason?' — '+data.reason:''));
     if(verificationContext()!==context){result.textContent='Patient or service date changed. This result was not displayed for the new selection.';return;}
     VERIFIED_RESPONSE={context,data:{...data,checkedAt:data.checkedAt||new Date().toISOString()}};showVerification(VERIFIED_RESPONSE.data,false);
   }catch(e){result.textContent='Not verified: '+String(e.message||e).slice(0,180);}
