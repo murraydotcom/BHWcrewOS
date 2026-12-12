@@ -1275,20 +1275,32 @@ function awvStart(){
   <div class="ferr" id="f-err"></div>
   <div class="macts"><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" onclick="awvBegin()">Begin step 1</button></div></div>`);
 }
+function awvOpenFor(patientId){
+  return (D.awv||[]).find(e=>e.patient===patientId && e.status==="In Progress") || null;
+}
 async function awvBegin(){
   const pid = val("f-pat");
   if(!pid){ document.getElementById("f-err").textContent="Pick a patient."; return; }
+  const open = awvOpenFor(pid);
+  if(open){ toast("This patient already has an AWV in progress — resuming it."); awvResume(open.id); return; }
   try{
     const res = await api(API_ACT, {action:"awv-save", patientId:pid, step:1, stepStatus:"In Progress", answers:{}});
-    AWV = { id: res.id, patientId: pid, answers: [{},{},{},{},{}], step: 0 };
+    AWV = { id: res.id, patientId: pid, answers: [{},{},{},{},{}], steps: ["In Progress","Not Started","Not Started","Not Started","Not Started"], step: 0 };
     awvRender();
     toast("AWV started — print/obtain: MOLST, MD Advance Directive, clock-draw sheet, and dx-relevant health education.");
-  }catch(e){ document.getElementById("f-err").textContent = e.message; }
+  }catch(e){
+    if(e.status===409){
+      await refreshSoft();
+      const again = awvOpenFor(pid);
+      if(again){ toast("This patient already has an AWV in progress — resuming it."); awvResume(again.id); return; }
+    }
+    const el=document.getElementById("f-err"); if(el) el.textContent = e.message;
+  }
 }
 function awvResume(id){
   const e = D.awv.find(x=>x.id===id); if(!e) return;
   const step = e.steps.findIndex(s=>s!=="Complete");
-  AWV = { id: e.id, patientId: e.patient, answers: e.answers.map(a=>a||{}), step: step<0?4:step };
+  AWV = { id: e.id, patientId: e.patient, answers: e.answers.map(a=>a||{}), steps: [...(e.steps||[])], step: step<0?4:step };
   awvRender();
 }
 
@@ -1396,12 +1408,24 @@ async function awvSave(stepStatus, advance){
     answers:AWV.answers[AWV.step], computed:awvScores(), flags:awvFlags() };
   try{
     await api(API_ACT, body);
+    if(AWV.steps) AWV.steps[AWV.step] = stepStatus;
     if(!advance){ closeModal(); refreshSoft(); return; }
     if(AWV.step<4){ AWV.step++; awvRender(); }
     else awvSummary();
   }catch(e){ const el=document.getElementById("f-err"); if(el) el.textContent=e.message; }
 }
-function awvGo(i){ AWV.step = i; awvRender(); }
+async function awvGo(i){
+  if(i===AWV.step) return;
+  // Save what is on screen first; a step already marked Complete stays Complete.
+  const cur = AWV.steps ? AWV.steps[AWV.step] : "";
+  const stepStatus = cur==="Complete" ? "Complete" : "In Progress";
+  try{
+    await api(API_ACT, { action:"awv-save", id:AWV.id, step:AWV.step+1, stepStatus,
+      answers:AWV.answers[AWV.step], computed:awvScores(), flags:awvFlags() });
+    if(AWV.steps) AWV.steps[AWV.step] = stepStatus;
+  }catch(e){ const el=document.getElementById("f-err"); if(el) el.textContent=e.message; return; }
+  AWV.step = i; awvRender();
+}
 
 function awvSummary(){
   const flags = awvFlags(), c = awvScores();
@@ -1412,14 +1436,18 @@ function awvSummary(){
     acts.push(`<button class="btn sm" onclick="awvEnrollReferral()">→ Send enrollment referral to Care Management</button>`);
   if(flags.includes("Fall risk")||flags.includes("Med access barrier")||flags.includes("HRSN screening agreed"))
     acts.push(`<button class="btn sm sec" onclick="closeModal();openReferralForm('Primary Care');setTimeout(()=>{document.getElementById('f-to').value='Care Management';document.getElementById('f-type').value='SDH';document.getElementById('f-pat').value='${AWV.patientId}';},50)">→ SDH referral to care management</button>`);
+  const steps = AWV.steps || [];
+  const notDone = AWV_FLOW.map((st,i)=>steps[i]==="Complete"?null:`${i+1} ${st.t}`).filter(Boolean);
+  const hraDone = steps[0]==="Complete";
   openModal(`<h3>✅ AWV Summary</h3><div class="msub">${esc(patLabel(AWV.patientId))} — review flags, fire the next steps, then mark complete.</div>
   <div class="f">
+    ${notDone.length?`<div class="awv-q"><div class="awv-l">Steps not marked complete</div>${notDone.map(t=>`<span class="pill ${t.startsWith("1 ")?"alert":"warn"}">${esc(t)}</span>`).join(" ")}${hraDone?"":`<div class="lede" style="margin:6px 0 0">The Health Risk Assessment (step 1) is required before this AWV can be marked completed.</div>`}</div>`:""}
     <div class="awv-q"><div class="awv-l">Flags</div>${flags.length?flags.map(f=>`<span class="pill ${/positive|Cognitive/.test(f)?"alert":/risk|barrier|apnea/.test(f)?"warn":"ok"}">${esc(f)}</span> `).join(""):'<span class="pill ok">None</span>'}</div>
     <div class="awv-q"><div class="awv-l">Scores</div>${c.miniCog!==undefined?`Mini-Cog ${c.miniCog}/5 · `:""}${c.diet!==undefined?`Diet ${c.diet}/16 · `:""}${c.exercise!==undefined?`Exercise ${c.exercise} min/wk`:""}</div>
     <div class="awv-q" id="awv-gaps"><div class="awv-l">Open care gaps <span class="pill gray">payer report</span></div><div class="lede" style="margin:0">Checking the Medicare Wellness Report…</div></div>
     ${acts.length?`<div class="awv-q"><div class="awv-l">Suggested next steps</div><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap">${acts.join("")}</div></div>`:""}
     <p class="lede">Remember: G0438 (initial) / G0439 (subsequent); 99497 if ACP hit 30 minutes. Document in CharmHealth. On completion this encounter moves to <b>Awaiting provider review</b> — Amaris or Yahaira signs it from the AWV card.</p>
-    <div class="macts"><button class="btn sec" onclick="closeModal()">Close</button><button class="btn" onclick="awvComplete()">Mark AWV Completed</button></div>
+    <div class="macts"><button class="btn sec" onclick="closeModal()">Close</button><button class="btn" onclick="awvComplete()" ${hraDone?"":"disabled"}>Mark AWV Completed</button></div>
   </div>`);
   awvGapsLoad(AWV.patientId);
 }
@@ -2637,17 +2665,23 @@ async function stediStatusEnsure(){
 
 function prevCard(){
   if(!D.prevention) return "";
-  const medicare = (D.patients||[]).filter(p=>["Medicare","Medicare + Medicaid"].includes(p.insurance));
+  // Deceased, transferred and prospective patients stay out of the AWV queue.
+  const medicare = (D.patients||[]).filter(p=>["Medicare","Medicare + Medicaid"].includes(p.insurance)
+    && p.selectable!==false && !["deceased","transferred","prospective"].includes(String(p.status||"").toLowerCase()));
   if(!medicare.length && !D.prevention.length) return "";
   const byPat = Object.fromEntries(D.prevention.map(r=>[r.patient, r]));
-  // Hub-completed AWVs override: done here within 11 months = Recently done, no waiting on CMS records
+  // Hub-completed AWVs override: Medicare pays the next AWV once 11 full months pass
+  // after the month of the last one, which is the 1st of the same month next year.
+  const todayIso = new Date().toISOString().slice(0,10);
   (D.awv||[]).filter(e=>e.status==="Completed" && e.date).forEach(e=>{
-    const months = (Date.now()-new Date(e.date))/(30.44*86400000);
-    if(months < 11){
+    const m = /^(\d{4})-(\d{2})/.exec(String(e.date));
+    const eligible = m ? `${Number(m[1])+1}-${m[2]}-01` : "";
+    if(eligible && eligible > todayIso){
       const r = byPat[e.patient] || (byPat[e.patient] = {patient:e.patient, coverage:"Active", planType:"Unknown", maName:"", lastChecked:null, awvNext:null});
-      r.awvStatus = "Recently done"; r.awvLast = e.date; r.doneInHub = true;
+      r.awvStatus = "Recently done"; r.awvLast = e.date; r.awvNext = eligible; r.doneInHub = true;
     }
   });
+  const openAwv = Object.fromEntries((D.awv||[]).filter(e=>e.status==="In Progress").map(e=>[e.patient, e]));
   const rows = medicare.map(p=>({ p, r: byPat[p.id] || null }))
     .sort((a,b)=>{
       const rank = x => !x.r ? 1 : x.r.awvStatus==="Due now" ? 0 : x.r.awvStatus==="Upcoming" ? 2 : x.r.awvStatus==="Unknown" ? 3 : 4;
@@ -2667,7 +2701,8 @@ function prevCard(){
         <td style="font-size:11.5px;color:var(--ink-soft)">${r?esc(r.lastChecked||""):""}</td>
         <td style="white-space:nowrap">
           ${!p.hasMbi?`<button class="btn sm sec" onclick="prevMbi('${p.id}')">+ MBI</button>`:`<button class="btn sm sec" onclick="prevCheck('${p.id}')">Check</button>`}
-          ${r&&r.awvStatus==="Due now"?`<button class="btn sm warn" onclick="prevStartAwv('${p.id}')">▶ Start AWV</button>`:""}
+          ${openAwv[p.id]?`<span class="pill warn">AWV in progress</span> <button class="btn sm" onclick="awvResume('${openAwv[p.id].id}')">▶ Resume AWV</button>`
+            :(r&&r.awvStatus==="Due now"?`<button class="btn sm warn" onclick="prevStartAwv('${p.id}')">▶ Start AWV</button>`:"")}
         </td></tr>`).join("")}
     </tbody></table></div>` : `<div class="empty">No Medicare patients in the index yet — set Insurance to Medicare on registration and they appear here.</div>`}
   </div>`;

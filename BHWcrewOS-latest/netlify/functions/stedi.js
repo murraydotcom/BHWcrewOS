@@ -21,7 +21,10 @@ const {
 } = require("./lib/cloud-patients");
 const { HETS_MEDICARE_SERVICE_BUNDLE, normalizeHetsMeasures } = require("./lib/hets-preventive");
 const BHW_NPI = "1306511597";
-const AWV_CODES = ["G0402", "G0438", "G0439"];
+// Only the AWV codes set AWV history. G0402 (the Welcome to Medicare IPPE) is a
+// different once-per-lifetime benefit: its dates stay in preventiveServices as
+// evidence but no longer count as an AWV visit or AWV eligibility date.
+const AWV_CODES = ["G0438", "G0439"];
 const STEDI_ELIGIBILITY_PATH = "/2026-06-01/eligibility-check";
 
 function stediKey() {
@@ -273,13 +276,29 @@ function parse271(r) {
   return out;
 }
 
-function awvStatus(parsed) {
-  const t = today();
+// Medicare pays a subsequent AWV once at least 11 full months have passed after
+// the month of the last AWV (42 CFR 410.15), which is the 1st of the same month
+// one year later. A day count (11 x 30.44 days) can flag a patient up to a
+// month early, so the eligibility date is computed on the calendar.
+function awvNextEligibleFromLast(last) {
+  const match = /^(\d{4})-(\d{2})/.exec(String(last || ""));
+  if (!match) return null;
+  return `${Number(match[1]) + 1}-${match[2]}-01`;
+}
+
+function monthsBefore(dateText, months) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateText || ""));
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 - months, Number(match[3])));
+  return date.toISOString().slice(0, 10);
+}
+
+function awvStatus(parsed, t = today()) {
   if (parsed.awvEligibleNow || (parsed.awvNext && parsed.awvNext <= t)) return "Due now";
   if (parsed.awvLast) {
-    const months = (new Date(t) - new Date(parsed.awvLast)) / (30.44 * 86400000);
-    if (months >= 11) return "Due now";
-    if (months >= 9) return "Upcoming";
+    const eligible = awvNextEligibleFromLast(parsed.awvLast);
+    if (eligible && eligible <= t) return "Due now";
+    if (eligible && monthsBefore(eligible, 3) <= t) return "Upcoming";
     return "Recently done";
   }
   if (parsed.awvNext) return "Upcoming";
@@ -300,7 +319,7 @@ async function upsertTracker(patient, parsed, errNote, session) {
       medicareAdvantagePlanName: parsed.maName,
       awvStatus: errNote ? "Unknown" : awvStatus(parsed),
       awvLastDate: parsed.awvLast || "",
-      awvNextEligibleDate: parsed.awvNext || "",
+      awvNextEligibleDate: parsed.awvNext || awvNextEligibleFromLast(parsed.awvLast) || "",
       coverageCheckedAt: new Date().toISOString(),
       preventiveServices: parsed.services,
       preventiveMeasureSummary: normalizeHetsMeasures({ preventiveServices: parsed.services }),
