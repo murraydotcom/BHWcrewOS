@@ -2838,6 +2838,23 @@ async function gapsRefresh(){
   if(CARE_GAPS==="err") toast("⚠ Could not refresh payer gaps: "+CARE_GAPS_ERROR);
   else toast(`✓ Payer gaps refreshed${CARE_GAPS.updated?` · ${new Date(CARE_GAPS.updated).toLocaleString()}`:""}`);
 }
+// Medicare (CMS HETS through Stedi) sends the date each screening is next
+// covered, and only sometimes when it was last done.
+function screeningDateKind(kind){
+  const k=String(kind||"");
+  if(/latest|lastvisit/i.test(k)) return "last done";
+  if(/end$/i.test(k)) return "coverage ends";
+  return "covered from";
+}
+function screeningDatesLine(g){
+  const d=g.screeningDates||{};
+  const bits=[];
+  if(d.nextCovered) bits.push(`<span class="pill warn">Next covered ${esc(d.nextCovered)}</span>`);
+  else if(d.coveredSince) bits.push(`<span class="pill ok">Covered now</span>`);
+  if(d.lastDone) bits.push(`<span class="pill gray">Last done ${esc(d.lastDone)}</span>`);
+  if(!bits.length) bits.push(`<span class="pill gray">No date from Medicare</span>`);
+  return `<div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap">${bits.join("")}</div>`;
+}
 function gapsDetail(patientId){
   const p = (D.patients||[]).find(x=>x.id===patientId) || {};
   const rec = gapsFor(p);
@@ -2847,10 +2864,12 @@ function gapsDetail(patientId){
     const codes=(g.sourceCodes||[]).join(", ");
     const evidence=(g.codeDetails||[]).map(d=>{
       const dates=(d.eligibilityDates||[]).join(", ");
-      return `<li><b>${esc(d.code||"Source row")}</b>${d.info?` · ${esc(d.info)}`:""}${dates?` · payer date ${esc(dates)}`:""}</li>`;
+      const kinds=(d.dates||[]).map(x=>`${esc(screeningDateKind(x.kind))} ${esc(x.date)}`).join(", ");
+      return `<li><b>${esc(d.code||"Source row")}</b>${d.info?` · ${esc(d.info)}`:""}${kinds?` · ${kinds}`:dates?` · payer date ${esc(dates)}`:""}</li>`;
     }).join("");
     return `<div style="padding:9px 0;border-bottom:1px solid var(--line)">
       <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span><b>${esc(g.label)}</b>${g.codeCount?` <span class="pill gray">${g.codeCount} code${g.codeCount===1?"":"s"}</span>`:""}</span><span class="pill ${g.open?"alert":"gray"}">${esc(g.state)}</span></div>
+      ${screeningDatesLine(g)}
       ${g.codeGuidance?`<div class="msub" style="margin-top:5px">${esc(g.codeGuidance)}</div>`:""}
       ${codes?`<details style="margin-top:6px"><summary class="msub" style="cursor:pointer">Codes returned: ${esc(codes)}</summary>${evidence?`<ul class="msub" style="margin:7px 0 0 18px">${evidence}</ul>`:""}</details>`:""}
     </div>`;

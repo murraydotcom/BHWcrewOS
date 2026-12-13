@@ -72,3 +72,27 @@ test("reviewed payer gap and HETS variants merge without multiplying the open co
   assert.equal(measure.open, true);
   assert.equal(measure.codeCount, 3);
 });
+
+test("screening dates are sorted into next covered, covered now and last done", () => {
+  const today = "2026-12-13";
+  const measures = normalizeHetsMeasures({
+    today,
+    preventiveServices: [
+      { code: "77067", dates: [{ kind: "benefit", date: "2027-03-01" }] },
+      { code: "G0444", dates: [{ kind: "benefit", date: "2026-01-01" }, { kind: "latestVisitOrConsultation", date: "2025-12-02" }] },
+      { code: "76706", dates: [] },
+    ],
+  });
+  const byId = Object.fromEntries(measures.map((m) => [m.measureId, m.screeningDates]));
+  assert.deepEqual(byId["breast-cancer-screening"], { lastDone: "", nextCovered: "2027-03-01", coveredSince: "" });
+  assert.deepEqual(byId["depression-screening"], { lastDone: "2025-12-02", nextCovered: "", coveredSince: "2026-01-01" });
+  assert.deepEqual(byId["abdominal-aortic-aneurysm-screening"], { lastDone: "", nextCovered: "", coveredSince: "" });
+});
+
+test("professional and technical eligible dates count toward next covered", () => {
+  const [measure] = normalizeHetsMeasures({
+    today: "2026-12-13",
+    preventiveGaps: [{ hcpcs: "77080", eligibleProf: "2027-06-01", eligibleTech: "2027-05-01" }],
+  });
+  assert.equal(measure.screeningDates.nextCovered, "2027-05-01");
+});
