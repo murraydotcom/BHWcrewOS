@@ -370,6 +370,39 @@ function detailFor(item = {}, sourceKind) {
   };
 }
 
+// HETS mostly returns the date Medicare will next pay for a service (often
+// split into professional and technical dates), and only sometimes a latest
+// visit date. Sort the returned dates into plain fields the card can label.
+function screeningDatesFor(details, today = new Date().toISOString().slice(0, 10)) {
+  let lastDone = "", nextCovered = "", coveredSince = "";
+  const eligibility = [];
+  for (const detail of details) {
+    for (const entry of detail.dates || []) {
+      const kind = String(entry.kind || "");
+      const date = String(entry.date || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+      if (/latest|lastvisit/i.test(kind)) {
+        if (date <= today && date > lastDone) lastDone = date;
+      } else if (!/end$/i.test(kind)) {
+        eligibility.push(date);
+      }
+    }
+    for (const date of [detail.eligibleProf, detail.eligibleTech]) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(String(date || ""))) eligibility.push(date);
+    }
+  }
+  for (const date of eligibility) {
+    if (date > today) {
+      if (!nextCovered || date < nextCovered) nextCovered = date;
+    } else if (date > coveredSince) {
+      coveredSince = date;
+    }
+  }
+  // A future date means Medicare is not covering it yet, so it is not covered now.
+  if (nextCovered) coveredSince = "";
+  return { lastDone, nextCovered, coveredSince };
+}
+
 function stateFor(measure, details, hasReviewedGap) {
   if (measure.benefitOnly) return "Benefit available — clinical review needed";
   if (hasReviewedGap) {
@@ -378,7 +411,7 @@ function stateFor(measure, details, hasReviewedGap) {
   return "HETS benefit evidence — not a clinical gap";
 }
 
-function normalizeHetsMeasures({ preventiveGaps = [], preventiveServices = [] } = {}) {
+function normalizeHetsMeasures({ preventiveGaps = [], preventiveServices = [], today } = {}) {
   const groups = new Map();
   const add = (item, sourceKind, index) => {
     const measure = measureFor(item);
@@ -421,6 +454,7 @@ function normalizeHetsMeasures({ preventiveGaps = [], preventiveServices = [] } 
       clinicalStatus: hasReviewedGap ? "open" : "needs-review",
       benefitEvidenceOnly: !hasReviewedGap,
       payerEligibilityDates: eligibilityDates,
+      screeningDates: screeningDatesFor(deduped, today),
       source: deduped.some((detail) => detail.sourceKind === "hets-benefit") ? "CMS HETS via Stedi" : "Reviewed payer gap",
       providerReviewRequired: true,
       automaticChartUpdateAllowed: false,
