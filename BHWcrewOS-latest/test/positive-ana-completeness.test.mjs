@@ -239,14 +239,12 @@ test("prior records are compared factually with provenance and comparability lim
   assert.match(patient360App, /Exact-patient longitudinal comparison/);
 });
 
-test("clinical review has no condition ranking, scores, or hidden ranked ordering", () => {
-  for (const forbidden of [/const scored=/, /\.sort\(\(a,b\)=>b\.s-a\.s\)/, /Matrix-ranked differential/, /conditions ranked/, /top-ranked/, /sharedWorkup/, /differential:/, /boost:/, /categories:/]) {
-    assert.doesNotMatch(analysisWorkflow, forbidden);
-  }
-  assert.match(analysisWorkflow, /analysisMode:'non-ranking-clinician-review'/);
-  assert.match(analysisWorkflow, /No condition ranking, score, hidden ordering, or automated diagnosis was generated/);
-  assert.doesNotMatch(positiveAnaRecord, /differential:|sharedWorkup:/);
-  assert.doesNotMatch(patient360App, /Ranked differential/);
+test("clinical review restores an evidence-first differential without diagnostic probabilities or automatic orders", () => {
+  assert.match(analysisWorkflow, /analysisMode:BHW_ANA_DIFFERENTIAL.MODE/);
+  assert.match(analysisWorkflow, /record.evidenceFirstReview=BHW_ANA_DIFFERENTIAL.assess\(record\)/);
+  assert.match(analysisWorkflow, /evidenceFirstHtml\(analysisRecord.evidenceFirstReview\)/);
+  assert.match(positiveAnaRecord, /analysis.evidenceFirstReview=DIFFERENTIAL.assess\(analysis\)/);
+  assert.match(patient360App, /Integrated clinical differential/);
 });
 
 test("Inflammation Framework Version 2 supplies bounded mast-cell, allergy, and food context", () => {
@@ -338,5 +336,5 @@ test("saved analyses and returned Step 5 responses form a clinician-reviewed dow
   assert.match(patient360App, /body\.bhwPatientId !== PATIENT_ID/);
   assert.match(patient360App, /Returned patient answers must be verified and included in a newly saved clinician review/);
   assert.match(patient360App, /positiveAnaAnalysisPanel\(context, \{ full: true \}\)/);
-  assert.match(patient360App, /do not automatically create a diagnosis, order, ranking, score, or care-plan change/);
+  assert.match(patient360App, /do not automatically create a diagnosis, order, or care-plan change/);
 });
