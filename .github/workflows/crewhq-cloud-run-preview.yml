@@ -1,0 +1,32 @@
+name: Cloud Run ANA preview checks
+on:
+  pull_request:
+    paths:
+      - 'BHWcrewOS-latest/cloud/crewhq-preview/**'
+      - 'BHWcrewOS-latest/bhw-positive-ana.html'
+      - 'BHWcrewOS-latest/assets/positive-ana-*.js'
+      - 'BHWcrewOS-latest/scripts/inventory-crewhq-hosting.mjs'
+      - '.github/workflows/crewhq-cloud-run-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked preview dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: BHWcrewOS-latest/cloud/crewhq-preview
+      - name: Synthetic boundary and original ANA checks
+        run: node --test cloud/crewhq-preview/test/*.test.mjs test/positive-ana-evidence-first.test.mjs test/positive-ana-completeness.test.mjs
+        working-directory: BHWcrewOS-latest
+      - name: Source-only migration inventory
+        run: node scripts/inventory-crewhq-hosting.mjs
+        working-directory: BHWcrewOS-latest
+      - name: Verify container build without deployment
+        run: docker build -f cloud/crewhq-preview/Dockerfile -t bhw-crewhq-ana-preview:test .
+        working-directory: BHWcrewOS-latest
