@@ -133,7 +133,7 @@ input,select{width:100%;font-family:inherit;font-size:14px;padding:10px 12px;bor
 <div class="tp on" id="tp-analyze">
   <section class="card patient-workflow" id="patient-workflow">
     <span class="eyebrow">BHW patient connection</span><h2>Save this clinical review or send Step 5</h2>
-    <p class="workflow-note">Select one verified Patient Registry record. Saving keeps the non-ranking clinician review under that BHW Patient ID. Sending creates an opaque, expiring Step 5 link; the BHW ID is never placed in the patient URL.</p>
+    <p class="workflow-note">Select one verified Patient Registry record. Saving keeps the evidence-first clinician review under that BHW Patient ID. Sending creates an opaque, expiring Step 5 link; the BHW ID is never placed in the patient URL.</p>
     <div class="patient-grid">
       <div><label for="patient-search">Find patient</label><input id="patient-search" type="search" placeholder="Search name or BHW ID" autocomplete="off"></div>
       <div><label for="patient-id">Verified BHW patient</label><select id="patient-id"><option value="">Loading Patient Registry…</option></select></div>
@@ -214,12 +214,12 @@ input,select{width:100%;font-family:inherit;font-size:14px;padding:10px 12px;bor
 
   <section class="analysis-output" id="analysis-output" aria-live="polite">
     <div class="results-heading">
-      <div><span class="eyebrow">Non-ranking review</span><h2>Observations and interpretation</h2><div class="owner" id="result-owner">Unsaved review · select a patient before saving</div></div>
+      <div><span class="eyebrow">Evidence-first review</span><h2>Observations and interpretation</h2><div class="owner" id="result-owner">Unsaved review · select a patient before saving</div></div>
       <button type="button" onclick="document.getElementById('analysis-inputs').scrollIntoView({behavior:'smooth'})">↑ Return to inputs</button>
     </div>
     <div class="redbanner" id="redbanner"></div>
     <div class="summary" id="summary"></div>
-    <div id="results"><div class="card empty">Enter the reported findings and clinical context, then create the clinician review. No condition ranking or score will be generated.</div></div>
+    <div id="results"><div class="card empty">Enter the reported findings and clinical context, then create the clinician review. The evidence and clinical relationships will appear before the differential.</div></div>
     <button class="copybtn" id="copybtn" style="display:none" onclick="copyNote()">📋 Copy summary for the chart</button>
   </section>
 </div></div>
@@ -255,6 +255,7 @@ input,select{width:100%;font-family:inherit;font-size:14px;padding:10px 12px;bor
 </div>
 </div>
 <script src="/assets/positive-ana-icap.js"></script>
+<script src="/assets/positive-ana-differential.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 
@@ -358,7 +359,7 @@ function anaResultText(result){
   if(result.titer===0)return pattern+' · negative / below cutoff';
   return pattern+' · 1:'+result.titer+(result.titer>=2560?' or higher':'');
 }
-(function(){ addAnaPatternRow({titer:"160"}); })();
+(function(){ addAnaPatternRow(); })();
 
 /* ============ ANTIBODY PANELS ============ */
 const PANELS_CANDIDATES=[
@@ -786,36 +787,381 @@ const ALL_ABS=PANELS.flatMap(p=>p.abs.map(a=>({...a,panel:p.name})));
 
 /* ============ SYMPTOMS — organ groups tuned to the matrix red flags ============ */
 const SYMPTOM_CANDIDATES={
- "Constitutional":["Unexplained fever","Recurrent fever episodes","Fatigue / malaise","Unintentional weight loss","Night sweats","Swollen lymph nodes","Cold or flu-like symptoms without infection"],
- "Skin / Mucosa":["Photosensitive rash","Malar (butterfly) rash","Subacute annular or papulosquamous rash","Discoid lesions","Livedo reticularis / mottled purple skin","Palpable purpura","Hives lasting >24 hours or leaving bruises","Blistering rash / erosions","Painful oral blisters or severe mucositis","Intense itching without rash","Skin thickening / tightening","Puffy fingers / sclerodactyly","Calcinosis (hard calcium nodules)","Gottron papules / knuckle rash","Heliotrope eyelid rash","Shawl- or V-sign rash","Mechanic's hands","Oral or nasal ulcers","Recurrent genital ulcers","Hair loss / nonscarring alopecia","Scarring alopecia","Patchy alopecia areata","Vitiligo / loss of pigment","Erythema nodosum-like tender nodules","Poor wound healing or recurrent skin infection"],
- "Eyes / ENT / Glands":["Red painful eye or uveitis","Eye pain with light sensitivity","Vision loss or optic neuritis","Color vision loss in one eye","Dry eyes","Dry mouth","Frequent cavities or oral thrush","Parotid or salivary swelling","Chronic sinusitis / nasal crusting / epistaxis","Saddle-nose deformity","Painful red/swollen ear cartilage","Hearing loss","Tinnitus or recurrent vertigo","Eye bulging / orbital pain","New floaters or flashing lights","Jaw claudication / scalp tenderness"],
- "Joints / Muscle":["Joint pain / swelling","Morning stiffness >30 min","Symmetric small-joint (hand/wrist) involvement","Hot swollen single joint","Back / SI pain worse at rest","Enthesitis (heel, tendon insertions)","Dactylitis (sausage digit)","Muscle weakness (proximal)","Trouble rising from a chair or climbing stairs","Trouble lifting arms / washing hair","Muscle pain","Severe muscle tenderness or dark urine","Contractures or reduced range of motion"],
- "Cardiopulmonary":["Pleuritic chest pain","Positional chest pain / possible pericarditis","Shortness of breath / exertional dyspnea","Shortness of breath at rest","Persistent dry cough","Hemoptysis (coughing blood)","New adult-onset asthma","Low oxygen / exertional desaturation","Reduced exercise tolerance","Palpitations","Syncope / near-syncope","Orthopnea or waking short of breath","New leg swelling with breathing symptoms","Chest pressure / possible ischemia","Hoarseness / noisy breathing / airway symptoms","Recurrent aspiration or choking"],
- "Renal / Vascular":["Raynaud's (color-changing fingers/toes)","Digital ulcers or gangrene","Foamy urine / edema","Blood in urine","Reduced urine output","New severe hypertension","Blood clots (DVT/PE) history","Stroke or TIA history","Recurrent pregnancy loss","Prior severe preeclampsia or placental insufficiency","Limb claudication / pulse asymmetry","Painful blue fingers/toes or acrocyanosis","Abdominal pain after eating / possible ischemia"],
- "Neuro / Autonomic":["Seizure or unexplained neuro event","New psychosis, catatonia, or marked behavior change","Memory loss / confusion","Severe headache / cognitive change","Focal weakness or speech change","Numbness / tingling (neuropathy)","Foot drop or wrist drop","Burning pain / small-fiber neuropathy","Unsteady gait / proprioception loss","Rapidly ascending weakness","Sensory level or new bowel/bladder dysfunction","Double vision or ptosis","Weakness that worsens with use","Trouble chewing, swallowing, or holding head up","Rigidity / painful spasms","Involuntary movements / dyskinesia","Orthostatic dizziness / fainting","Abnormal sweating or heat intolerance","Severe constipation, urinary retention, or early satiety with dysautonomia"],
- "GI / Hepatic":["Chronic diarrhea","Bloody diarrhea / urgency","Greasy stools / malabsorption","Symptoms triggered by gluten","Jaundice or abnormal LFTs","Dark urine / pale stools","Intense generalized itching with cholestasis","Difficulty swallowing","Food sticking or painful swallowing","Severe reflux / regurgitation","Early satiety / gastroparesis symptoms","Chronic abdominal pain","Sore tongue / glossitis","Recurrent pancreatitis or painless jaundice","Unexplained iron or B12 deficiency"],
- "Endocrine / Heme":["Thyroid symptoms (hot / cold, weight)","Known thyroid disease","Excess thirst / urination or unexplained hyperglycemia","Nausea, abdominal pain, or ketone symptoms with hyperglycemia","Hyperpigmentation / salt craving / orthostasis","Symptoms of pituitary hormone loss","Severe or unexplained anemia","Jaundice / dark urine with anemia","Easy bruising or bleeding","Petechiae or very low platelets","Macrocytosis (high MCV)","Recurrent infections or severe neutropenia","Enlarged spleen"],
- "Pregnancy / Reproductive":["Currently pregnant or planning pregnancy","Prior fetal heart block / neonatal lupus","Recurrent early pregnancy loss","Late fetal loss / stillbirth","Premature ovarian insufficiency / irregular menses","Unexplained infertility"],
- "Allergy / Mast-cell / Mediator":["Episodic flushing","Acute hives / urticaria","Itching / pruritus","Angioedema (lip, tongue, face, or throat swelling)","Wheezing / bronchospasm","Anaphylaxis or near-anaphylaxis","Episodic abdominal cramping, diarrhea, or vomiting with a reaction","Reproducible exposure-triggered episodes"],
- "Immune Function / Infection":["Recurrent bacterial sinusitis / otitis / pneumonia","Bronchiectasis","Unusual or opportunistic infection","Persistent thrush","Deep or recurrent abscesses","Invasive Neisseria infection","Live-vaccine complication","Failure to thrive / poor growth","Chronic diarrhea with infection concern","Lymphadenopathy / splenomegaly","Early-onset polyautoimmunity","Poor vaccine response"],
- "Supportive Context / Exposures":["Current smoking or nicotine exposure","Short or disrupted sleep","High ongoing psychosocial stress","Limited physical activity or deconditioning","Restricted diet or inadequate protein / energy intake","Heavy or frequent alcohol use","Known dust, mold, or environmental allergen exposure","Recurrent dental infection","Current immune-stimulating supplement or botanical use"],
+  "Constitutional": [
+    "Unexplained fever",
+    "Recurrent fever episodes",
+    "Fatigue",
+    "Malaise",
+    "Unintentional weight loss",
+    "Night sweats",
+    "Swollen lymph nodes",
+    "Cold or flu-like symptoms without infection"
+  ],
+  "Skin / Mucosa": [
+    "Photosensitive rash",
+    "Malar (butterfly) rash",
+    "Subacute annular or papulosquamous rash",
+    "Discoid lesions",
+    "Livedo reticularis / mottled purple skin",
+    "Palpable purpura",
+    "Hives lasting >24 hours or leaving bruises",
+    "Blistering rash / erosions",
+    "Painful oral blisters or severe mucositis",
+    "Intense itching without rash",
+    "Skin thickening / tightening",
+    "Puffy fingers",
+    "Sclerodactyly",
+    "Calcinosis (hard calcium nodules)",
+    "Gottron papules / knuckle rash",
+    "Heliotrope eyelid rash",
+    "Shawl- or V-sign rash",
+    "Mechanic's hands",
+    "Oral ulcers",
+    "Nasal ulcers",
+    "Recurrent genital ulcers",
+    "Nonscarring hair loss",
+    "Scarring alopecia",
+    "Patchy alopecia areata",
+    "Vitiligo / loss of pigment",
+    "Erythema nodosum-like tender nodules",
+    "Poor wound healing or recurrent skin infection"
+  ],
+  "Eyes / ENT / Glands": [
+    "Red painful eye or uveitis",
+    "Eye pain with light sensitivity",
+    "Vision loss or optic neuritis",
+    "Color vision loss in one eye",
+    "Dry eyes",
+    "Dry mouth",
+    "Frequent cavities or oral thrush",
+    "Parotid or salivary swelling",
+    "Chronic sinusitis / nasal crusting / epistaxis",
+    "Saddle-nose deformity",
+    "Painful red/swollen ear cartilage",
+    "Hearing loss",
+    "Tinnitus or recurrent vertigo",
+    "Eye bulging / orbital pain",
+    "New floaters or flashing lights",
+    "Jaw claudication / scalp tenderness"
+  ],
+  "Joints / Muscle": [
+    "Joint pain",
+    "Joint swelling",
+    "Morning stiffness >30 min",
+    "Symmetric small-joint (hand/wrist) involvement",
+    "Hot swollen single joint",
+    "Back / SI pain worse at rest",
+    "Enthesitis (heel, tendon insertions)",
+    "Dactylitis (sausage digit)",
+    "Muscle weakness (proximal)",
+    "Trouble rising from a chair or climbing stairs",
+    "Trouble lifting arms / washing hair",
+    "Muscle pain",
+    "Severe muscle tenderness or dark urine",
+    "Contractures or reduced range of motion"
+  ],
+  "Cardiopulmonary": [
+    "Pleuritic chest pain",
+    "Positional chest pain / possible pericarditis",
+    "Shortness of breath / exertional dyspnea",
+    "Shortness of breath at rest",
+    "Persistent dry cough",
+    "Hemoptysis (coughing blood)",
+    "New adult-onset asthma",
+    "Low oxygen / exertional desaturation",
+    "Reduced exercise tolerance",
+    "Palpitations",
+    "Syncope / near-syncope",
+    "Orthopnea or waking short of breath",
+    "New leg swelling with breathing symptoms",
+    "Chest pressure / possible ischemia",
+    "Hoarseness / noisy breathing / airway symptoms",
+    "Recurrent aspiration or choking",
+    "Chest pain (not otherwise characterized)"
+  ],
+  "Renal / Vascular": [
+    "Raynaud's (color-changing fingers/toes)",
+    "Digital ulcers or gangrene",
+    "Foamy urine",
+    "Edema",
+    "Blood in urine",
+    "Reduced urine output",
+    "New severe hypertension",
+    "Blood clots (DVT/PE) history",
+    "Stroke or TIA history",
+    "Recurrent pregnancy loss",
+    "Prior severe preeclampsia or placental insufficiency",
+    "Limb claudication / pulse asymmetry",
+    "Painful blue fingers/toes or acrocyanosis",
+    "Abdominal pain after eating / possible ischemia"
+  ],
+  "Neuro / Autonomic": [
+    "Seizure or unexplained neuro event",
+    "New psychosis, catatonia, or marked behavior change",
+    "Memory loss / confusion",
+    "Severe headache",
+    "Cognitive change",
+    "Focal weakness or speech change",
+    "Numbness / tingling (neuropathy)",
+    "Foot drop or wrist drop",
+    "Burning pain / small-fiber neuropathy",
+    "Unsteady gait / proprioception loss",
+    "Rapidly ascending weakness",
+    "Sensory level or new bowel/bladder dysfunction",
+    "Double vision or ptosis",
+    "Weakness that worsens with use",
+    "Trouble chewing, swallowing, or holding head up",
+    "Rigidity / painful spasms",
+    "Involuntary movements / dyskinesia",
+    "Orthostatic dizziness / fainting",
+    "Abnormal sweating or heat intolerance",
+    "Severe constipation, urinary retention, or early satiety with dysautonomia"
+  ],
+  "GI / Hepatic": [
+    "Chronic diarrhea",
+    "Bloody diarrhea / urgency",
+    "Greasy stools / malabsorption",
+    "Symptoms triggered by gluten",
+    "Jaundice or abnormal LFTs",
+    "Dark urine / pale stools",
+    "Intense generalized itching with cholestasis",
+    "Difficulty swallowing",
+    "Food sticking or painful swallowing",
+    "Severe reflux / regurgitation",
+    "Early satiety / gastroparesis symptoms",
+    "Chronic abdominal pain",
+    "Sore tongue / glossitis",
+    "Recurrent pancreatitis or painless jaundice",
+    "Unexplained iron or B12 deficiency"
+  ],
+  "Endocrine / Heme": [
+    "Thyroid symptoms (hot / cold, weight)",
+    "Known thyroid disease",
+    "Excess thirst / urination or unexplained hyperglycemia",
+    "Nausea, abdominal pain, or ketone symptoms with hyperglycemia",
+    "Hyperpigmentation / salt craving / orthostasis",
+    "Symptoms of pituitary hormone loss",
+    "Severe or unexplained anemia",
+    "Jaundice / dark urine with anemia",
+    "Easy bruising",
+    "Unexplained bleeding",
+    "Petechiae or very low platelets",
+    "Macrocytosis (high MCV)",
+    "Recurrent infections or severe neutropenia",
+    "Enlarged spleen"
+  ],
+  "Pregnancy / Reproductive": [
+    "Currently pregnant or planning pregnancy",
+    "Prior fetal heart block / neonatal lupus",
+    "Recurrent early pregnancy loss",
+    "Late fetal loss / stillbirth",
+    "Premature ovarian insufficiency / irregular menses",
+    "Unexplained infertility"
+  ],
+  "Allergy / Mast-cell / Mediator": [
+    "Episodic flushing",
+    "Acute hives / urticaria",
+    "Itching / pruritus",
+    "Angioedema (lip, tongue, face, or throat swelling)",
+    "Wheezing / bronchospasm",
+    "Anaphylaxis or near-anaphylaxis",
+    "Episodic abdominal cramping, diarrhea, or vomiting with a reaction",
+    "Reproducible exposure-triggered episodes"
+  ],
+  "Immune Function / Infection": [
+    "Recurrent bacterial sinusitis / otitis / pneumonia",
+    "Bronchiectasis",
+    "Unusual or opportunistic infection",
+    "Persistent thrush",
+    "Deep or recurrent abscesses",
+    "Invasive Neisseria infection",
+    "Live-vaccine complication",
+    "Failure to thrive / poor growth",
+    "Chronic diarrhea with infection concern",
+    "Lymphadenopathy / splenomegaly",
+    "Early-onset polyautoimmunity",
+    "Poor vaccine response"
+  ],
+  "Supportive Context / Exposures": [
+    "Current smoking or nicotine exposure",
+    "Short or disrupted sleep",
+    "High ongoing psychosocial stress",
+    "Limited physical activity or deconditioning",
+    "Restricted diet or inadequate protein / energy intake",
+    "Heavy or frequent alcohol use",
+    "Known dust, mold, or environmental allergen exposure",
+    "Recurrent dental infection",
+    "Current immune-stimulating supplement or botanical use"
+  ]
 };
 const SOURCE_SYMPTOM_LABELS=[
- "Unexplained fever","Recurrent fever episodes","Unintentional weight loss","Night sweats","Swollen lymph nodes",
- "Photosensitive rash","Discoid lesions","Palpable purpura","Hives lasting >24 hours or leaving bruises","Blistering rash / erosions","Painful oral blisters or severe mucositis","Skin thickening / tightening","Puffy fingers / sclerodactyly","Mechanic's hands","Oral or nasal ulcers","Recurrent genital ulcers","Scarring alopecia","Patchy alopecia areata","Vitiligo / loss of pigment",
- "Red painful eye or uveitis","Eye pain with light sensitivity","Vision loss or optic neuritis","Dry eyes","Dry mouth","Parotid or salivary swelling","Chronic sinusitis / nasal crusting / epistaxis","Saddle-nose deformity","Painful red/swollen ear cartilage","Hearing loss","Tinnitus or recurrent vertigo","Eye bulging / orbital pain","Jaw claudication / scalp tenderness",
- "Joint pain / swelling","Morning stiffness >30 min","Symmetric small-joint (hand/wrist) involvement","Back / SI pain worse at rest","Enthesitis (heel, tendon insertions)","Muscle weakness (proximal)","Trouble rising from a chair or climbing stairs","Trouble lifting arms / washing hair","Muscle pain","Severe muscle tenderness or dark urine","Contractures or reduced range of motion",
- "Pleuritic chest pain","Positional chest pain / possible pericarditis","Shortness of breath / exertional dyspnea","Shortness of breath at rest","Persistent dry cough","Hemoptysis (coughing blood)","New adult-onset asthma","Low oxygen / exertional desaturation","Reduced exercise tolerance","Palpitations","Syncope / near-syncope","Recurrent aspiration or choking",
- "Raynaud's (color-changing fingers/toes)","Digital ulcers or gangrene","Foamy urine / edema","Blood in urine","Reduced urine output","New severe hypertension","Blood clots (DVT/PE) history","Stroke or TIA history","Recurrent pregnancy loss","Prior severe preeclampsia or placental insufficiency","Limb claudication / pulse asymmetry","Painful blue fingers/toes or acrocyanosis","Abdominal pain after eating / possible ischemia",
- "Seizure or unexplained neuro event","New psychosis, catatonia, or marked behavior change","Memory loss / confusion","Focal weakness or speech change","Numbness / tingling (neuropathy)","Foot drop or wrist drop","Unsteady gait / proprioception loss","Rapidly ascending weakness","Sensory level or new bowel/bladder dysfunction","Double vision or ptosis","Weakness that worsens with use","Trouble chewing, swallowing, or holding head up","Rigidity / painful spasms","Orthostatic dizziness / fainting","Abnormal sweating or heat intolerance","Severe constipation, urinary retention, or early satiety with dysautonomia",
- "Chronic diarrhea","Bloody diarrhea / urgency","Greasy stools / malabsorption","Symptoms triggered by gluten","Jaundice or abnormal LFTs","Dark urine / pale stools","Intense generalized itching with cholestasis","Difficulty swallowing","Chronic abdominal pain","Recurrent pancreatitis or painless jaundice","Unexplained iron or B12 deficiency",
- "Thyroid symptoms (hot / cold, weight)","Known thyroid disease","Excess thirst / urination or unexplained hyperglycemia","Nausea, abdominal pain, or ketone symptoms with hyperglycemia","Hyperpigmentation / salt craving / orthostasis","Symptoms of pituitary hormone loss","Severe or unexplained anemia","Jaundice / dark urine with anemia","Easy bruising or bleeding","Petechiae or very low platelets","Macrocytosis (high MCV)","Recurrent infections or severe neutropenia","Enlarged spleen",
- "Currently pregnant or planning pregnancy","Prior fetal heart block / neonatal lupus","Recurrent early pregnancy loss","Late fetal loss / stillbirth","Premature ovarian insufficiency / irregular menses","Unexplained infertility",
- "Episodic flushing","Acute hives / urticaria","Itching / pruritus","Angioedema (lip, tongue, face, or throat swelling)","Wheezing / bronchospasm","Anaphylaxis or near-anaphylaxis","Episodic abdominal cramping, diarrhea, or vomiting with a reaction","Reproducible exposure-triggered episodes",
- "Recurrent bacterial sinusitis / otitis / pneumonia","Bronchiectasis","Unusual or opportunistic infection","Persistent thrush","Deep or recurrent abscesses","Invasive Neisseria infection","Live-vaccine complication","Failure to thrive / poor growth","Chronic diarrhea with infection concern","Lymphadenopathy / splenomegaly","Early-onset polyautoimmunity","Poor vaccine response"
- ,"Current smoking or nicotine exposure","Short or disrupted sleep","High ongoing psychosocial stress","Limited physical activity or deconditioning","Restricted diet or inadequate protein / energy intake","Heavy or frequent alcohol use","Known dust, mold, or environmental allergen exposure","Recurrent dental infection","Current immune-stimulating supplement or botanical use"
+  "Unexplained fever",
+  "Recurrent fever episodes",
+  "Unintentional weight loss",
+  "Night sweats",
+  "Swollen lymph nodes",
+  "Photosensitive rash",
+  "Discoid lesions",
+  "Palpable purpura",
+  "Hives lasting >24 hours or leaving bruises",
+  "Blistering rash / erosions",
+  "Painful oral blisters or severe mucositis",
+  "Skin thickening / tightening",
+  "Mechanic's hands",
+  "Recurrent genital ulcers",
+  "Scarring alopecia",
+  "Patchy alopecia areata",
+  "Vitiligo / loss of pigment",
+  "Red painful eye or uveitis",
+  "Eye pain with light sensitivity",
+  "Vision loss or optic neuritis",
+  "Dry eyes",
+  "Dry mouth",
+  "Parotid or salivary swelling",
+  "Chronic sinusitis / nasal crusting / epistaxis",
+  "Saddle-nose deformity",
+  "Painful red/swollen ear cartilage",
+  "Hearing loss",
+  "Tinnitus or recurrent vertigo",
+  "Eye bulging / orbital pain",
+  "Jaw claudication / scalp tenderness",
+  "Morning stiffness >30 min",
+  "Symmetric small-joint (hand/wrist) involvement",
+  "Back / SI pain worse at rest",
+  "Enthesitis (heel, tendon insertions)",
+  "Muscle weakness (proximal)",
+  "Trouble rising from a chair or climbing stairs",
+  "Trouble lifting arms / washing hair",
+  "Muscle pain",
+  "Severe muscle tenderness or dark urine",
+  "Contractures or reduced range of motion",
+  "Pleuritic chest pain",
+  "Positional chest pain / possible pericarditis",
+  "Shortness of breath / exertional dyspnea",
+  "Shortness of breath at rest",
+  "Persistent dry cough",
+  "Hemoptysis (coughing blood)",
+  "New adult-onset asthma",
+  "Low oxygen / exertional desaturation",
+  "Reduced exercise tolerance",
+  "Palpitations",
+  "Syncope / near-syncope",
+  "Recurrent aspiration or choking",
+  "Raynaud's (color-changing fingers/toes)",
+  "Digital ulcers or gangrene",
+  "Blood in urine",
+  "Reduced urine output",
+  "New severe hypertension",
+  "Blood clots (DVT/PE) history",
+  "Stroke or TIA history",
+  "Recurrent pregnancy loss",
+  "Prior severe preeclampsia or placental insufficiency",
+  "Limb claudication / pulse asymmetry",
+  "Painful blue fingers/toes or acrocyanosis",
+  "Abdominal pain after eating / possible ischemia",
+  "Seizure or unexplained neuro event",
+  "New psychosis, catatonia, or marked behavior change",
+  "Memory loss / confusion",
+  "Focal weakness or speech change",
+  "Numbness / tingling (neuropathy)",
+  "Foot drop or wrist drop",
+  "Unsteady gait / proprioception loss",
+  "Rapidly ascending weakness",
+  "Sensory level or new bowel/bladder dysfunction",
+  "Double vision or ptosis",
+  "Weakness that worsens with use",
+  "Trouble chewing, swallowing, or holding head up",
+  "Rigidity / painful spasms",
+  "Orthostatic dizziness / fainting",
+  "Abnormal sweating or heat intolerance",
+  "Severe constipation, urinary retention, or early satiety with dysautonomia",
+  "Chronic diarrhea",
+  "Bloody diarrhea / urgency",
+  "Greasy stools / malabsorption",
+  "Symptoms triggered by gluten",
+  "Jaundice or abnormal LFTs",
+  "Dark urine / pale stools",
+  "Intense generalized itching with cholestasis",
+  "Difficulty swallowing",
+  "Chronic abdominal pain",
+  "Recurrent pancreatitis or painless jaundice",
+  "Unexplained iron or B12 deficiency",
+  "Thyroid symptoms (hot / cold, weight)",
+  "Known thyroid disease",
+  "Excess thirst / urination or unexplained hyperglycemia",
+  "Nausea, abdominal pain, or ketone symptoms with hyperglycemia",
+  "Hyperpigmentation / salt craving / orthostasis",
+  "Symptoms of pituitary hormone loss",
+  "Severe or unexplained anemia",
+  "Jaundice / dark urine with anemia",
+  "Petechiae or very low platelets",
+  "Macrocytosis (high MCV)",
+  "Recurrent infections or severe neutropenia",
+  "Enlarged spleen",
+  "Currently pregnant or planning pregnancy",
+  "Prior fetal heart block / neonatal lupus",
+  "Recurrent early pregnancy loss",
+  "Late fetal loss / stillbirth",
+  "Premature ovarian insufficiency / irregular menses",
+  "Unexplained infertility",
+  "Episodic flushing",
+  "Acute hives / urticaria",
+  "Itching / pruritus",
+  "Angioedema (lip, tongue, face, or throat swelling)",
+  "Wheezing / bronchospasm",
+  "Anaphylaxis or near-anaphylaxis",
+  "Episodic abdominal cramping, diarrhea, or vomiting with a reaction",
+  "Reproducible exposure-triggered episodes",
+  "Recurrent bacterial sinusitis / otitis / pneumonia",
+  "Bronchiectasis",
+  "Unusual or opportunistic infection",
+  "Persistent thrush",
+  "Deep or recurrent abscesses",
+  "Invasive Neisseria infection",
+  "Live-vaccine complication",
+  "Failure to thrive / poor growth",
+  "Chronic diarrhea with infection concern",
+  "Lymphadenopathy / splenomegaly",
+  "Early-onset polyautoimmunity",
+  "Poor vaccine response",
+  "Current smoking or nicotine exposure",
+  "Short or disrupted sleep",
+  "High ongoing psychosocial stress",
+  "Limited physical activity or deconditioning",
+  "Restricted diet or inadequate protein / energy intake",
+  "Heavy or frequent alcohol use",
+  "Known dust, mold, or environmental allergen exposure",
+  "Recurrent dental infection",
+  "Current immune-stimulating supplement or botanical use",
+  "Fatigue",
+  "Malaise",
+  "Puffy fingers",
+  "Sclerodactyly",
+  "Oral ulcers",
+  "Nasal ulcers",
+  "Malar (butterfly) rash",
+  "Nonscarring hair loss",
+  "Intense itching without rash",
+  "Subacute annular or papulosquamous rash",
+  "Gottron papules / knuckle rash",
+  "Heliotrope eyelid rash",
+  "Shawl- or V-sign rash",
+  "Calcinosis (hard calcium nodules)",
+  "Livedo reticularis / mottled purple skin",
+  "Joint pain",
+  "Joint swelling",
+  "Chest pain (not otherwise characterized)",
+  "Foamy urine",
+  "Edema",
+  "Severe headache",
+  "Cognitive change",
+  "Sore tongue / glossitis",
+  "Severe reflux / regurgitation",
+  "Easy bruising",
+  "Unexplained bleeding"
 ];
 const SOURCE_SYMPTOM_SET=new Set(SOURCE_SYMPTOM_LABELS);
+const HISTORICAL_GROUPED_SYMPTOMS=new Set(["Joint pain / swelling","Foamy urine / edema","Puffy fingers / sclerodactyly","Oral or nasal ulcers","Hair loss / nonscarring alopecia","Fatigue / malaise","Severe headache / cognitive change","Easy bruising or bleeding","Dry eyes / dry mouth","Hair loss / scarring alopecia","Palpitations / chest pain"]);
 const SYMPTOMS=Object.fromEntries(Object.entries(SYMPTOM_CANDIDATES).map(([group,items])=>[group,items.filter(item=>SOURCE_SYMPTOM_SET.has(item))]).filter(([,items])=>items.length));
 /* ============ DRUG TRIGGERS ============ */
 const MEDS=[
@@ -1253,14 +1599,14 @@ function buildAnalysisRecord({anaResults,sex,cascade,posAbs,posMeds,posLabs,meas
   if(priorAnalysisIds.length)sourceSupportedContext.push(`${priorAnalysisIds.length} prior patient-linked Positive ANA review(s) remain available as longitudinal context.`);
   const record={
     schemaVersion:'positive-ana-v3',
-    analysisMode:'non-ranking-clinician-review',
+    analysisMode:BHW_ANA_DIFFERENTIAL.MODE,
     anaPatterns:anaResults.map(result=>({code:result.k,label:result.label,titer:result.titer})),
     sex,cascade,
     antibodies:posAbs.map(item=>({key:item.k,label:item.label})),
     medications:posMeds.map(item=>({key:item.k,label:item.label})),
     labs:posLabs.map(item=>({key:item.k,label:item.label})),
     measurements:measurements.map(item=>({key:item.k,label:item.label,subject:item.subject||'',value:item.value,unit:item.unit,method:item.method||'',referenceRange:item.referenceRange||'',collectedOn:item.collectedOn||'',contextual:item.contextual===true})),
-    symptoms:checked.map(item=>({label:item.value,group:item.dataset.grp})),
+    symptoms:[...checked.map(item=>({label:item.value,group:item.dataset.grp})),...(window._importedGroupedSymptoms||[]).map(label=>({label,group:'Historical grouped symptom — clarify individual findings'}))],
     patientResponseIds,
     priorAnalysisIds,
     redFlags,
@@ -1268,13 +1614,14 @@ function buildAnalysisRecord({anaResults,sex,cascade,posAbs,posMeds,posLabs,meas
       clinicianReviewRequired:true,
       sourceSupportedContext:[...sourceSupportedContext,...BHW_ICAP.context(icapReview)],
       uncertainty:[
-        'No condition ranking, score, hidden ordering, or automated diagnosis was generated.',
+        'Differential prioritization reflects entered supporting evidence; no diagnostic probabilities or automatic clinical actions are generated.',
         'Interpret results with the assay method and reference range, specimen and symptom timing, medications, objective organ findings, and validated clinical criteria.'
       ],
       sourceReferences:[...(supplementalGuideUsed?[{title:IMMUNE_SUPPORT_GUIDE.title,author:IMMUNE_SUPPORT_GUIDE.author,year:IMMUNE_SUPPORT_GUIDE.year,pages:IMMUNE_SUPPORT_GUIDE.pages,role:IMMUNE_SUPPORT_GUIDE.role}]:[]),...BHW_ICAP.references(icapReview)],
       sourceGaps:icapReview.filter(item=>!item.sourceUrl).map(item=>`${item.code}: ${item.limitation}`)
     }
   };
+  record.evidenceFirstReview=BHW_ANA_DIFFERENTIAL.assess(record);
   record.longitudinalComparison=buildLongitudinalReview(record);
   return record;
 }
@@ -1302,6 +1649,12 @@ function setAnalyzedRecord(record){
   requestAnimationFrame(()=>$('analysis-output').scrollIntoView({behavior:'smooth',block:'start'}));
 }
 
+function evidenceFirstHtml(review){
+  if(!review)return '';
+  const esc=escapeWorkflowHtml;
+  const differential=review.differential||[];
+  return `<section class="card" style="border-left:4px solid var(--river-deep)" id="evidence-first-differential"><span class="eyebrow">Integrated clinical differential</span><div class="abnote">Original ${review.reviewedConditions}-condition BHW matrix. Clinical priorities reflect the actual selected evidence.</div>${differential.length?differential.map(x=>`<div class="abfind"><div class="abnote"><b>Supporting evidence:</b> ${x.supporting.map(s=>esc(s.type+': '+s.value)).join(' · ')}</div><h3 style="margin:8px 0 4px">${esc(x.condition)}</h3><div class="abnote"><b>${esc(x.tier)}</b> · ${esc(x.organ)}</div>${x.mechanism?`<div class="abact"><b>Physiological context:</b> ${esc(x.mechanism)}</div>`:''}${x.clarify.length?`<div class="abact"><b>Clinical questions:</b> ${x.clarify.map(esc).join(' ')}</div>`:''}${x.workup?`<div class="abact"><b>Confirmatory / reflex workup:</b> ${esc(x.workup)}</div>`:''}${x.imaging&&x.imaging!=='—'?`<div class="abnote"><b>Imaging / biopsy:</b> ${esc(x.imaging)}</div>`:''}${x.urgency?`<div class="abnote"><b>Organ concerns to assess:</b> ${esc(x.urgency)}</div>`:''}<a href="${esc(x.management)}" target="_blank" rel="noopener">Management reference →</a></div>`).join(''):'<div class="abact">No condition has sufficient entered supporting evidence for prioritization. Review the pattern associations and add targeted clinical findings.</div>'}${review.workup.length?`<h3>Consolidated clinical workup</h3><div class="abnote">Review these matrix-based options against the patient’s phenotype, existing testing and urgency.</div>${review.workup.map(w=>`<div class="abfind"><b>${esc(w.item)}</b><div class="abnote">${w.conditions.map(esc).join(' · ')}</div></div>`).join('')}`:''}<div class="abnote">Clinical decision support, not a validated disease probability; no automatic diagnosis, order or treatment.</div></section>`;
+}
 function analyze(){
   const anaResults=collectAnaPatterns();
   const anaSummary=anaResults.map(anaResultText);
@@ -1349,24 +1702,25 @@ function analyze(){
   const anaHasNegative=anaResults.some(result=>result.k==='AC-0'||result.titer===0),anaHasPositive=anaResults.some(result=>result.k!=='AC-0'&&result.titer!==0);
   const anaSourceInterpretation=anaHasNegative&&!anaHasPositive?'A negative ANA reduces the likelihood of SLE but does not exclude every autoimmune disease. Pursue phenotype-specific testing only when clinical suspicion remains.':'A positive ANA is a gateway finding, not a diagnosis. Predictive value depends on the phenotype; pattern and titer should direct only phenotype-supported antibodies and tissue or organ assessment.';
   const icapReview=BHW_ICAP.review(anaResults);
-  const anaHtml=anaResults.length?`<div class="card" style="border-left:4px solid var(--clay)"><span class="eyebrow">ICAP pattern-to-disease associations · enabled</span><div class="abnote">Every reported pattern keeps its own titer. Associations guide clinical review and confirmatory testing; they are not diagnoses or scores.</div>${anaResults.map((result,index)=>{const item=icapReview[index];return `<div class="abfind"><b>${escapeWorkflowHtml(anaResultText(result))}</b>${item.sourceUrl?`<div class="abact"><b>Associated conditions/context:</b> ${escapeWorkflowHtml(item.associations)}</div><div class="abnote"><b>Antigen targets:</b> ${escapeWorkflowHtml(item.antigens)}</div><div class="abact"><b>Clinical next step:</b> ${escapeWorkflowHtml(item.followUp)}</div>`:''}<div class="abnote"><b>Interpretation limits:</b> ${escapeWorkflowHtml(item.limitation)}</div>${item.sourceUrl?`<a href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">${escapeWorkflowHtml(item.sourceLabel||`ICAP ${item.code} source`)}</a> · reviewed ${item.reviewedOn}`:''}</div>`}).join('')}<div class="abact"><b>Clinical context:</b> ${anaSourceInterpretation}</div><div class="abnote">Correlate each association with the symptoms/history, measured results, medications and organ findings below. A pattern does not confirm its antigen. Multiple patterns remain separate; no combined disease probability or ranking is calculated. Titers are not converted into disease activity.</div></div>`:'';
+  const anaHtml=anaResults.length?`<div class="card" style="border-left:4px solid var(--clay)"><span class="eyebrow">ICAP pattern-to-disease associations · enabled</span><div class="abnote">Every reported pattern keeps its own titer. Associations guide clinical review and confirmatory testing; they are not diagnoses or scores.</div>${anaResults.map((result,index)=>{const item=icapReview[index];return `<div class="abfind"><b>${escapeWorkflowHtml(anaResultText(result))}</b>${item.sourceUrl?`<div class="abact"><b>Associated conditions/context:</b> ${escapeWorkflowHtml(item.associations)}</div><div class="abnote"><b>Antigen targets:</b> ${escapeWorkflowHtml(item.antigens)}</div><div class="abact"><b>Clinical next step:</b> ${escapeWorkflowHtml(item.followUp)}</div>`:''}<div class="abnote"><b>Interpretation limits:</b> ${escapeWorkflowHtml(item.limitation)}</div>${item.sourceUrl?`<a href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">${escapeWorkflowHtml(item.sourceLabel||`ICAP ${item.code} source`)}</a> · reviewed ${item.reviewedOn}`:''}</div>`}).join('')}<div class="abact"><b>Clinical context:</b> ${anaSourceInterpretation}</div><div class="abnote">Correlate each association with the symptoms/history, measured results, medications and organ findings below. A pattern does not confirm its antigen. Multiple patterns remain separate; the observed associations contribute to the evidence-first differential without assigning a disease probability. Titers are not converted into disease activity.</div></div>`:'';
   const groupedSymptoms=Object.keys(SYMPTOMS).map(group=>({group,items:checked.filter(item=>item.dataset.grp===group).map(item=>item.value)})).filter(entry=>entry.items.length);
+  const historicalSymptomsHtml=(window._importedGroupedSymptoms||[]).length?'<div class="card"><span class="eyebrow">Historical grouped symptoms — clarify</span><div class="abnote">'+window._importedGroupedSymptoms.map(escapeWorkflowHtml).join(' · ')+'</div><div>Verify the individual symptoms; these grouped responses are not expanded automatically.</div></div>':'';
   const symptomHtml=groupedSymptoms.length?`<div class="card" style="border-left:4px solid var(--gold)"><span class="eyebrow">Symptoms and history observations</span>${groupedSymptoms.map(entry=>`<div class="abfind"><b>${entry.group}</b><div class="abnote">${entry.items.join(' · ')}</div></div>`).join('')}</div>`:'';
   const patientResponseCount=(window._importedStep5SubmissionIds||[]).length;
   const priorAnalysisCount=(linkedPositiveAnaAnalyses||[]).length;
-  const patientContextHtml=(patientResponseCount||priorAnalysisCount)?`<div class="card" style="border-left:4px solid var(--river-deep)"><span class="eyebrow">Patient-linked context considered</span><div class="abfind"><b>${patientResponseCount} imported Step 5 response(s)</b><div class="abnote">Imported selections are included above only after clinician verification.</div></div><div class="abfind"><b>${priorAnalysisCount} prior Positive ANA review(s)</b><div class="abnote">Retained as longitudinal context for this exact BHW Patient ID; no prior review is used to rank the current findings.</div></div></div>`:'';
+  const patientContextHtml=(patientResponseCount||priorAnalysisCount)?`<div class="card" style="border-left:4px solid var(--river-deep)"><span class="eyebrow">Patient-linked context considered</span><div class="abfind"><b>${patientResponseCount} imported Step 5 response(s)</b><div class="abnote">Imported selections are included above only after clinician verification.</div></div><div class="abfind"><b>${priorAnalysisCount} prior Positive ANA review(s)</b><div class="abnote">Retained as longitudinal context for this exact BHW Patient ID; prior review remains longitudinal context rather than a new positive finding.</div></div></div>`:'';
   const foodIgGSelected=measurements.some(item=>item.k==='foodIgGValue');
-  const hasObservations=anaResults.length||posAbs.length||posMeds.length||posLabs.length||measurements.length||checked.length||cascade;
+  const hasObservations=anaResults.length||posAbs.length||posMeds.length||posLabs.length||measurements.length||checked.length||cascade||(window._importedGroupedSymptoms||[]).length;
   const analysisRecord=hasObservations?buildAnalysisRecord({anaResults,sex,cascade,posAbs,posMeds,posLabs,measurements,checked,redFlags:rfHit}):null;
   const longitudinal=analysisRecord?.longitudinalComparison;
   const foodContext=longitudinal?.foodContext||[];
   const foodInterpretation=foodContext.map(item=>`<div class="abfind"><b>${escapeWorkflowHtml(item.subject||'Food/analyte not specified')} · ${escapeWorkflowHtml(item.value)} ${escapeWorkflowHtml(item.unit)}</b><div class="abnote">Co-recorded symptom context: ${escapeWorkflowHtml(item.coRecordedSymptoms.join(' · ')||'none selected in GI, skin, allergy/mast-cell, or neuro groups')}</div><div class="abact">${escapeWorkflowHtml(item.relationship)} ${escapeWorkflowHtml(item.sourceSupportedUse)}</div>${item.missingContext.length?`<div class="abnote"><b>Missing for interpretation/comparison:</b> ${escapeWorkflowHtml(item.missingContext.join(' '))}</div>`:''}</div>`).join('');
   const supplementalGuideHtml=(supplementalContext.length||supplementalLabs.length)?`<div class="card" style="border-left:4px solid var(--clay)"><span class="eyebrow">Supplemental immune-support context</span><div class="abnote">${escapeWorkflowHtml(IMMUNE_SUPPORT_GUIDE.title)} · ${escapeWorkflowHtml(IMMUNE_SUPPORT_GUIDE.year)} · ${escapeWorkflowHtml(IMMUNE_SUPPORT_GUIDE.pages)}</div>${supplementalContext.length?`<div class="abfind"><b>History and exposures recorded</b><div class="abnote">${escapeWorkflowHtml(supplementalContext.join(' · '))}</div></div>`:''}${supplementalLabs.length?`<div class="abfind"><b>Reported nutrient findings</b><div class="abnote">${escapeWorkflowHtml(supplementalLabs.map(item=>item.label).join(' · '))}</div></div>`:''}<div class="abact">Use these observations to guide standard history, nutrition, deficiency, preventive, dental, environmental, infection, or specialty assessment as appropriate. They do not diagnose immune suppression or autoimmune activity.</div><div class="abact urgent"><b>Boundary:</b> No supplement dose, glandular, hormone, botanical, intravenous nutrient, fasting/detoxification, proprietary test, or “immune-boosting” protocol is generated from this source.</div></div>`:'';
-  const interpretationHtml=`<div class="card" style="border-left:4px solid var(--sage)"><span class="eyebrow">Source-supported interpretation and uncertainty</span>${foodIgGSelected?`<div class="abfind"><b>Food-specific IgG context</b><div class="abact">The source permits exposure/recognition, relative immune-response, barrier-context, or candidate-trigger hypotheses. It does not prove IgE allergy, intolerance, pathogenicity, or a need for indefinite avoidance, and it must not estimate anaphylaxis risk.</div>${foodInterpretation}</div>`:''}<div class="abfind"><b>No automated diagnosis or ranking</b><div class="abnote">No score, confidence label, hidden condition order, or suggested order set was generated. Interpret the observations with assay method and reference range, timing, medications, examination, objective organ findings, and validated criteria.</div></div><div class="abact urgent"><b>Clinician review required.</b> Organ-threatening disease, active infection, thrombosis, bleeding, anaphylaxis, and respiratory or neurologic instability override elective pattern review.</div></div>`;
+  const interpretationHtml=`<div class="card" style="border-left:4px solid var(--sage)"><span class="eyebrow">Source-supported interpretation and uncertainty</span>${foodIgGSelected?`<div class="abfind"><b>Food-specific IgG context</b><div class="abact">The source permits exposure/recognition, relative immune-response, barrier-context, or candidate-trigger hypotheses. It does not prove IgE allergy, intolerance, pathogenicity, or a need for indefinite avoidance, and it must not estimate anaphylaxis risk.</div>${foodInterpretation}</div>`:''}<div class="abact urgent"><b>Clinician review required.</b> Organ-threatening disease, active infection, thrombosis, bleeding, anaphylaxis, and respiratory or neurologic instability override elective pattern review.</div></div>`;
   const longitudinalHtml=longitudinalReviewHtml(longitudinal);
-  $('summary').innerHTML=`ANA <b>${anaSummary.length?anaSummary.join(' · '):'not entered'}</b> · ${posAbs.length} antibody finding(s) · ${posLabs.length} non-antibody finding(s) · ${measurements.length} numeric value(s) · ${symps.length} symptom/history item(s). <b>No ranking or score generated.</b>`;
-  $('results').innerHTML=hasObservations?anaHtml+abHtml+labHtml+measurementHtml+symptomHtml+medHtml+supplementalGuideHtml+patientContextHtml+longitudinalHtml+interpretationHtml:'<div class="card empty">No observations entered yet. Add the reported patterns, findings, values, or symptoms to create a non-ranking clinician review.</div>';
-  window._note={ana:anaSummary,symps,abs:posAbs.map(a=>a.label),cascade,rf:rfHit,meds:posMeds.map(m=>m.label),labs:posLabs.map(l=>l.label),measurements:measurements.map(m=>`${m.subject?m.subject+' · ':''}${m.label}: ${m.value} ${m.unit}`),patientResponseCount,priorAnalysisCount,foodIgGSelected,supplementalGuideUsed:Boolean(supplementalContext.length||supplementalLabs.length),longitudinal};
+  $('summary').innerHTML=`ANA <b>${anaSummary.length?anaSummary.join(' · '):'not entered'}</b> · ${posAbs.length} antibody finding(s) · ${posLabs.length} non-antibody finding(s) · ${measurements.length} numeric value(s) · ${symps.length} symptom/history item(s). <b>${analysisRecord?.evidenceFirstReview?.differential?.length||0} condition considerations.</b>`;
+  $('results').innerHTML=hasObservations?(anaResults.length?`<div class="card"><span class="eyebrow">Reported ANA results</span><div>${anaSummary.map(escapeWorkflowHtml).join(' · ')}</div></div>`:'')+symptomHtml+historicalSymptomsHtml+abHtml+labHtml+measurementHtml+medHtml+anaHtml+supplementalGuideHtml+patientContextHtml+longitudinalHtml+evidenceFirstHtml(analysisRecord.evidenceFirstReview)+interpretationHtml:'<div class="card empty">No observations entered yet. Add the reported patterns, findings, values, or symptoms to create the clinical review.</div>';
+  window._note={ana:anaSummary,symps,abs:posAbs.map(a=>a.label),cascade,rf:rfHit,meds:posMeds.map(m=>m.label),labs:posLabs.map(l=>l.label),measurements:measurements.map(m=>`${m.subject?m.subject+' · ':''}${m.label}: ${m.value} ${m.unit}`),patientResponseCount,priorAnalysisCount,foodIgGSelected,supplementalGuideUsed:Boolean(supplementalContext.length||supplementalLabs.length),longitudinal,evidenceFirstReview:analysisRecord?.evidenceFirstReview,historicalGroupedSymptoms:[...(window._importedGroupedSymptoms||[])]};
   if(hasObservations)setAnalyzedRecord(analysisRecord);
   else{window._analysisRecord=null;window._analysisRecordDirty=true;if(typeof updatePatientWorkflowButtons==='function')updatePatientWorkflowButtons();}
   $('copybtn').style.display=hasObservations?'inline-block':'none';
@@ -1375,7 +1729,7 @@ function analyze(){
 function copyNote(){
   const n=window._note; if(!n)return;
   const longitudinal=n.longitudinal,patternComparisons=longitudinal?.patterns?.map(item=>`${item.label}: ${item.comparison}`).join('\n')||'No prior pattern comparison available.',measurementComparisons=longitudinal?.measurements?.map(item=>`${item.subject?item.subject+' / ':''}${item.label}: ${item.comparison}`).join('\n')||'No prior numeric comparison available.';
-  const t=`Positive ANA non-ranking clinician review:
+  const t=`Positive ANA evidence-first clinician review:
 OBSERVATIONS
 ANA patterns and titers: ${n.ana&&n.ana.length?n.ana.join('; '):'not entered'}
 Antibodies positive: ${n.abs.length?n.abs.join(', '):(n.cascade==='neg'?'ANA cascade all 11 negative':'none resulted')}
@@ -1383,6 +1737,7 @@ Non-antibody findings: ${n.labs&&n.labs.length?n.labs.join(', '):'none selected'
 Recorded numeric values: ${n.measurements&&n.measurements.length?n.measurements.join(', '):'none entered'}
 Medication exposures reviewed: ${n.meds&&n.meds.length?n.meds.join(', '):'none identified'}
 Symptoms: ${n.symps.join(', ')||'none entered'}
+Historical grouped symptoms requiring clarification: ${n.historicalGroupedSymptoms?.join('; ')||'none'}
 Patient-linked context: ${n.patientResponseCount} imported Step 5 response(s); ${n.priorAnalysisCount} prior review(s)
 ${n.rf.length?'PRIORITY FLAGS: '+n.rf.join(', ')+'\n':''}
 LONGITUDINAL COMPARISON
@@ -1399,8 +1754,9 @@ ${BHW_ICAP.context(BHW_ICAP.review(window._analysisRecord?.anaPatterns||[])).joi
 ${BHW_ICAP.references(BHW_ICAP.review(window._analysisRecord?.anaPatterns||[])).map(item=>`${item.title}: ${item.url} (reviewed ${BHW_ICAP.reviewedOn})`).join('\n')}
 ${n.foodIgGSelected?'Food-specific IgG is retained as hypothesis-generating exposure/recognition, barrier, or candidate-trigger context; it does not diagnose food allergy or intolerance.\n':''}
 ${n.supplementalGuideUsed?`${IMMUNE_SUPPORT_GUIDE.title} (${IMMUNE_SUPPORT_GUIDE.year}, ${IMMUNE_SUPPORT_GUIDE.pages}) supplied attributed lifestyle, exposure, nutrition, and deficiency context. It did not generate a supplement dose, order, or immune-enhancement protocol.\n`:''}
+${BHW_ANA_DIFFERENTIAL.plain(n.evidenceFirstReview)}
 UNCERTAINTY
-Longitudinal differences are factual recorded-review comparisons. Nonselection does not establish a negative result, symptom resolution, diagnosis, or disease-activity trend. No condition ranking, score, confidence label, hidden ordering, automated diagnosis, or suggested order set was generated.
+Longitudinal differences are factual recorded-review comparisons. Nonselection does not establish a negative result, symptom resolution, diagnosis, or disease-activity trend.
 
 CLINICIAN REVIEW
 Interpret with assay method/reference range, timing, medications, examination, objective organ findings, and validated criteria. Urgent clinical instability overrides elective pattern review.`;
@@ -1411,7 +1767,7 @@ Interpret with assay method/reference range, timing, medications, examination, o
 const CARE_CONTENT_API='https://bhw-medication-api-343692256275.us-east4.run.app';
 const positiveAnaCrewToken=sessionStorage.getItem('crewos_token')||'';
 let positiveAnaPatients=[],positiveAnaCloudToken='',positiveAnaCloudTokenExpiresAt=0,pendingPositiveAnaRecordId='',currentStep5AssignmentId='',currentStep5PatientId='',linkedPositiveAnaAnalyses=[],linkedStep5Submissions=[];
-window._importedStep5SubmissionIds=[];
+window._importedStep5SubmissionIds=[];window._importedGroupedSymptoms=[];
 
 function positiveAnaPatientName(patient){return `${patient.legalLastName||''}, ${patient.preferredName||patient.legalFirstName||''}`.replace(/^,\s*/,"").trim()}
 function selectedPositiveAnaPatient(){return positiveAnaPatients.find(patient=>patient.bhwPatientId===$('patient-id').value)||null}
@@ -1456,12 +1812,12 @@ async function positiveAnaRecordRequest(payload){
 }
 function linkedRecordTime(value){const date=new Date(value||'');return Number.isFinite(date.getTime())?date.toLocaleString():'time unavailable'}
 function step5ResponseSelections(submission){
-  const known=new Set(Object.values(SYMPTOMS).flat());
+  const known=new Set([...Object.values(SYMPTOMS).flat(),...HISTORICAL_GROUPED_SYMPTOMS]);
   return Object.values(submission?.responses||{}).flatMap(value=>Array.isArray(value)?value:[value]).filter(value=>typeof value==='string'&&known.has(value));
 }
 function renderLinkedPositiveAnaRecords(errors=[]){
   const list=$('linked-records-list');
-  const analysisCards=linkedPositiveAnaAnalyses.map(item=>{const analysis=item.analysis||{},patterns=analysis.anaPatterns||[],findings=(analysis.antibodies||[]).length+(analysis.labs||[]).length+(analysis.measurements||[]).length;return `<div class="linked-record"><b>Saved clinician review</b><span>${escapeWorkflowHtml(linkedRecordTime(item.submittedAt))} · ${patterns.length} ANA pattern(s) · ${findings} antibody/lab finding(s) · ${(analysis.symptoms||[]).length} symptom(s)</span><span>Non-ranking review · ${(analysis.patientResponseIds||[]).length} imported response(s) · ${(analysis.priorAnalysisIds||[]).length} prior review(s) considered</span></div>`});
+  const analysisCards=linkedPositiveAnaAnalyses.map(item=>{const analysis=item.analysis||{},patterns=analysis.anaPatterns||[],findings=(analysis.antibodies||[]).length+(analysis.labs||[]).length+(analysis.measurements||[]).length;return `<div class="linked-record"><b>Saved clinician review</b><span>${escapeWorkflowHtml(linkedRecordTime(item.submittedAt))} · ${patterns.length} ANA pattern(s) · ${findings} antibody/lab finding(s) · ${(analysis.symptoms||[]).length} symptom(s)</span><span>${analysis.analysisMode===BHW_ANA_DIFFERENTIAL.MODE?'Evidence-first review':'Historical review'} · ${(analysis.patientResponseIds||[]).length} imported response(s) · ${(analysis.priorAnalysisIds||[]).length} prior review(s) considered</span></div>`});
   const responseCards=linkedStep5Submissions.map(item=>{const selections=step5ResponseSelections(item),id=String(item.id||'');return `<div class="linked-record"><b>Returned Step 5 response</b><span>${escapeWorkflowHtml(linkedRecordTime(item.submittedAt))} · ${selections.length} patient-reported symptom(s) · ${escapeWorkflowHtml(item.status||'submitted')}</span>${id?`<button type="button" data-import-step5="${escapeWorkflowHtml(id)}">Import for clinician review</button>`:''}</div>`});
   const errorCards=errors.map(message=>`<div class="linked-record linked-error"><b>Connection unavailable</b><span>${escapeWorkflowHtml(message)}</span></div>`);
   const cards=[...analysisCards,...responseCards,...errorCards];
@@ -1484,10 +1840,12 @@ async function loadLinkedPositiveAnaRecords(){
 function importStep5Submission(submissionId){
   const submission=linkedStep5Submissions.find(item=>String(item.id)===String(submissionId));if(!submission)return;
   const selections=step5ResponseSelections(submission),selectedSet=new Set(selections);
+  const grouped=selections.filter(label=>HISTORICAL_GROUPED_SYMPTOMS.has(label));
+  window._importedGroupedSymptoms=[...new Set([...(window._importedGroupedSymptoms||[]),...grouped])];
   document.querySelectorAll('#symptoms input[type="checkbox"]').forEach(input=>{if(selectedSet.has(input.value)){input.checked=true;input.closest('.chip')?.classList.add('on')}});
   if(!window._importedStep5SubmissionIds.includes(String(submissionId)))window._importedStep5SubmissionIds.push(String(submissionId));
   window._analysisRecord=null;window._analysisRecordDirty=true;pendingPositiveAnaRecordId='';$('save-analysis').textContent='Save reviewed record';updatePatientWorkflowButtons();
-  showWorkflowStatus(`${selections.length} patient-reported Step 5 symptom(s) imported for review. Verify them, then create the clinical review and save it.`,'ok');
+  showWorkflowStatus(`${selections.length} patient-reported Step 5 symptom(s) imported for review. Verify them, then create the clinical review and save it.${grouped.length?' Clarify older grouped answers: '+grouped.join('; '):''}`,'ok');
   $('analysis-inputs').scrollIntoView({behavior:'smooth',block:'start'});
 }
 
@@ -1539,7 +1897,7 @@ async function recordStep5Sent(){
   }catch(error){status.textContent=`Could not record sending: ${error.message}`}
 }
 
-function resetStep5ForPatientChange(){currentStep5AssignmentId='';currentStep5PatientId='';linkedPositiveAnaAnalyses=[];linkedStep5Submissions=[];window._importedStep5SubmissionIds=[];$('step5-tools').className='step5-tools';$('step5-link').textContent='';$('step5-message').value='';pendingPositiveAnaRecordId='';$('save-analysis').textContent='Save reviewed record';const patient=selectedPositiveAnaPatient();$('result-owner').textContent=patient?`${positiveAnaPatientName(patient)} · ${patient.bhwPatientId}`:'Unsaved review · select a patient before saving';$('review-step5-responses').href=patient?`/bhw-patient-materials.html?patient=${encodeURIComponent(patient.bhwPatientId)}`:'/bhw-patient-materials.html';updatePatientWorkflowButtons();loadLinkedPositiveAnaRecords()}
+function resetStep5ForPatientChange(){currentStep5AssignmentId='';currentStep5PatientId='';linkedPositiveAnaAnalyses=[];linkedStep5Submissions=[];window._importedStep5SubmissionIds=[];window._importedGroupedSymptoms=[];$('step5-tools').className='step5-tools';$('step5-link').textContent='';$('step5-message').value='';pendingPositiveAnaRecordId='';$('save-analysis').textContent='Save reviewed record';const patient=selectedPositiveAnaPatient();$('result-owner').textContent=patient?`${positiveAnaPatientName(patient)} · ${patient.bhwPatientId}`:'Unsaved review · select a patient before saving';$('review-step5-responses').href=patient?`/bhw-patient-materials.html?patient=${encodeURIComponent(patient.bhwPatientId)}`:'/bhw-patient-materials.html';updatePatientWorkflowButtons();loadLinkedPositiveAnaRecords()}
 function initializePositiveAnaPatientWorkflow(){
   $('patient-search').addEventListener('input',renderPositiveAnaPatients);
   $('patient-id').addEventListener('change',resetStep5ForPatientChange);

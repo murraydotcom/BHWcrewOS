@@ -5,6 +5,7 @@
 
 const crypto = require("crypto");
 const ICAP = require("../../assets/positive-ana-icap.js");
+const DIFFERENTIAL = require("../../assets/positive-ana-differential.js");
 const { getSession, json } = require("./_lib");
 const { cloudRequest, findCloudPatient } = require("./lib/cloud-patients");
 
@@ -298,7 +299,21 @@ function normalizeLongitudinalComparison(value = {}) {
   };
 }
 
+// A saved interpretation is a historical snapshot; do not recalculate it on read.
+function normalizeEvidenceFirstReview(value){
+  if(!value||typeof value!=="object"||!value.version)return null;
+  return {
+    version:text(value.version,100),reviewedConditions:Math.min(100,Math.max(0,Number(value.reviewedConditions)||0)),
+    differential:list(value.differential,100,item=>{
+      const id=Number(item?.id);if(!Number.isInteger(id)||id<1||id>100)return null;
+      const condition=text(item.condition,240);if(!condition)return null;
+      return {id,condition,tier:text(item.tier,100),organ:text(item.organ,200),supporting:list(item.supporting,100,s=>({type:text(s?.type,40),value:text(s?.value,240)})).filter(s=>s.value),clarify:stringList(item.clarify,20),workup:text(item.workup,1000),imaging:text(item.imaging,1000),urgency:text(item.urgency,1000),mechanism:text(item.mechanism,1000),management:"/bhw-autoimmune-management.html?c="+encodeURIComponent(condition)};
+    }),
+    workup:list(value.workup,100,item=>({item:text(item?.item,1000),conditions:stringList(item?.conditions,100)})).filter(item=>item.item)
+  };
+}
 function normalizeAnalysis(value = {}) {
+  const evidenceMode=value.analysisMode===DIFFERENTIAL.MODE;
   const anaPatterns = list(value.anaPatterns, 12, (item) => {
     const code = text(item?.code, 32);
     const label = text(item?.label, 180);
@@ -354,13 +369,14 @@ function normalizeAnalysis(value = {}) {
   const uncertainty = list(reviewValue.uncertainty, 20, (item) => text(item, 500)).filter(Boolean);
   if (!uncertainty.length) {
     uncertainty.push(
-      "No condition ranking, score, hidden ordering, or automated diagnosis was generated.",
+      evidenceMode ? "Clinical priorities reflect entered supporting evidence; no diagnostic probabilities or automatic clinical actions." : "No condition ranking, score, hidden ordering, or automated diagnosis was generated.",
       "Interpret results with assay details, timing, medications, objective organ findings, and validated clinical criteria.",
     );
   }
   return {
     schemaVersion: SCHEMA_VERSION,
-    analysisMode: "non-ranking-clinician-review",
+    analysisMode: evidenceMode ? DIFFERENTIAL.MODE : "non-ranking-clinician-review",
+    ...(evidenceMode ? {evidenceFirstReview:normalizeEvidenceFirstReview(value.evidenceFirstReview)} : {}),
     anaPatterns,
     sex,
     cascade,
@@ -380,8 +396,8 @@ function normalizeAnalysis(value = {}) {
       sourceGaps: stringList(reviewValue.sourceGaps, 20),
     },
     longitudinalComparison: normalizeLongitudinalComparison(value.longitudinalComparison),
-    legacyRankingOmitted: (Array.isArray(value.differential) && value.differential.length > 0)
-      || (Array.isArray(value.sharedWorkup) && value.sharedWorkup.length > 0),
+    legacyRankingOmitted: !evidenceMode && ((Array.isArray(value.differential) && value.differential.length > 0)
+      || (Array.isArray(value.sharedWorkup) && value.sharedWorkup.length > 0)),
   };
 }
 
@@ -404,7 +420,8 @@ function transcript(analysis) {
     ...analysis.longitudinalComparison.measurements.slice(0, 20).map((item) => `Measurement comparison — ${item.subject ? `${item.subject} / ` : ""}${item.label}: ${item.comparison}`),
     analysis.longitudinalComparison.symptoms.baselineResponseId ? `Symptom selections versus ${analysis.longitudinalComparison.symptoms.baselineReviewedAt || "prior review"}: continuing ${analysis.longitudinalComparison.symptoms.continuing.join(", ") || "none"}; current-only ${analysis.longitudinalComparison.symptoms.currentOnly.join(", ") || "none"}; prior-only ${analysis.longitudinalComparison.symptoms.previousOnly.join(", ") || "none"}. ${analysis.longitudinalComparison.symptoms.note}` : "",
     analysis.redFlags.length ? `Priority flags: ${analysis.redFlags.join(", ")}` : "",
-    "Interpretive mode: non-ranking clinician review; no score, confidence label, hidden ordering, or automated diagnosis was generated.",
+    analysis.analysisMode===DIFFERENTIAL.MODE ? "Interpretive mode: evidence-first clinician review." : "Interpretive mode: non-ranking clinician review; no score, confidence label, hidden ordering, or automated diagnosis was generated.",
+    analysis.evidenceFirstReview ? DIFFERENTIAL.plain(analysis.evidenceFirstReview) : "",
     analysis.review.sourceSupportedContext.length ? `Source-supported context: ${analysis.review.sourceSupportedContext.join(" ")}` : "",
     analysis.review.sourceReferences.length ? `Source references: ${analysis.review.sourceReferences.map((item) => `${item.title}${item.author ? ` — ${item.author}` : ""}${item.year ? ` (${item.year})` : ""}${item.pages ? `, ${item.pages}` : ""}${item.role ? ` — ${item.role}` : ""}${item.url ? ` — ${item.url}` : ""}`).join("; ")}` : "",
     analysis.review.uncertainty.length ? `Uncertainty: ${analysis.review.uncertainty.join(" ")}` : "",
@@ -479,6 +496,10 @@ exports.handler = async (event) => {
     analysis.review.sourceReferences = analysis.review.sourceReferences.filter((item) => !/^(ICAP|Labcorp) /.test(item.title));
     analysis.review.sourceReferences.push(...ICAP.references(icapReview));
     analysis.review.sourceGaps = [...new Set([...analysis.review.sourceGaps, ...icapReview.filter((item) => !item.sourceUrl).map((item) => `${item.code}: ${item.limitation}`)])];
+    if(analysis.analysisMode===DIFFERENTIAL.MODE){
+      analysis.evidenceFirstReview=DIFFERENTIAL.assess(analysis);
+      analysis.review.uncertainty=analysis.review.uncertainty.filter(item=>!/No condition ranking|hidden ordering/i.test(item));
+    }
     const submittedAt = new Date().toISOString();
     await cloudRequest("/v1/questionnaire-responses", {
       actor: session,
