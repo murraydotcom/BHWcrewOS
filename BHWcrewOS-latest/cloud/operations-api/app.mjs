@@ -24,6 +24,7 @@ import {
   requirePatientPortalApprover,
   sanitizePatientIdentity,
 } from "./patient-identity.mjs";
+import { assertGuardianLinkId, guardianLinkForStaff } from "./guardian-links.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_BULK_BODY_BYTES = 2 * 1024 * 1024;
@@ -178,6 +179,10 @@ function workflowActor(actor = {}) {
     name: actor.name || actor.id || "CrewOS",
     role: actor.role || "staff",
   };
+}
+
+function proxyAccessEnabled(environment) {
+  return String(environment.PATIENT_PORTAL_PROXY_ENABLED || "false").trim().toLowerCase() === "true";
 }
 
 function patientIdentityActor(request, environment) {
@@ -510,6 +515,7 @@ export function createOperationsApp({
         const match = await repository.resolvePatientIdentity(identity, {
           identityReference: patientIdentityReference(identity, environment.CARE_CONNECT_PATIENT_IDENTITY_SECRET),
           now: now().toISOString(),
+          proxyEnabled: proxyAccessEnabled(environment),
         });
         if (!match) {
           throw apiError(403, "identity_not_matched", "we could not securely match this sign-in to one patient record; please contact BHW");
@@ -559,6 +565,27 @@ export function createOperationsApp({
           decodeURIComponent(siteContentMatch[1]), await readJson(request), actor, { now: now() },
         );
         return json(200, { ok: true, websiteContent }, cors);
+      }
+      const guardianLinkMatch = url.pathname.match(/^\/v1\/patient-guardian-links\/([^/]+)(?:\/([^/]+))?$/);
+      if (guardianLinkMatch && (request.method === "GET" ? !guardianLinkMatch[2] : ["POST", "PUT"].includes(request.method))) {
+        const childId = assertBhwPatientId(decodeURIComponent(guardianLinkMatch[1]));
+        if (typeof repository.listGuardianLinks !== "function") throw apiError(503, "guardian_links_not_configured", "parent access is not configured");
+        if (request.method === "GET") {
+          const record = await repository.listGuardianLinks(childId);
+          if (!record?.patient) throw apiError(404, "patient_not_found", "patient was not found in the protected registry");
+          return json(200, {
+            ok: true,
+            bhwPatientId: childId,
+            links: record.links.map(guardianLinkForStaff),
+            organizationProxyEnabled: proxyAccessEnabled(environment),
+          }, cors);
+        }
+        requirePatientPortalApprover(actor);
+        if (request.method === "PUT" && !guardianLinkMatch[2]) throw apiError(400, "validation_error", "choose the parent access link to update");
+        if (request.method === "POST" && guardianLinkMatch[2]) throw apiError(400, "validation_error", "new parent access links are created without an id");
+        const linkId = guardianLinkMatch[2] ? assertGuardianLinkId(decodeURIComponent(guardianLinkMatch[2])) : "";
+        const link = await repository.saveGuardianLink(childId, linkId, await readJson(request), actor, { now: now() });
+        return json(request.method === "POST" ? 201 : 200, { ok: true, bhwPatientId: childId, link: guardianLinkForStaff(link) }, cors);
       }
       const portalAccessMatch = url.pathname.match(/^\/v1\/patient-portal-access\/([^/]+)$/);
       if (portalAccessMatch && ["GET", "PUT"].includes(request.method)) {

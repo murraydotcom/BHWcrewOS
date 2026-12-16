@@ -170,6 +170,12 @@ async function careRequest(path, session) {
   return result;
 }
 
+const GUARDIAN_LINK_FIELDS = [
+  "linkStatus", "guardianName", "relationship", "paperworkReference", "guardianDateOfBirth",
+  "preferredChannel", "guardianEmail", "guardianPhone", "contactVerificationConfirmed",
+  "consentStatus", "consentedAt", "consentEvidenceReference", "invitationDeliveryConfirmed", "disableReason",
+];
+
 function patientId(value) {
   const id = String(value || "").trim().toUpperCase();
   if (!/^BHW\d{4}$/.test(id) || id === "BHW0000") {
@@ -352,6 +358,18 @@ export default async (request) => {
           contentBase64: String(supplied.contentBase64 || ""),
         };
         return response(200, await operationsRequest("/v1/verification-evidence", session, { method: "POST", body: evidence }));
+      }
+      case "guardian-links": {
+        const id = patientId(body.bhwPatientId);
+        return response(200, await operationsRequest(`/v1/patient-guardian-links/${encodeURIComponent(id)}`, session));
+      }
+      case "save-guardian-link": {
+        const id = patientId(body.bhwPatientId);
+        const link = pick(body.link, GUARDIAN_LINK_FIELDS);
+        const linkId = String(body.linkId || "").trim();
+        if (linkId && !/^GL-[a-f0-9]{12}$/.test(linkId)) return response(400, { ok: false, error: "Parent access link id is invalid" });
+        const path = `/v1/patient-guardian-links/${encodeURIComponent(id)}${linkId ? `/${encodeURIComponent(linkId)}` : ""}`;
+        return response(linkId ? 200 : 201, await operationsRequest(path, session, { method: linkId ? "PUT" : "POST", body: link }));
       }
       default:
         return response(400, { ok: false, error: "Unknown Patient Registry action" });
