@@ -64,10 +64,15 @@ test("parent access fails closed on every missing safeguard", () => {
   assert.equal(reason({}, CHILD, { ...link, relationship: "legal-guardian", paperworkReference: "" }), "paperwork-missing");
 });
 
-test("teens 13 to 17 stay off until the teen confidentiality rules exist", () => {
-  assert.throws(() => sanitizeGuardianLink(approvedInput(), { child: TEEN, actor, linkId: "GL-bbbbbbbbbbbb", verifiedContactReference: REF, now: FIXED_NOW }), /teen/);
-  const recordedOff = sanitizeGuardianLink({ ...approvedInput(), linkStatus: "not-invited" }, { child: TEEN, actor, linkId: "GL-bbbbbbbbbbbb", verifiedContactReference: REF, now: FIXED_NOW });
-  assert.equal(evaluateGuardianLink({ ...recordedOff, linkStatus: "invited", portalInvitedAt: FIXED_NOW.toISOString(), invitedBy: "x" }, TEEN, signIn).reason, "teen-rules-pending");
+test("teens 13 to 17 get the limited parent view, under their legal first name", () => {
+  const link = invitedLink(TEEN);
+  assert.equal(link.accessLevel, "teen-limited");
+  assert.equal(invitedLink().accessLevel, "full");
+  assert.deepEqual(evaluateGuardianLink(link, TEEN, signIn), { eligible: true, reason: "eligible" });
+  assert.equal(evaluateGuardianLink({ ...link, accessLevel: "everything" }, TEEN, signIn).reason, "access-level-unknown");
+  const shown = guardianProxyAuthorization(link, { ...TEEN, legalFirstName: "Synthetic", preferredName: "Synthetic Chosen" }, "email");
+  assert.equal(shown.accessLevel, "teen-limited");
+  assert.equal(shown.preferredName, "Synthetic");
 });
 
 test("staff must verify the parent's own contact, consent and paperwork before approval", () => {

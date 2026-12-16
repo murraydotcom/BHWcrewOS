@@ -5,13 +5,15 @@ import { ageAt, normalizePatientEmail, normalizePatientPhone } from "./patient-i
 // Parent / guardian (proxy) access to a child's My BHW record.
 // Staff link a verified adult to one child in Crew HQ. Nothing links on its
 // own, and every link stays off until the organization proxy switch
-// (PATIENT_PORTAL_PROXY_ENABLED) is on. First release: children under 13 get
-// the full parent view; teens 13 to 17 stay blocked until BHW's teen
-// confidentiality rules exist ("teen-rules-pending").
+// (PATIENT_PORTAL_PROXY_ENABLED) is on. Children under 13 get the full parent
+// view; teens 13 to 17 get the limited view ("teen-limited"), where Health Core
+// leaves out care a teen can keep private. Health Core decides the view from
+// the child's age, so a full link narrows on the 13th birthday by itself.
 export const GUARDIAN_LINK_SCHEMA_VERSION = "bhw.patient-guardian-link.v1";
 export const GUARDIAN_LINK_STATUSES = Object.freeze(["not-invited", "approved", "invited", "active", "paused", "revoked"]);
 export const GUARDIAN_RELATIONSHIPS = Object.freeze(["parent", "legal-guardian", "authorized-caregiver"]);
 export const GUARDIAN_FULL_ACCESS_MAX_AGE = 12;
+export const GUARDIAN_ACCESS_LEVELS = Object.freeze(["full", "teen-limited"]);
 const STAFF_SETTABLE = new Set(["not-invited", "approved", "invited", "paused", "revoked"]);
 const CHANNELS = new Set(["email", "sms"]);
 
@@ -120,7 +122,7 @@ export function sanitizeGuardianLink(input = {}, {
     guardianDateOfBirth,
     linkStatus: status,
     accessType: "proxy",
-    accessLevel: "full",
+    accessLevel: childAge !== null && childAge > GUARDIAN_FULL_ACCESS_MAX_AGE ? "teen-limited" : "full",
     preferredChannel,
     contactVerifiedAt: contactConfirmed ? nowIso : isoDateTime(existing.contactVerifiedAt),
     contactVerifiedBy: contactConfirmed ? actorId : cleanText(existing.contactVerifiedBy, 180),
@@ -148,7 +150,6 @@ export function sanitizeGuardianLink(input = {}, {
   if (!protectedStatus && status !== "not-invited") {
     if (child.patientStatus !== "active") throw apiError(409, "patient_not_active", "only active patients can have parent access");
     if (childAge === null || childAge >= 18) throw apiError(409, "minor_only", "parent access is only for patients under 18");
-    if (childAge > GUARDIAN_FULL_ACCESS_MAX_AGE) throw apiError(409, "teen_rules_pending", "parent access for teens 13 to 17 waits on BHW's teen confidentiality rules");
     if (!guardianName || !relationship) throw apiError(409, "guardian_required", "enter the parent's name and relationship");
     if (relationship !== "parent" && !paperworkReference) throw apiError(409, "paperwork_required", "a legal guardian or caregiver needs a paperwork reference on file");
     if (!guardianDateOfBirth) throw apiError(409, "guardian_dob_required", "enter the parent's own date of birth; they confirm it at sign-in");
@@ -185,7 +186,7 @@ export function evaluateGuardianLink(link = {}, child = {}, {
   if (child.patientStatus !== "active") return { eligible: false, reason: "patient-not-active" };
   const age = ageAt(child.dateOfBirth, clock);
   if (age === null || age >= 18) return { eligible: false, reason: "minor-only" };
-  if (age > GUARDIAN_FULL_ACCESS_MAX_AGE || link.accessLevel !== "full") return { eligible: false, reason: "teen-rules-pending" };
+  if (!GUARDIAN_ACCESS_LEVELS.includes(link.accessLevel)) return { eligible: false, reason: "access-level-unknown" };
   if (!["invited", "active"].includes(link.linkStatus)) return { eligible: false, reason: "not-invited-or-disabled" };
   const starts = new Date(link.startsAt || "").getTime();
   const ends = new Date(link.endsAt || "").getTime();
@@ -221,7 +222,8 @@ export function guardianProxyAuthorization(link = {}, child = {}, verifiedChanne
     accessLevel: link.accessLevel,
     linkId: link.linkId,
     bhwPatientId: link.childBhwPatientId,
-    preferredName: cleanText(child.preferredName || child.legalFirstName || "Child", 100),
+    // A teen's chosen name can be private; the parent sees the legal first name.
+    preferredName: cleanText((link.accessLevel === "teen-limited" ? child.legalFirstName || child.firstName : child.preferredName || child.legalFirstName) || "Child", 100),
     relationship: link.relationship,
     linkStatus: link.linkStatus,
     preferredChannel: link.preferredChannel,
