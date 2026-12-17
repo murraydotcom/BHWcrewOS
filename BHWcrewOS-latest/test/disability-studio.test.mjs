@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';
 import {baselineQuestions,cleanAnalysis,readiness} from '../assets/disability-core.mjs';
 import {disabilityDraft} from '../assets/disability-documents.mjs';
 import * as PDFLib from 'pdf-lib';
-const require=createRequire(import.meta.url),{sign}=require('../netlify/functions/_lib.js'),{handler}=require('../netlify/functions/disability-analyze.js');
+const require=createRequire(import.meta.url),{sign}=require('../netlify/functions/_lib.js'),{run:handler}=require('../netlify/functions/lib/ai/disability-analyze.js');
 test('SSA CE and insurer questions remain separate; missing or unreviewed answers cannot count as ready',()=>{
  assert.ok(baselineQuestions('ssa-ce').some(q=>/DDS-requested/.test(q.question)));
  assert.ok(!baselineQuestions('private').some(q=>/DDS-requested/.test(q.question)));

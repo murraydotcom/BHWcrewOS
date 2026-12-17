@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const {sign}=require('../netlify/functions/_lib.js');
-const {handler}=require('../netlify/functions/fmla-analyze.js');
+const {run:handler}=require('../netlify/functions/lib/ai/fmla-analyze.js');
 const leaveHandler=require('../netlify/functions/leave-requests.js').handler;
 test('FMLA AI requires staff auth, exact patient context, and evidence-backed suggestions',async()=>{
  const savedEnv={...process.env},fetchBefore=global.fetch;

@@ -17,13 +17,13 @@
 // default "gpt-4o"), DASH_KEY (optional gate, matches the rest of the app).
 
 const https = require("https");
+const { httpsTarget } = require("./openai-endpoint");
 
 function openai(path, payload, apiKey) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(payload);
     const req = https.request({
-      hostname: "api.openai.com",
-      path,
+      ...httpsTarget(path),
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -92,7 +92,7 @@ function patientBlock(p) {
   return `\n\nPatient context (use only what's relevant; do not restate insurance in a patient-facing document):\n${bits.join("\n")}`;
 }
 
-exports.handler = async (event) => {
+exports.run = async (event) => {
   if (event.httpMethod !== "POST") return { statusCode: 405, body: JSON.stringify({ error: "POST only" }) };
   if (process.env.DASH_KEY && (event.queryStringParameters?.key !== process.env.DASH_KEY))
     return { statusCode: 401, body: JSON.stringify({ error: "unauthorized" }) };
