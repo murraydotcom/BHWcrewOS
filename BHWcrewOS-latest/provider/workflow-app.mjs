@@ -1,4 +1,5 @@
 import { analyzeNote } from "../engine/note-analyze.mjs";
+import { createPermission, creationKeyFor, listPatientsWithRetry, resetCreationKey } from "./encounter-create-guard.mjs";
 import { canApproveDocumentation } from "../engine/documentation-authority.mjs";
 import {
   WORKFLOW_STATUS,
@@ -123,7 +124,7 @@ let analyzingId = "";
 let structuringId = "";
 const processingErrors = new Map();
 let patients = [];
-let encounterCreationKey = "";
+const encounterCreation = { key: "", fingerprint: "" };
 let registryReady = false;
 const cloudBaselines = new Map();
 const cloudSavedAt = new Map();
@@ -1598,20 +1599,44 @@ function tick() {
   checkAlerts();
 }
 
+let registryRefresh = null;
+
+// Refresh the current Registry each time the New encounter window opens. The
+// window opens right away; a failed refresh keeps the last good list.
+function refreshPatientRegistry() {
+  if (!cloudClient) return Promise.resolve();
+  if (!registryRefresh) {
+    registryRefresh = listPatientsWithRetry(cloudClient)
+      .then((list) => {
+        patients = list;
+        registryReady = true;
+        renderPatientOptions();
+      })
+      .catch(() => { if (!patients.length) registryReady = false; })
+      .finally(() => {
+        registryRefresh = null;
+        if ($("modal").classList.contains("on")) renderEncounterIdNotice();
+      });
+  }
+  return registryRefresh;
+}
+
+function renderEncounterIdNotice() {
+  const automaticIdsReady = Boolean(cloudClient);
+  $("encounterIdNotice").innerHTML = registryReady
+    ? "<b>The Encounter ID is assigned automatically by Google Cloud.</b> Select the verified BHW Patient ID for clinical work. Use reserved ID <b>BHW0000</b> only for the de-identified synthetic role-play pilot; it never links to the Patient Registry."
+    : automaticIdsReady
+      ? (registryRefresh
+        ? "<b>The Encounter ID is assigned automatically by Google Cloud.</b> Loading the Patient Registry list. You can type the BHW Patient ID now; Google Cloud checks it against the Patient Registry when the packet is created."
+        : "<b>The Encounter ID is assigned automatically by Google Cloud.</b> The Patient Registry list did not load, so names and coverage will not fill in. Type the BHW Patient ID; Google Cloud checks it against the Patient Registry when the packet is created.")
+      : "<b>Google Cloud is not connected, so a new Encounter ID cannot be reserved safely.</b> You may enter an existing Encounter ID only for temporary or migration work.";
+}
+
 async function openEncounterModal() {
   if (structuringId || analyzingId) { showToast("Wait for this encounter's processing to finish before adding a visit."); return; }
-  if (cloudClient) {
-    try {
-      patients = await cloudClient.listPatients();
-      registryReady = true;
-      renderPatientOptions();
-    } catch {
-      registryReady = false;
-    }
-  }
   $("modal").classList.add("on");
   const automaticIdsReady = Boolean(cloudClient);
-  encounterCreationKey = globalThis.crypto?.randomUUID?.() || `encounter-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  resetCreationKey(encounterCreation);
   const date = new Date();
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
   $("mCompleted").value = date.toISOString().slice(0, 16);
@@ -1625,11 +1650,8 @@ async function openEncounterModal() {
   $("mId").placeholder = automaticIdsReady ? "Assigned when saved" : "ENC-YYYY-####";
   $("mPrimary").value = "established_office";
   $("mModules").querySelectorAll("input[data-note-module]").forEach((input) => { input.checked = false; });
-  $("encounterIdNotice").innerHTML = registryReady
-    ? "<b>The Encounter ID is assigned automatically by Google Cloud.</b> Select the verified BHW Patient ID for clinical work. Use reserved ID <b>BHW0000</b> only for the de-identified synthetic role-play pilot; it never links to the Patient Registry."
-    : automaticIdsReady
-      ? "<b>The Encounter ID is assigned automatically by Google Cloud.</b> The Patient Registry list is temporarily unavailable, so only reserved test ID <b>BHW0000</b> may create a new synthetic packet."
-      : "<b>Google Cloud is not connected, so a new Encounter ID cannot be reserved safely.</b> You may enter an existing Encounter ID only for temporary or migration work.";
+  refreshPatientRegistry();
+  renderEncounterIdNotice();
   $("mPatient").focus();
 }
 
@@ -1681,19 +1703,9 @@ $("cancel").onclick = () => $("modal").classList.remove("on");
 $("create").onclick = async () => {
   const button = $("create");
   const bhwPatientId = $("mPatient").value.trim().toUpperCase();
-  const syntheticRolePlay = bhwPatientId === "BHW0000";
-  if (bhwPatientId && !/^BHW\d{4}$/.test(bhwPatientId)) {
-    showToast("Enter a BHW Patient ID in the BHW#### format.");
-    $("mPatient").focus();
-    return;
-  }
-  if (!syntheticRolePlay && !registryReady) {
-    showToast("The Patient Registry is not connected. Refresh or sign in again before creating a real-patient encounter.");
-    $("mPatient").focus();
-    return;
-  }
-  if (registryReady && !syntheticRolePlay && !patients.some((patient) => patient.bhwPatientId === bhwPatientId)) {
-    showToast("Select a patient from the protected Patient Registry before creating the encounter.");
+  const permission = createPermission({ bhwPatientId, cloudReady: Boolean(cloudClient), registryReady, patients });
+  if (!permission.ok) {
+    showToast(permission.message);
     $("mPatient").focus();
     return;
   }
@@ -1728,7 +1740,7 @@ $("create").onclick = async () => {
   button.disabled = true;
   try {
     if (cloudClient) {
-      const created = await cloudClient.create(draft, encounterCreationKey);
+      const created = await cloudClient.create(draft, creationKeyFor(encounterCreation, draft));
       packet = buildEncounterPacket(created);
       assignedAutomatically = true;
     } else {
@@ -1750,6 +1762,7 @@ $("create").onclick = async () => {
   } finally {
     button.disabled = false;
   }
+  resetCreationKey(encounterCreation);
   rows.unshift(packet);
   if (assignedAutomatically) rememberCloudVersion(packet);
   selected = packet.id;
@@ -1778,7 +1791,7 @@ async function initializeCloudQueue() {
     const remoteRows = await client.list();
     cloudClient = client;
     try {
-      patients = await client.listPatients();
+      patients = await listPatientsWithRetry(client);
       registryReady = true;
     } catch {
       patients = [];
