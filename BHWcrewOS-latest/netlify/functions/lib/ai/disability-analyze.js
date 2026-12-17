@@ -1,10 +1,11 @@
-const {getSession,json}=require('./_lib');
-exports.handler=async event=>{
+const {getSession,json}=require('../../_lib');
+const {openaiUrl}=require('./openai-endpoint');
+exports.run = async event=>{
  if(event.httpMethod!=='POST')return json(405,{error:'POST only'});
  if(!getSession(event))return json(401,{error:'Sign in to CrewOS.'});
  if((event.body||'').length>250000)return json(413,{error:'Choose a smaller packet or relevant excerpts. Nothing was analyzed.'});
  let input;try{input=JSON.parse(event.body||'{}');}catch{return json(400,{error:'Invalid request.'});}
- const {PROGRAMS,cleanAnalysis,REFERENCES}=await import('../../assets/disability-core.mjs');
+ const {PROGRAMS,cleanAnalysis,REFERENCES}=await import('../../../../assets/disability-core.mjs');
  if(!/^BHW\d{4}$/.test(input.patientId||'')||!PROGRAMS.includes(input.program)||input.identityConfirmed!==true)return json(400,{error:'Select the Registry patient, packet type, and confirm document identity.'});
  for(const [key,max] of Object.entries({packetText:60000,guidelines:80000,notes:60000,patientReport:15000}))if(typeof input[key]!=='string'||input[key].length>max)return json(400,{error:'Document text exceeds the supported limit. Nothing was truncated.'});
  if(!input.packetText.trim())return json(400,{error:'Upload or paste the actual packet first.'});
@@ -16,7 +17,7 @@ exports.handler=async event=>{
 Map every visible packet question and instruction to a requirement, retaining a verbatim quote and page/item location if supplied. Do not claim comprehensive coverage; the clinician verifies every original page. Reuse existing questions where possible; new requirements must quote the packet or supplied guideline. Keep patient report, clinical observation, and clinician opinion distinct. Distinguish sustained work function from a brief task performed in clinic. Explain supported limitations and retained abilities, variability, combined impairments, treatment response and adverse effects, prognosis and dates, and evidence needed to address uncertainties. Do not infer numerical hours, absence frequency, off-task percentages, diagnosis, exam findings, or duration. Do not fill signatures or authorization. Do not include irrelevant sensitive history. Ask neutral follow-up questions, including relevant specialty examination/records needs; testing requires clinician judgment and any DDS authorization.
 Return JSON {summary:string,strengths:string,gaps:string,conflicts:string,requirements:[{question,audience:'patient'|'clinician'|'staff',source:'packet'|'guideline',quote,location}],suggestions:[{id:existingQuestionId,answer:string,evidence:[{source:'clinical-note'|'patient-report'|'visit-answer',quote:string}]}],followups:[{audience,question}]}. Narrative answers must be tied to exact supporting evidence excerpts. Unanswered items remain unanswered. Never treat lack of evidence as a negative finding. Do not suggest answers for identity, signatures, consent, or clinician verification. Maximum 100 requirements, 100 suggestions, 50 followups. Output is a clinician-reviewed draft, not a disability determination.`;
  try{
-  const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal:AbortSignal.timeout(55000),headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(input)}]})});
+  const response=await fetch(openaiUrl('/v1/chat/completions').href,{method:'POST',signal:AbortSignal.timeout(55000),headers:{Authorization:`Bearer ${process.env.OPENAI_API_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4o-mini',temperature:0,response_format:{type:'json_object'},messages:[{role:'system',content:instruction},{role:'user',content:JSON.stringify(input)}]})});
   if(!response.ok)return json(502,{error:'OpenAI review failed. Your answers have not changed.'});
   const result=await response.json();if(result.choices?.[0]?.finish_reason==='length')return json(422,{error:'The packet review exceeded the response limit. Review a smaller section; no partial checklist was accepted.'});
   const raw=JSON.parse(result.choices?.[0]?.message?.content||'{}');

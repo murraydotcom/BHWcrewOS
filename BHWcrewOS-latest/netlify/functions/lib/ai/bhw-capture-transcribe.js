@@ -1,6 +1,7 @@
 "use strict";
 
 const https = require("https");
+const { httpsTarget } = require("./openai-endpoint");
 
 const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
@@ -76,8 +77,7 @@ function multipartAudio(audio, type, extension, model) {
 function openaiTranscription(payload, apiKey) {
   return new Promise((resolve, reject) => {
     const req = https.request({
-      hostname: "api.openai.com",
-      path: "/v1/audio/transcriptions",
+      ...httpsTarget("/v1/audio/transcriptions"),
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -105,7 +105,7 @@ function openaiTranscription(payload, apiKey) {
   });
 }
 
-exports.handler = async (event) => {
+exports.run = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
   if (!originAllowed(event)) return json(403, { error: "Same-origin requests only" });
   if (header(event, "x-bhw-capture-non-phi").toLowerCase() !== "true") {

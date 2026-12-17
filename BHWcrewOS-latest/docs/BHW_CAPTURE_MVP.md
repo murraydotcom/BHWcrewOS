@@ -79,7 +79,7 @@ The Cloud Run service continues to use its existing `GOOGLE_CLOUD_PROJECT` and `
 - `bhw-capture-auth.mjs` — CrewOS return URL, server-verified staff session, and sign-out behavior.
 - `bhw-capture-clinical.mjs` — in-memory Clinical reauthentication, scoped token exchange, patient/consent reads, transcription, encounter save, and reference reads.
 - `bhw-capture-sync.mjs` — testable CrewOS/Cloud Run client and cloud-safe memory serializers.
-- `netlify/functions/bhw-capture-transcribe.js` — bounded, in-memory non-PHI OpenAI transcription proxy.
+- `netlify/functions/bhw-capture-transcribe.mjs` (logic in `lib/ai/bhw-capture-transcribe.js`) — bounded, in-memory non-PHI OpenAI transcription proxy.
 - `bhw-capture.webmanifest` and `bhw-capture-sw.js` — installable shell; the service worker does not intercept application requests.
 
 ## Synthetic smoke test
