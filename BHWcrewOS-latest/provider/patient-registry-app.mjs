@@ -642,12 +642,16 @@ function clearInsuranceImport() {
 function syncInsuranceFileControls() {
   const files = [...$("insuranceReportFiles").files];
   const orders = files.map((file) => coverageOrderFromFilename(file.name));
-  const complete = files.length === 3 && COVERAGE_ORDERS.every((order) => orders.filter((item) => item === order).length === 1);
+  // One, two or three reports can be reconciled; each kind (primary, secondary, other) at most once.
+  // Coverage kinds without a selected report are left exactly as they are in the Registry.
+  const complete = files.length >= 1 && files.length <= COVERAGE_ORDERS.length
+    && orders.every(Boolean)
+    && COVERAGE_ORDERS.every((order) => orders.filter((item) => item === order).length <= 1);
   $("insuranceFileSummary").textContent = files.length ? files.map((file) => file.name).join(" · ") : "Files stay in this browser until an approved Registry update is applied.";
   $("previewInsuranceImport").disabled = !complete || !registryLoaded;
   $("clearInsuranceImport").disabled = !files.length;
   $("insuranceImportBadge").className = "badge warning";
-  $("insuranceImportBadge").textContent = complete && !registryLoaded ? "Refreshing current Registry" : complete ? "Ready for dry run" : "Select all three reports";
+  $("insuranceImportBadge").textContent = complete && !registryLoaded ? "Refreshing current Registry" : complete ? "Ready for dry run" : files.length ? "Name each file Primary, Secondary or Other, once each" : "Select one or more reports";
 }
 
 function renderInsuranceImportPlan(plan) {
@@ -679,16 +683,17 @@ async function previewInsuranceImport() {
     return;
   }
   const files = [...$("insuranceReportFiles").files];
-  const byOrder = new Map(files.map((file) => [coverageOrderFromFilename(file.name), file]));
-  if (COVERAGE_ORDERS.some((order) => !byOrder.has(order))) {
-    showToast("Select one Primary, one Secondary, and one Other Patient Insurance Report CSV.");
+  const orders = files.map((file) => coverageOrderFromFilename(file.name));
+  const byOrder = new Map(files.map((file, index) => [orders[index], file]));
+  if (!files.length || orders.some((order) => !order) || byOrder.size !== files.length) {
+    showToast("Select one to three insurance report CSVs, with Primary, Secondary or Other in each file name and no type repeated.");
     return;
   }
   const button = $("previewInsuranceImport");
   button.disabled = true;
   button.textContent = "Preparing dry run…";
   try {
-    const reportRows = (await Promise.all(COVERAGE_ORDERS.map(async (order) => parseInsuranceReport(await byOrder.get(order).text(), order)))).flat();
+    const reportRows = (await Promise.all(COVERAGE_ORDERS.filter((order) => byOrder.has(order)).map(async (order) => parseInsuranceReport(await byOrder.get(order).text(), order)))).flat();
     insuranceImportPlan = prepareInsuranceUpdates(reportRows, patients);
     renderInsuranceImportPlan(insuranceImportPlan);
   } catch (error) {
