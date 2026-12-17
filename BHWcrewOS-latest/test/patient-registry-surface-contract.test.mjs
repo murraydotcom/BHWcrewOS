@@ -47,7 +47,8 @@ test("all Clinical Intelligence patient selectors refresh from the current Regis
   assert.match(registry, /visibilitychange/);
   assert.match(registry, /setInterval\(\(\) => \{ void refreshPatients\(\); \}, 60000\)/);
   assert.match(registry, /await refreshPatients\(\{ force: true, selectId: patient\.bhwPatientId \}\)/);
-  assert.match(workflow, /patients = await cloudClient\.listPatients\(\)/);
+  assert.match(workflow, /listPatientsWithRetry\(cloudClient\)/);
+  assert.match(workflow, /refreshPatientRegistry\(\);/);
   assert.match(transcription, /cloudClient\.listPatients\(\)/);
 });
 
