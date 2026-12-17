@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "BHW Charm Draft Bridge (Pilot)",
+  "version": "0.4.0",
+  "description": "Guided exact-match transfer and verified unsigned-draft save of a provider-approved BHW encounter packet from CrewHQ or the RCM platform into CharmHealth.",
+  "permissions": [
+    "activeTab",
+    "clipboardRead",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://crewhq.bhwmedical.org/*",
+    "https://bhwcrewos.netlify.app/*",
+    "https://rcm.bhwmedical.org/*",
+    "https://*.charmhealth.com/*",
+    "https://*.charmtracker.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "BHW Charm Draft Bridge",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://crewhq.bhwmedical.org/provider/workflow*",
+        "https://bhwcrewos.netlify.app/provider/workflow*",
+        "https://rcm.bhwmedical.org/provider/workflow*"
+      ],
+      "js": [
+        "bhw-content.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://*.charmhealth.com/*",
+        "https://*.charmtracker.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
