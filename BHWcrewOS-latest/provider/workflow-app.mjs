@@ -361,7 +361,7 @@ function builderInputFromDetail(row) {
     returnPrecautions: value("nbReturnPrecautions", current.returnPrecautions),
     followUp: value("nbFollowUp", current.followUp),
     timeMdm: value("nbTimeMdm", current.timeMdm),
-    transcriptReviewed: $("nbTranscriptReviewed") ? $("nbTranscriptReviewed").checked : Boolean(current.transcriptReviewed),
+    transcriptReviewed: Boolean(current.transcriptReviewed),
     transitionalCare: {
       ...current.transitionalCare,
       inpatientFacilityAndDates: value("nbTcmFacilityDates", current.transitionalCare?.inpatientFacilityAndDates),
@@ -426,6 +426,7 @@ function sync(row, { invalidateApproval = true } = {}) {
   const nextSourceTranscript = $("dTranscript") ? $("dTranscript").value : row.sourceTranscript;
   const nextNotePlan = notePlanFromDetail(row);
   const nextBuilderInput = builderInputFromDetail(row);
+  if (row.sourceTranscript !== nextSourceTranscript) nextBuilderInput.transcriptReviewed = false;
   const nextOwner = normalizeEncounterOwner($("dOwner").value, currentOwnerIdentity);
   const nextCodes = $("dCodes").value.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
   const nextDiagnoses = $("dDiagnoses").value.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
@@ -557,12 +558,12 @@ function renderNoteBuilder(row) {
     <div class="field"><label>Additional modules</label><div class="module-grid" id="dModuleGrid">${moduleOptions(notePlan.modules)}</div><div class="privacy">Condition Management covers clinical condition follow-up. Medication content appears only when addressed. CCM is excluded.</div></div>
     <div class="formgrid" style="margin-top:12px"><div class="field"><label>Assessment</label><textarea id="nbAssessment" rows="4">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan</label><textarea id="nbPlan" rows="4">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div></div>
     ${renderModuleBuilderFields(input)}
-    <label class="module-option"><input type="checkbox" id="nbTranscriptReviewed" ${input.transcriptReviewed ? "checked" : ""}><span>I reviewed the source transcription and confirm it may be used to draft this note.</span></label>
     ${warnings.length ? `<div class="notice"><b>${warnings.length} source conflict or missing-information warning${warnings.length === 1 ? "" : "s"} require provider review.</b><ul>${warnings.map((warning) => `<li>${esc(warning)}</li>`).join("")}</ul><label class="module-option"><input type="checkbox" id="nbWarningsResolved" ${warningsResolved ? "checked" : ""}><span>I reviewed these warnings and corrected or addressed them in the note.</span></label></div>` : ""}
     ${sourceEvidence.length ? `<details style="margin-top:10px"><summary>Source evidence used by the organizer</summary><ul>${sourceEvidence.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></details>` : ""}
     ${missing.length ? `<div class="notice"><b>${missing.length} required element${missing.length === 1 ? "" : "s"} still need documentation.</b><br>${missing.map(esc).join(" · ")}</div>` : ""}
     <div class="notice"><b>Process the Freed note in one action.</b> Generate the structured draft and run the documentation, coding, and clinical audit together. Review Required Changes and Coding clarification &amp; opportunities afterward. A generated draft alone is not an audited note.</div>
-    <div class="actions"><button class="btn primary" id="generateNote" ${structuring ? "disabled" : ""}>${analyzingId === row.id ? "Draft created — running full audit…" : structuring ? "Organizing source into note…" : "Process Freed note: draft + audit"}</button><button class="btn" id="rebuildNote" ${structuring ? "disabled" : ""}>Rebuild from reviewed fields</button></div>
+    <p class="privacy" id="nbTranscriptAttestation">By choosing either draft action, I confirm: I reviewed the source transcription and confirm it may be used to draft this note.</p>
+    <div class="actions"><button class="btn primary" id="generateNote" aria-describedby="nbTranscriptAttestation" ${structuring ? "disabled" : ""}>${analyzingId === row.id ? "Draft created — running full audit…" : structuring ? "Organizing source into note…" : "Confirm review and generate draft + audit"}</button><button class="btn" id="rebuildNote" aria-describedby="nbTranscriptAttestation" ${structuring ? "disabled" : ""}>Confirm review and rebuild from fields</button></div>
   </details><details style="margin-top:12px"><summary><b>Imported patient and pre-visit context</b></summary><div style="margin-top:12px">${renderEncounterContext(row)}</div></details>`;
 }
 
@@ -643,7 +644,7 @@ function renderClinicalAudit(row) {
     return `<div class="check ${check.status === "documented" || (finding?.decision && finding.decision !== "pending") ? "present" : "missing"}"><div class="mark">${check.status === "documented" || (finding?.decision && finding.decision !== "pending") ? "✓" : "!"}</div><div><b>${esc(controlledLabels[key] || key)}</b><small>${esc(status)}${check.evidence ? ` · ${esc(check.evidence)}` : ""}</small></div></div>`;
   }).join("")}</div>`).join("")}` : "";
   if (audit.status === "not_run" || !audit.rawReport) {
-    return `${processingErrors.has(row.id) ? `<div class="notice" role="alert"><b>Processing did not complete.</b> ${esc(processingErrors.get(row.id))}</div>` : ""}<div class="notice"><b>${analyzingId === row.id ? "Clinical audit is running now." : "Required Changes has not been generated yet — this is not a clean audit."}</b> Use <b>Process Freed note: draft + audit</b> for source material, or <b>Run documentation + coding + clinical audit</b> for an existing structured note. Results appear here only after the audit completes.</div>${controlledHtml}`;
+    return `${processingErrors.has(row.id) ? `<div class="notice" role="alert"><b>Processing did not complete.</b> ${esc(processingErrors.get(row.id))}</div>` : ""}<div class="notice"><b>${analyzingId === row.id ? "Clinical audit is running now." : "Required Changes has not been generated yet — this is not a clean audit."}</b> Use <b>Confirm review and generate draft + audit</b> for source material, or <b>Run documentation + coding + clinical audit</b> for an existing structured note. Results appear here only after the audit completes.</div>${controlledHtml}`;
   }
   const risk = audit.recommendedRisk ? audit.recommendedRisk.toUpperCase() : "NOT STATED";
   const suggestedCpt = audit.suggestedCodesAfterChanges?.cpt || [];
@@ -1049,7 +1050,7 @@ function wireDetail(row) {
 
   // Source-only packets and builder edits need the same save protection as notes.
   const sourceAndBuilderChanged = (event) => {
-    if (event.target.id === "dTranscript") $("nbTranscriptReviewed").checked = false;
+    if (event.target.id === "dTranscript" && row.noteBuilderInput) row.noteBuilderInput.transcriptReviewed = false;
     sync(row);
     row.providerApproved = false;
     row.charmDraftSaved = false;
@@ -1089,19 +1090,20 @@ function wireDetail(row) {
       $("dTranscript").focus();
       return;
     }
-    if (!row.noteBuilderInput.transcriptReviewed) {
-      showToast("Review the source transcription and confirm it may be used before generating the note.");
-      $("nbTranscriptReviewed").focus();
-      return;
-    }
     if (!cloudClient) {
       showToast("The protected Google Cloud note organizer is not connected. Wait for Google Cloud synced, then try again.");
       return;
     }
+    const reviewedSource = row.sourceTranscript;
+    row.noteBuilderInput.transcriptReviewed = true;
+    log(row, "Provider confirmed source transcription review when generating a draft");
     structuringId = row.id;
     render();
     try {
       const extraction = await cloudClient.structureNote(row);
+      if (row.sourceTranscript.trim() !== reviewedSource || !row.noteBuilderInput.transcriptReviewed) {
+        throw new Error("The source transcription changed during drafting. Review it and generate the draft again.");
+      }
       row.noteBuilderInput = {
         ...(extraction.noteBuilderInput || {}),
         transcriptReviewed: true,
@@ -1141,14 +1143,12 @@ function wireDetail(row) {
   };
 
   $("rebuildNote").onclick = async () => {
+    if (structuringId || analyzingId) return;
     row.notePlan = notePlanFromDetail(row);
     row.noteBuilderInput = builderInputFromDetail(row);
     row.sourceTranscript = $("dTranscript").value.trim();
-    if (!row.noteBuilderInput.transcriptReviewed) {
-      showToast("Review the source transcription before rebuilding the note.");
-      $("nbTranscriptReviewed").focus();
-      return;
-    }
+    row.noteBuilderInput.transcriptReviewed = Boolean(row.sourceTranscript);
+    if (row.noteBuilderInput.transcriptReviewed) log(row, "Provider confirmed source transcription review when rebuilding a draft");
     const result = composeReviewedNote(row);
     log(row, "Structured note draft rebuilt from provider-reviewed fields without rerunning source extraction");
     persist({ cloud: false });
@@ -1171,7 +1171,7 @@ function wireDetail(row) {
       const note = await navigator.clipboard.readText();
       if (!note.trim()) throw new Error("The clipboard is empty.");
       $("dTranscript").value = note;
-      $("nbTranscriptReviewed").checked = false;
+      if (row.noteBuilderInput) row.noteBuilderInput.transcriptReviewed = false;
       sync(row);
       row.providerApproved = false;
       row.charmDraftSaved = false;
@@ -1181,7 +1181,7 @@ function wireDetail(row) {
       log(row, "Source transcription or clinical draft pasted into the encounter packet");
       persist();
       render();
-      showToast("Source material loaded. Review it, select the note template and modules, then choose Process Freed note: draft + audit.");
+      showToast("Source material loaded. Review it, select the note template and modules, then choose Confirm review and generate draft + audit.");
     } catch (error) {
       showToast(error.message || "Clipboard access was blocked. Click in the note box and press Ctrl+V.");
     }
