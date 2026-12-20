@@ -354,6 +354,7 @@ function builderInputFromDetail(row) {
     relevantHistory: value("nbRelevantHistory", current.relevantHistory),
     ros: value("nbRos", current.ros),
     exam: value("nbExam", current.exam),
+    problemList: value("nbProblemList", current.problemList),
     assessment: value("nbAssessment", current.assessment),
     plan: value("nbPlan", current.plan),
     orders: value("nbOrders", current.orders),
@@ -362,6 +363,7 @@ function builderInputFromDetail(row) {
     returnPrecautions: value("nbReturnPrecautions", current.returnPrecautions),
     followUp: value("nbFollowUp", current.followUp),
     timeMdm: value("nbTimeMdm", current.timeMdm),
+    codingSummary: value("nbCodingSummary", current.codingSummary),
     transcriptReviewed: Boolean(current.transcriptReviewed),
     transitionalCare: {
       ...current.transitionalCare,
@@ -558,7 +560,7 @@ function renderNoteBuilder(row) {
   return `<details open><summary><b>Encounter Note Builder</b> — one primary template plus applicable modules</summary>
     <div class="formgrid" style="margin-top:12px"><div class="field"><label>Primary note template</label><select id="dPrimaryTemplate">${templateOptions(notePlan.primaryTemplate)}</select></div><div class="field"><label>AWV type, when applicable</label><select id="dAwvType"><option value="">Not applicable / select</option><option value="initial" ${notePlan.awvType === "initial" ? "selected" : ""}>Initial AWV</option><option value="subsequent" ${notePlan.awvType === "subsequent" ? "selected" : ""}>Subsequent AWV</option></select></div><div class="field"><label>Chief concern / reason</label><input id="nbChiefConcern" value="${esc(input.chiefConcern || "")}" placeholder="Patient-stated reason for visit"></div></div>
     <div class="field"><label>Additional modules</label><div class="module-grid" id="dModuleGrid">${moduleOptions(notePlan.modules)}</div><div class="privacy">Condition Management covers clinical condition follow-up. Medication content appears only when addressed. CCM is excluded.</div></div>
-    <div class="formgrid" style="margin-top:12px"><div class="field"><label>Assessment</label><textarea id="nbAssessment" rows="4">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan</label><textarea id="nbPlan" rows="4">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div></div>
+    <div class="formgrid" style="margin-top:12px"><div class="field"><label>Problem list / status</label><textarea id="nbProblemList" rows="6">${esc(input.problemList || "")}</textarea></div><div class="field"><label>Assessment (one line per condition, most complex first)</label><textarea id="nbAssessment" rows="6">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan (by condition)</label><textarea id="nbPlan" rows="8">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div><div class="field"><label>CPT codes, rationale, and ICD-10 pairings</label><textarea id="nbCodingSummary" rows="6">${esc(input.codingSummary || "")}</textarea></div></div>
     ${renderModuleBuilderFields(input)}
     ${warnings.length ? `<div class="notice"><b>${warnings.length} source conflict or missing-information warning${warnings.length === 1 ? "" : "s"} require provider review.</b><ul>${warnings.map((warning) => `<li>${esc(warning)}</li>`).join("")}</ul><label class="module-option"><input type="checkbox" id="nbWarningsResolved" ${warningsResolved ? "checked" : ""}><span>I reviewed these warnings and corrected or addressed them in the note.</span></label></div>` : ""}
     ${sourceEvidence.length ? `<details style="margin-top:10px"><summary>Source evidence used by the organizer</summary><ul>${sourceEvidence.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></details>` : ""}
