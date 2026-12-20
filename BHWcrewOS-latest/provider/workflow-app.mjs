@@ -74,6 +74,11 @@ const AUDIT_INPUTS_KEY = "bhw_provider_audit_inputs_v1";
 const ALERTS_KEY = "bhw_encounter_alert_levels_v1";
 const THEME_KEY = "bhw_provider_theme_v1";
 const PENDING_PATIENT_KEY = "bhw_pending_encounter_patient_v1";
+const CHARM_HANDOFF_KEY_PREFIX = "bhw_charm_handoff_v2_";
+const CHARM_BRIDGE_SOURCE = "bhw-charm-bridge";
+const CHARM_PAGE_SOURCE = "bhw-crewhq";
+const CHARM_BRIDGE_VERSION = "0.4.0";
+const charmBridgeRequests = new Map();
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? "").replace(/[&<>\"]/g, (character) => ({
   "&": "&amp;",
@@ -808,15 +813,77 @@ function renderOutputs(row) {
   return `${medicationNotice}${renderMedicationEpaWorkbench(row)}<div class="notice"><b>${tasks.length - completed} open task${tasks.length - completed === 1 ? "" : "s"}; ${documents.length} generated draft${documents.length === 1 ? "" : "s"}.</b> Drafts live in this encounter packet and synchronize to the protected queue. Edit them here, download when needed, and mark the work complete.</div><h4>Completion tasks</h4>${tasks.length ? tasks.map((task) => `<label class="task ${task.status === "complete" ? "done" : ""}"><input type="checkbox" class="task-toggle" data-task-id="${esc(task.id)}" ${task.status === "complete" ? "checked" : ""}><span><b>${esc(task.title)}</b><small>${esc(task.reason)} · Owner: ${esc(task.owner)} · Suggested role: ${esc(task.recommendedRole)} · Due ${new Date(task.dueAt).toLocaleString()}</small></span></label>`).join("") : '<p class="privacy">Paste or update the note to generate work tasks.</p>'}<h4>Generated documents and forms</h4>${documents.length ? documents.map((document) => `<div class="document-card"><div class="output-head"><div><b>${esc(document.title)}</b><p>${esc(document.reason)}</p></div><span class="badge ${document.status === "complete" ? "complete" : "warning"}">${esc(document.status)}</span></div><textarea class="document-content" data-document-id="${esc(document.id)}" rows="12">${esc(document.content)}</textarea><div class="actions"><button class="btn document-save" data-document-id="${esc(document.id)}">Save draft</button><button class="btn document-ready" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>${document.type === "medication_authorization" ? "Ready for MA/front desk" : "Mark ready"}</button><button class="btn primary document-complete" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>Complete</button><button class="btn document-download" data-document-id="${esc(document.id)}">Download .txt</button></div></div>`).join("") : '<p class="privacy">No generated document is required from the language detected in this note.</p>'}`;
 }
 
+function patientForEncounter(encounter) {
+  return patients.find((patient) => patient.bhwPatientId === encounter.bhwPatientId) || null;
+}
+
+// At BHW the Charm Patient Record ID is the BHW patient ID (BHW####). A Patient
+// Registry MRN, when one is stored, takes priority.
+function charmPatientIdFor(encounter) {
+  const patient = patientForEncounter(encounter);
+  return String(patient?.mrn || encounter.bhwPatientId || "").trim().toUpperCase();
+}
+
+function guidedCharmInput(encounter) {
+  const patient = patientForEncounter(encounter);
+  return {
+    ...encounter,
+    charmPatientId: charmPatientIdFor(encounter),
+    patientDateOfBirth: String(patient?.dateOfBirth || "").trim(),
+    patientDisplayName: [patient?.legalFirstName, patient?.legalLastName, patient?.nameSuffix].filter(Boolean).join(" ").trim(),
+  };
+}
+
+function requestGuidedCharmHandoff(packet) {
+  const requestId = globalThis.crypto?.randomUUID?.() || `bridge-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      charmBridgeRequests.delete(requestId);
+      reject(new Error(`The BHW Charm Bridge did not respond. Install version ${CHARM_BRIDGE_VERSION} from Bridge setup, turn it on in chrome://extensions, then reload this page.`));
+    }, 5000);
+    charmBridgeRequests.set(requestId, { resolve, reject, timer });
+    window.postMessage({ source: CHARM_PAGE_SOURCE, type: "BHW_CHARM_HANDOFF_START", requestId, packet }, location.origin);
+  });
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source !== window || event.origin !== location.origin || event.data?.source !== CHARM_BRIDGE_SOURCE) return;
+  if (event.data.type === "BHW_CHARM_HANDOFF_ACK") {
+    const pending = charmBridgeRequests.get(event.data.requestId);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    charmBridgeRequests.delete(event.data.requestId);
+    if (event.data.ok) pending.resolve(event.data);
+    else pending.reject(new Error(event.data.error || "The guided Charm handoff could not start."));
+    return;
+  }
+  if (event.data.type !== "BHW_CHARM_HANDOFF_COMPLETE") return;
+  const encounterId = String(event.data.encounterId || "").trim();
+  const handoffId = String(event.data.handoffId || "").trim();
+  const expected = storageGet(sessionStorage, `${CHARM_HANDOFF_KEY_PREFIX}${encounterId}`, "");
+  const row = rows.find((candidate) => candidate.encounterId === encounterId || candidate.id === encounterId);
+  if (!row || !row.providerApproved || !handoffId || handoffId !== expected) return;
+  row.charmDraftSaved = true;
+  row.status = WORKFLOW_STATUS.CHARM_DRAFT_SAVED;
+  log(row, "BHW Charm Bridge verified the exact encounter and unsigned draft save");
+  try { sessionStorage.removeItem(`${CHARM_HANDOFF_KEY_PREFIX}${encounterId}`); } catch { /* session storage may be unavailable */ }
+  persist();
+  render();
+  showToast("Charm confirmed the unsigned draft. It is saved, not signed, and ready for your review in Charm.");
+});
+
 function renderCharm(row) {
   const gate = canQueueCharmEntry(row);
   const openDownstream = [].concat(row.tasks || []).filter((task) => task.status !== "complete").length;
-  return `<div class="notice"><b>Supervised Charm Draft Bridge</b><br>Copy one approved packet to the no-network browser extension. It can fill detected draft text fields, but it never saves or signs the chart.</div>
+  const charmPatientId = charmPatientIdFor(row);
+  const dateOfService = String(row.dateOfService || row.completedAt || "").slice(0, 10);
+  const guidedAllowed = gate.allowed && Boolean(charmPatientId) && Boolean(dateOfService) && Boolean(String(row.provider || "").trim());
+  return `<div class="notice"><b>Send to Charm — guided, unsigned</b><br>Send the approved note and codes from here. The BHW Charm Bridge extension reuses an open Charm tab, opens the exact patient record, checks the encounter date and provider, fills the note, CPT/HCPCS and ICD-10 fields, and shows one final confirmation inside Charm. It saves the draft unsigned. Signing stays with the provider.</div>
     <div class="approval"><label><input type="checkbox" id="providerApproved" ${row.providerApproved ? "checked" : ""}> I reviewed the clinical note, diagnoses, codes, modifiers, units, and generated documents. They are approved for draft entry.</label></div>
-    <ul class="guardrails"><li>Personally match both patient and encounter before entry.</li><li>Never add unsupported findings or change clinical meaning.</li><li>The bridge never signs, prescribes, saves, submits a claim, or releases information.</li><li>Review every highlighted field in CharmHealth before saving it yourself.</li></ul>
-    <div class="actions"><button class="btn" id="copyApprovedNote" ${gate.allowed ? "" : "disabled"}>Copy approved note</button><button class="btn bronze" id="copyCharm" ${gate.allowed ? "" : "disabled"}>Copy Charm packet</button><a class="btn link" href="charm-bridge-setup.html">Bridge setup</a><button class="btn" id="markCharmSaved" ${gate.allowed ? "" : "disabled"}>Confirm Charm draft saved</button><button class="btn primary" id="closeEncounter" ${row.charmDraftSaved ? "" : "disabled"}>${openDownstream ? "Close documentation; keep tasks open" : "Close workflow"}</button>${row.charmDraftSaved ? '<span class="badge complete">Draft verified in Charm</span>' : ""}</div>
+    <ul class="guardrails"><li>Charm Patient Record ID: ${charmPatientId ? `<b>${esc(charmPatientId)}</b>` : "missing — add the BHW patient ID to this encounter"}.</li><li>The bridge also checks date of service <b>${esc(dateOfService || "missing")}</b> and provider <b>${esc(row.provider || "missing")}</b> on the Charm page.</li><li>It stops on a missing or ambiguous match and never signs, submits, prescribes, releases, or files a claim.</li><li>This page marks the draft saved only after Charm shows the save and the chart is still unsigned.</li></ul>
+    <div class="actions"><button class="btn bronze" id="startCharm" ${guidedAllowed ? "" : "disabled"}>Send to Charm &amp; prepare draft</button><button class="btn" id="copyApprovedNote" ${gate.allowed ? "" : "disabled"}>Copy approved note</button><button class="btn" id="copyCharm" ${guidedAllowed ? "" : "disabled"}>Copy packet — manual fallback</button><a class="btn link" href="charm-bridge-setup.html">Bridge setup</a><button class="btn" id="markCharmSaved" ${gate.allowed ? "" : "disabled"}>Manual save confirmation</button><button class="btn primary" id="closeEncounter" ${row.charmDraftSaved ? "" : "disabled"}>${openDownstream ? "Close documentation; keep tasks open" : "Close workflow"}</button>${row.charmDraftSaved ? '<span class="badge complete">Unsigned draft verified in Charm</span>' : ""}</div>
     ${row.charmDraftSaved && openDownstream ? `<p class="privacy">${openDownstream} downstream task${openDownstream === 1 ? " remains" : "s remain"}. Closing documentation will leave the encounter in Orders/forms pending until staff complete them.</p>` : ""}
-    ${gate.allowed ? "" : `<p class="privacy">${esc(gate.reasons.join(" "))}</p>`}`;
+    ${!gate.allowed ? `<p class="privacy">${esc(gate.reasons.join(" "))}</p>` : !guidedAllowed ? '<p class="privacy">Guided handoff needs the BHW patient ID, a date of service and a provider on this encounter.</p>' : ""}`;
 }
 
 function renderHistory(row) {
@@ -1509,18 +1576,44 @@ function wireDetail(row) {
     persist();
   };
 
-  $("copyCharm").onclick = async () => {
+  $("startCharm").onclick = async () => {
     sync(row);
-    const result = buildCharmPacket(row);
+    const result = buildCharmPacket(guidedCharmInput(row));
     if (!result.ok) {
       persist();
       render();
       showToast(result.reasons.join(" "));
       return;
     }
-    if (await copyText(JSON.stringify(result.packet, null, 2), "Approved Charm packet copied. Open the matched Charm encounter and the BHW bridge.")) {
+    const handoffId = globalThis.crypto?.randomUUID?.() || `handoff-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    result.packet.handoffId = handoffId;
+    try {
+      const bridge = await requestGuidedCharmHandoff(result.packet);
+      storageSet(sessionStorage, `${CHARM_HANDOFF_KEY_PREFIX}${result.packet.encounterId}`, handoffId);
       row.status = WORKFLOW_STATUS.APPROVED_FOR_ENTRY;
-      log(row, "Approved Charm packet copied to the supervised draft bridge");
+      log(row, "Guided exact-match Charm handoff started");
+      persist();
+      renderQueue();
+      showToast(bridge.openedCharm
+        ? "Charm opened. The bridge is locating the exact patient and encounter."
+        : "The bridge is preparing the exact patient and encounter in the open Charm tab.");
+    } catch (error) {
+      showToast(error.message || "The guided Charm handoff could not start.");
+    }
+  };
+
+  $("copyCharm").onclick = async () => {
+    sync(row);
+    const result = buildCharmPacket(guidedCharmInput(row));
+    if (!result.ok) {
+      persist();
+      render();
+      showToast(result.reasons.join(" "));
+      return;
+    }
+    if (await copyText(JSON.stringify(result.packet, null, 2), "Approved Charm packet copied for the bridge's manual fallback.")) {
+      row.status = WORKFLOW_STATUS.APPROVED_FOR_ENTRY;
+      log(row, "Approved Charm packet copied for manual bridge fallback");
       persist();
       renderQueue();
     }

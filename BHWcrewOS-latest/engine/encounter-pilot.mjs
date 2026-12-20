@@ -6,7 +6,7 @@ import {
 import { normalizeEncounterOwner } from "./staff-identity.mjs";
 
 export const PILOT_STORAGE_VERSION = 1;
-export const CHARM_PACKET_SCHEMA = "bhw-charm-draft/v1";
+export const CHARM_PACKET_SCHEMA = "bhw-charm-draft/v2";
 
 const LEVEL_RANK = Object.freeze({
   ontrack: 0,
@@ -110,15 +110,29 @@ export function alertTransition(encounter, previousLevel = "ontrack", now = new 
 
 export function buildCharmPacket(encounter = {}, now = new Date()) {
   const gate = canQueueCharmEntry(encounter);
-  if (!gate.allowed) return { ok: false, reasons: gate.reasons, packet: null };
+  const charmPatientId = cleanText(encounter.charmPatientId || encounter.mrn).toUpperCase();
+  const dateOfService = cleanText(encounter.dateOfService || encounter.completedAt).slice(0, 10);
+  const patientDisplayName = cleanText(encounter.patientDisplayName);
+  const patientDateOfBirth = cleanText(encounter.patientDateOfBirth).slice(0, 10);
+  const reasons = gate.reasons.slice();
+  if (!charmPatientId) reasons.push("The encounter needs the patient's exact Charm Patient Record ID (Patient Registry MRN or BHW patient ID) before guided handoff.");
+  if (!dateOfService) reasons.push("The encounter needs a date of service before guided handoff.");
+  if (!cleanText(encounter.provider)) reasons.push("The encounter needs a provider before guided handoff.");
+  if (reasons.length) return { ok: false, reasons, packet: null };
+  const encounterId = cleanText(encounter.encounterId || encounter.id);
   return {
     ok: true,
     reasons: [],
     packet: {
       schema: CHARM_PACKET_SCHEMA,
       approved: true,
+      handoffMode: "guided_exact_match",
       createdAt: new Date(now).toISOString(),
-      encounterId: cleanText(encounter.encounterId || encounter.id),
+      encounterId,
+      charmPatientId,
+      dateOfService,
+      patientDisplayName,
+      patientDateOfBirth,
       bhwPatientId: cleanText(encounter.bhwPatientId).toUpperCase(),
       provider: cleanText(encounter.provider),
       completedAt: cleanText(encounter.completedAt),
@@ -134,6 +148,15 @@ export function buildCharmPacket(encounter = {}, now = new Date()) {
       patientInstructions: [].concat(encounter.patientInstructions || []),
       pendingResults: [].concat(encounter.pendingResults || []),
       returnPrecautions: [].concat(encounter.returnPrecautions || []),
+      match: {
+        charmPatientId,
+        bhwPatientId: cleanText(encounter.bhwPatientId).toUpperCase(),
+        encounterId,
+        dateOfService,
+        provider: cleanText(encounter.provider),
+        patientDisplayName,
+        patientDateOfBirth,
+      },
     },
   };
 }
