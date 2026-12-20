@@ -34,9 +34,9 @@ test("TCM and condition-management fields reach their selected template sections
 // Execute the actual browser click handler and composer with a protected-client
 // double; this catches a button that formats unorganized fields without extraction.
 const app = fs.readFileSync(new URL("../provider/workflow-app.mjs", import.meta.url), "utf8");
-function harness(extract, reviewed = true) {
-  const elements = { dTranscript: { value: source, focus() {} }, nbTranscriptReviewed: { focus() {} }, generateNote: {} };
-  const row = { id: "SYNTHETIC-NOTE", note: "Existing provider draft", notePlan: { primaryTemplate: "established_office", modules: [] }, noteBuilderInput: { transcriptReviewed: reviewed }, providerApproved: true, charmDraftSaved: true };
+function harness(extract, { approved = false, writeFails = false } = {}) {
+  const elements = { dTranscript: { value: source, focus() {} }, generateNote: {} };
+  const row = { id: "SYNTHETIC-NOTE", bhwPatientId: "BHW0000", note: "Existing provider draft", notePlan: { primaryTemplate: "established_office", modules: [] }, noteBuilderInput: { transcriptReviewed: false }, providerApproved: approved, charmDraftSaved: approved };
   const messages = [];
   let calls = 0;
   let auditCalls = 0;
@@ -44,9 +44,9 @@ function harness(extract, reviewed = true) {
   const context = vm.createContext({ row, $: id => elements[id], notePlanFromDetail: r => r.notePlan, builderInputFromDetail: r => r.noteBuilderInput, cloudClient: { async structureNote(r) { calls++; return extract(r); } }, structuringId: "", render() {}, persist() {}, log() {}, showToast: message => messages.push(message), composeEncounterNote, PRIMARY_NOTE_TEMPLATES, normalizeClinicalAudit: () => ({ status: "not_run" }), WORKFLOW_STATUS: { DRAFT_RECEIVED: "draft_received" }, reports: new Map(), refreshEncounterIntelligence() {} });
   vm.runInContext(app.slice(app.indexOf("function composeReviewedNote("), app.indexOf("function wireDetail(")), context);
   Object.assign(context, {
-    analyzingId: "",
+    analyzingId: "", approvalPendingId: "",
     processingErrors: new Map(),
-    async queueEncounterSave(packet) { savedNote = packet.note; },
+    async queueEncounterSave(packet, action) { if (action === "generate" && writeFails) throw new Error("Record failed"); savedNote = packet.note; },
     async runEncounterAnalysis(packet) {
       auditCalls++;
       assert.equal(savedNote, packet.note, "The generated note is saved before analysis without Update Packet");
@@ -80,11 +80,19 @@ test("failed extraction preserves the existing note", async () => {
   assert.ok(h.messages.includes("Synthetic service failure"));
 });
 
-test("unreviewed source cannot invoke extraction", async () => {
-  const h = harness(async () => ({ noteBuilderInput: fields }), false);
+test("a signed-off packet needs explicit revocation before replacement", async () => {
+  const h = harness(async () => ({ noteBuilderInput: fields }), { approved: true });
   await h.click();
   assert.equal(h.calls(), 0);
   assert.equal(h.row.note, "Existing provider draft");
+});
+
+test("generation stops when the action could not be persisted", async () => {
+  const h = harness(async () => ({ noteBuilderInput: fields }), { writeFails: true });
+  await h.click();
+  assert.equal(h.calls(), 0);
+  assert.equal(h.auditCalls(), 0);
+  assert.ok(h.messages.includes("Record failed"));
 });
 
 test("explicitly absent source fields do not carry old generated instructions or orders forward", async () => {

@@ -124,21 +124,27 @@ export async function createEncounterCloudClient(fetchImpl = fetch) {
       });
       return body.encounter;
     },
-    async save(encounter) {
+    async save(encounter, crewDocumentationAction = "") {
       const body = await request(`/v1/encounters/${encodeURIComponent(encounter.id)}`, {
         method: "PUT",
-        body: JSON.stringify({ ...encounter, expectedUpdatedAt: encounter.updatedAt || "" }),
+        body: JSON.stringify({ ...encounter, ...(crewDocumentationAction ? { crewDocumentationAction } : {}), expectedUpdatedAt: encounter.updatedAt || "" }),
       });
       return body.encounter;
     },
-    async saveAndVerify(encounter) {
-      const saved = await this.save(encounter);
+    async saveAndVerify(encounter, crewDocumentationAction = "") {
+      const saved = await this.save(encounter, crewDocumentationAction);
       const current = await this.get(encounter.id);
       if (!current || String(current.note || "").trim() !== String(encounter.note || "").trim()) {
         throw new Error("The note write could not be verified in BHW Cloud. Your device copy is still available; refresh before trying again.");
       }
       if (saved?.updatedAt && current.updatedAt && saved.updatedAt !== current.updatedAt) {
         throw new Error("The note changed in another session before verification. Reload the current Cloud note before saving again.");
+      }
+      const eventKey = crewDocumentationAction === "confirm-review" ? "review"
+        : crewDocumentationAction ? "generation" : "";
+      if (eventKey && (!saved?.crewDocumentation?.[eventKey]?.actorId
+        || JSON.stringify(current?.crewDocumentation?.[eventKey]) !== JSON.stringify(saved.crewDocumentation[eventKey]))) {
+        throw new Error("BHW Cloud did not verify the recorded action. Refresh before trying again.");
       }
       return current;
     },

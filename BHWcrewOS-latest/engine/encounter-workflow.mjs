@@ -134,6 +134,7 @@ export function buildEncounterPacket(input = {}) {
     providerApproved: Boolean(input.providerApproved),
     charmDraftSaved: Boolean(input.charmDraftSaved),
     clinicalAudit: normalizeClinicalAudit(input.clinicalAudit),
+    crewDocumentation: input.crewDocumentation || null,
     auditTrail: Array.isArray(input.auditTrail) ? input.auditTrail.slice() : [],
   };
   packet.medicationEpaCases = buildMedicationEpaCases(packet, input.medicationEpaCases);
