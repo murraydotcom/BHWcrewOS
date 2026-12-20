@@ -46,6 +46,7 @@ export function encounterMetadata(encounter = {}) {
     providerApproved: Boolean(encounter.providerApproved),
     charmDraftSaved: Boolean(encounter.charmDraftSaved),
     auditTrail: cleanAuditTrail(encounter.auditTrail),
+    crewDocumentation: encounter.crewDocumentation || null,
   };
 }
 

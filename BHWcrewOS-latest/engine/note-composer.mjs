@@ -100,8 +100,14 @@ const list = (value) => Array.isArray(value) ? value.map(clean).filter(Boolean) 
 const lines = (values) => list(values).map((value) => `- ${value}`).join("\n");
 const reviewedValues = (snapshot, field) => (snapshot[field] || []).filter((item) => item.reviewedForNote).map((item) => item.value);
 
+// Keep the provider's line breaks so lists stay lists instead of one paragraph.
+const block = (value) => String(value ?? "").split(/\r?\n/).map((line) => line.replace(/[ \t]+$/g, ""))
+  .filter((line) => line.trim()).join("\n").trim();
+
+export const PATIENT_AGREEMENT_LINE = "Patient/Caregiver agrees with treatment plan.";
+
 function addSection(sections, title, content, { required = false, missing = [] } = {}) {
-  const text = Array.isArray(content) ? lines(content) : clean(content);
+  const text = Array.isArray(content) ? lines(content) : block(content);
   sections.push({ title, content: text, required, complete: Boolean(text) });
   if (required && !text) missing.push(title);
 }
@@ -196,16 +202,19 @@ export function composeEncounterNote(input = {}) {
     addSection(sections, "CharmEd Minds — Goals, Transfer, and Support Plan", input.charmedMinds?.goalsPlan, { required: true, missing });
   }
 
+  addSection(sections, "Problem List / Status", input.problemList, { required: true, missing });
   addSection(sections, "Assessment", input.assessment, { required: true, missing });
   addSection(sections, "Plan", input.plan, { required: true, missing });
   addSection(sections, "Orders", input.orders);
-  addSection(sections, "Referrals / Care Coordination", input.referrals);
-  addSection(sections, "Patient Instructions and Return Precautions", [...list(input.patientInstructions), ...list(input.returnPrecautions)]);
+  addSection(sections, "Referrals (Ordered / Currently Managed / Potential)", input.referrals);
+  addSection(sections, "Patient Instructions and Return Precautions", [block(input.patientInstructions), block(input.returnPrecautions)].filter(Boolean).join("\n"));
   addSection(sections, "Follow-Up", input.followUp, { required: true, missing });
+  if (block(input.plan)) sections.push({ title: "", content: PATIENT_AGREEMENT_LINE, required: false, complete: true });
   addSection(sections, "Time / Medical Decision-Making Attestation", input.timeMdm);
+  addSection(sections, "CPT Codes, Rationale, and ICD-10 Pairings", input.codingSummary);
 
   const note = [`BHW MEDICAL GROUP — ${template.label.toUpperCase()}`]
-    .concat(sections.filter((section) => section.content).map((section) => `${section.title}\n${section.content}`))
+    .concat(sections.filter((section) => section.content).map((section) => section.title ? `${section.title}\n${section.content}` : section.content))
     .join("\n\n");
   return {
     note,

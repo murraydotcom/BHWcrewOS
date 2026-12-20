@@ -122,6 +122,7 @@ let cloudSaveTimer;
 let activeTab = "clinical";
 let analyzingId = "";
 let structuringId = "";
+let approvalPendingId = "";
 const processingErrors = new Map();
 let patients = [];
 const encounterCreation = { key: "", fingerprint: "" };
@@ -162,7 +163,7 @@ function cloudFingerprint(row = {}) {
     "notePlan", "encounterSnapshot", "noteBuilderInput", "noteDraftMeta", "coverage", "medicationEpaCases",
     "payer", "note", "codes", "diagnoses", "medications", "orders", "referrals", "followUp",
     "patientInstructions", "pendingResults", "returnPrecautions", "status", "owner", "providerApproved",
-    "charmDraftSaved", "auditTrail", "tasks", "documents", "codingRecommendations", "clinicalAudit",
+    "charmDraftSaved", "auditTrail", "crewDocumentation", "tasks", "documents", "codingRecommendations", "clinicalAudit",
   ];
   return JSON.stringify(Object.fromEntries(fields.map((field) => [field, row[field]])));
 }
@@ -196,12 +197,12 @@ function setNoteSaveState(row, override = "") {
   badge.textContent = labels[state] || labels["not-saved"];
 }
 
-function queueEncounterSave(row) {
+function queueEncounterSave(row, crewDocumentationAction = "") {
   if (!cloudClient) return Promise.reject(new Error("The protected Google Cloud connection is not available."));
   const prior = cloudSaveChains.get(row.id) || Promise.resolve();
   const task = prior.catch(() => {}).then(async () => {
     const current = rows.find((candidate) => candidate.id === row.id);
-    if (!current || cloudBaselines.get(current.id) === cloudFingerprint(current)) {
+    if (!current || (!crewDocumentationAction && cloudBaselines.get(current.id) === cloudFingerprint(current))) {
       if (current) {
         cloudPendingIds.delete(current.id);
         setNoteSaveState(current);
@@ -212,7 +213,7 @@ function queueEncounterSave(row) {
     cloudPendingIds.add(current.id);
     setNoteSaveState(current);
     try {
-      const saved = await cloudClient.saveAndVerify(snapshot);
+      const saved = await cloudClient.saveAndVerify(snapshot, crewDocumentationAction);
       const latest = rows.find((candidate) => candidate.id === current.id);
       const canonical = buildEncounterPacket(saved || snapshot);
       // The API normalizes structured fields. Adopt its verified shape only
@@ -353,6 +354,7 @@ function builderInputFromDetail(row) {
     relevantHistory: value("nbRelevantHistory", current.relevantHistory),
     ros: value("nbRos", current.ros),
     exam: value("nbExam", current.exam),
+    problemList: value("nbProblemList", current.problemList),
     assessment: value("nbAssessment", current.assessment),
     plan: value("nbPlan", current.plan),
     orders: value("nbOrders", current.orders),
@@ -361,6 +363,7 @@ function builderInputFromDetail(row) {
     returnPrecautions: value("nbReturnPrecautions", current.returnPrecautions),
     followUp: value("nbFollowUp", current.followUp),
     timeMdm: value("nbTimeMdm", current.timeMdm),
+    codingSummary: value("nbCodingSummary", current.codingSummary),
     transcriptReviewed: Boolean(current.transcriptReviewed),
     transitionalCare: {
       ...current.transitionalCare,
@@ -426,7 +429,7 @@ function sync(row, { invalidateApproval = true } = {}) {
   const nextSourceTranscript = $("dTranscript") ? $("dTranscript").value : row.sourceTranscript;
   const nextNotePlan = notePlanFromDetail(row);
   const nextBuilderInput = builderInputFromDetail(row);
-  if (row.sourceTranscript !== nextSourceTranscript) nextBuilderInput.transcriptReviewed = false;
+  if (!row.providerApproved || row.sourceTranscript !== nextSourceTranscript) nextBuilderInput.transcriptReviewed = false;
   const nextOwner = normalizeEncounterOwner($("dOwner").value, currentOwnerIdentity);
   const nextCodes = $("dCodes").value.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
   const nextDiagnoses = $("dDiagnoses").value.split(/[\s,]+/).map((value) => value.trim().toUpperCase()).filter(Boolean);
@@ -458,6 +461,7 @@ function sync(row, { invalidateApproval = true } = {}) {
   if (clinicalChanged && invalidateApproval && row.providerApproved) {
     row.providerApproved = false;
     row.charmDraftSaved = false;
+    row.noteBuilderInput.transcriptReviewed = false;
     row.status = WORKFLOW_STATUS.DRAFT_RECEIVED;
     log(row, "Clinical content changed; prior provider approval was removed");
   }
@@ -548,7 +552,7 @@ function renderModuleBuilderFields(input = {}) {
 function renderNoteBuilder(row) {
   const notePlan = normalizeNotePlan(row.notePlan);
   const input = row.noteBuilderInput || {};
-  const missing = row.noteDraftMeta?.missing || [];
+  const missing = (row.noteDraftMeta?.missing || []).filter((item) => item !== "Provider review of transcription");
   const warnings = row.noteDraftMeta?.warnings || [];
   const sourceEvidence = row.noteDraftMeta?.sourceEvidence || [];
   const warningsResolved = Boolean(row.noteDraftMeta?.warningsResolved);
@@ -556,14 +560,13 @@ function renderNoteBuilder(row) {
   return `<details open><summary><b>Encounter Note Builder</b> — one primary template plus applicable modules</summary>
     <div class="formgrid" style="margin-top:12px"><div class="field"><label>Primary note template</label><select id="dPrimaryTemplate">${templateOptions(notePlan.primaryTemplate)}</select></div><div class="field"><label>AWV type, when applicable</label><select id="dAwvType"><option value="">Not applicable / select</option><option value="initial" ${notePlan.awvType === "initial" ? "selected" : ""}>Initial AWV</option><option value="subsequent" ${notePlan.awvType === "subsequent" ? "selected" : ""}>Subsequent AWV</option></select></div><div class="field"><label>Chief concern / reason</label><input id="nbChiefConcern" value="${esc(input.chiefConcern || "")}" placeholder="Patient-stated reason for visit"></div></div>
     <div class="field"><label>Additional modules</label><div class="module-grid" id="dModuleGrid">${moduleOptions(notePlan.modules)}</div><div class="privacy">Condition Management covers clinical condition follow-up. Medication content appears only when addressed. CCM is excluded.</div></div>
-    <div class="formgrid" style="margin-top:12px"><div class="field"><label>Assessment</label><textarea id="nbAssessment" rows="4">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan</label><textarea id="nbPlan" rows="4">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div></div>
+    <div class="formgrid" style="margin-top:12px"><div class="field"><label>Problem list / status</label><textarea id="nbProblemList" rows="6">${esc(input.problemList || "")}</textarea></div><div class="field"><label>Assessment (one line per condition, most complex first)</label><textarea id="nbAssessment" rows="6">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan (by condition)</label><textarea id="nbPlan" rows="8">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div><div class="field"><label>CPT codes, rationale, and ICD-10 pairings</label><textarea id="nbCodingSummary" rows="6">${esc(input.codingSummary || "")}</textarea></div></div>
     ${renderModuleBuilderFields(input)}
     ${warnings.length ? `<div class="notice"><b>${warnings.length} source conflict or missing-information warning${warnings.length === 1 ? "" : "s"} require provider review.</b><ul>${warnings.map((warning) => `<li>${esc(warning)}</li>`).join("")}</ul><label class="module-option"><input type="checkbox" id="nbWarningsResolved" ${warningsResolved ? "checked" : ""}><span>I reviewed these warnings and corrected or addressed them in the note.</span></label></div>` : ""}
     ${sourceEvidence.length ? `<details style="margin-top:10px"><summary>Source evidence used by the organizer</summary><ul>${sourceEvidence.map((item) => `<li>${esc(item)}</li>`).join("")}</ul></details>` : ""}
     ${missing.length ? `<div class="notice"><b>${missing.length} required element${missing.length === 1 ? "" : "s"} still need documentation.</b><br>${missing.map(esc).join(" · ")}</div>` : ""}
     <div class="notice"><b>Process the Freed note in one action.</b> Generate the structured draft and run the documentation, coding, and clinical audit together. Review Required Changes and Coding clarification &amp; opportunities afterward. A generated draft alone is not an audited note.</div>
-    <p class="privacy" id="nbTranscriptAttestation">If a source transcription is present, either draft action confirms: I reviewed the source transcription and confirm it may be used to draft this note.</p>
-    <div class="actions"><button class="btn primary" id="generateNote" aria-describedby="nbTranscriptAttestation" ${structuring ? "disabled" : ""}>${analyzingId === row.id ? "Draft created — running full audit…" : structuring ? "Organizing source into note…" : "Confirm review and generate draft + audit"}</button><button class="btn" id="rebuildNote" aria-describedby="nbTranscriptAttestation" ${structuring ? "disabled" : ""}>Rebuild from reviewed fields</button></div>
+    <div class="actions"><button class="btn primary" id="generateNote" ${structuring ? "disabled" : ""}>${analyzingId === row.id ? "Draft created — running full audit…" : structuring ? "Organizing source into note…" : "Generate draft + audit"}</button><button class="btn" id="rebuildNote" ${structuring ? "disabled" : ""}>Rebuild from entered fields</button></div>
   </details><details style="margin-top:12px"><summary><b>Imported patient and pre-visit context</b></summary><div style="margin-top:12px">${renderEncounterContext(row)}</div></details>`;
 }
 
@@ -620,7 +623,7 @@ function renderDetail() {
     notice.textContent = "Documentation staff: prepare the draft, run processing, and send findings to Dr. Murray. Provider decisions, warning resolution, and final clinical approval require her provider account.";
     $("detail").prepend(notice);
   }
-  if (structuringId || analyzingId) document.querySelectorAll("#detail input, #detail textarea, #detail select, #detail button").forEach((control) => { control.disabled = true; });
+  if (structuringId || analyzingId || approvalPendingId) document.querySelectorAll("#detail input, #detail textarea, #detail select, #detail button").forEach((control) => { control.disabled = true; });
   setNoteSaveState(row);
 }
 
@@ -644,7 +647,7 @@ function renderClinicalAudit(row) {
     return `<div class="check ${check.status === "documented" || (finding?.decision && finding.decision !== "pending") ? "present" : "missing"}"><div class="mark">${check.status === "documented" || (finding?.decision && finding.decision !== "pending") ? "✓" : "!"}</div><div><b>${esc(controlledLabels[key] || key)}</b><small>${esc(status)}${check.evidence ? ` · ${esc(check.evidence)}` : ""}</small></div></div>`;
   }).join("")}</div>`).join("")}` : "";
   if (audit.status === "not_run" || !audit.rawReport) {
-    return `${processingErrors.has(row.id) ? `<div class="notice" role="alert"><b>Processing did not complete.</b> ${esc(processingErrors.get(row.id))}</div>` : ""}<div class="notice"><b>${analyzingId === row.id ? "Clinical audit is running now." : "Required Changes has not been generated yet — this is not a clean audit."}</b> Use <b>Confirm review and generate draft + audit</b> for source material, or <b>Run documentation + coding + clinical audit</b> for an existing structured note. Results appear here only after the audit completes.</div>${controlledHtml}`;
+    return `${processingErrors.has(row.id) ? `<div class="notice" role="alert"><b>Processing did not complete.</b> ${esc(processingErrors.get(row.id))}</div>` : ""}<div class="notice"><b>${analyzingId === row.id ? "Clinical audit is running now." : "Required Changes has not been generated yet — this is not a clean audit."}</b> Use <b>Generate draft + audit</b> for source material, or <b>Run documentation + coding + clinical audit</b> for an existing structured note. Results appear here only after the audit completes.</div>${controlledHtml}`;
   }
   const risk = audit.recommendedRisk ? audit.recommendedRisk.toUpperCase() : "NOT STATED";
   const suggestedCpt = audit.suggestedCodesAfterChanges?.cpt || [];
@@ -808,11 +811,25 @@ function renderOutputs(row) {
   return `${medicationNotice}${renderMedicationEpaWorkbench(row)}<div class="notice"><b>${tasks.length - completed} open task${tasks.length - completed === 1 ? "" : "s"}; ${documents.length} generated draft${documents.length === 1 ? "" : "s"}.</b> Drafts live in this encounter packet and synchronize to the protected queue. Edit them here, download when needed, and mark the work complete.</div><h4>Completion tasks</h4>${tasks.length ? tasks.map((task) => `<label class="task ${task.status === "complete" ? "done" : ""}"><input type="checkbox" class="task-toggle" data-task-id="${esc(task.id)}" ${task.status === "complete" ? "checked" : ""}><span><b>${esc(task.title)}</b><small>${esc(task.reason)} · Owner: ${esc(task.owner)} · Suggested role: ${esc(task.recommendedRole)} · Due ${new Date(task.dueAt).toLocaleString()}</small></span></label>`).join("") : '<p class="privacy">Paste or update the note to generate work tasks.</p>'}<h4>Generated documents and forms</h4>${documents.length ? documents.map((document) => `<div class="document-card"><div class="output-head"><div><b>${esc(document.title)}</b><p>${esc(document.reason)}</p></div><span class="badge ${document.status === "complete" ? "complete" : "warning"}">${esc(document.status)}</span></div><textarea class="document-content" data-document-id="${esc(document.id)}" rows="12">${esc(document.content)}</textarea><div class="actions"><button class="btn document-save" data-document-id="${esc(document.id)}">Save draft</button><button class="btn document-ready" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>${document.type === "medication_authorization" ? "Ready for MA/front desk" : "Mark ready"}</button><button class="btn primary document-complete" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>Complete</button><button class="btn document-download" data-document-id="${esc(document.id)}">Download .txt</button></div></div>`).join("") : '<p class="privacy">No generated document is required from the language detected in this note.</p>'}`;
 }
 
-function renderCharm(row) {
+function charmEntryGate(row) {
   const gate = canQueueCharmEntry(row);
+  if (approvalPendingId === row.id || !row.crewDocumentation?.review?.actorId) {
+    gate.reasons.push("Save the provider’s review confirmation in BHW Cloud before Charm draft entry.");
+  }
+  const saved = JSON.parse(cloudBaselines.get(row.id) || "null");
+  const current = JSON.parse(cloudFingerprint(row));
+  const relevant = Object.keys(current).filter((key) => !["auditTrail", "status", "owner", "tasks", "charmDraftSaved"].includes(key));
+  if (!saved || relevant.some((key) => JSON.stringify(saved[key]) !== JSON.stringify(current[key]))) {
+    gate.reasons.push("Save and verify the current packet in BHW Cloud before Charm draft entry.");
+  }
+  return { allowed: gate.reasons.length === 0, reasons: gate.reasons };
+}
+
+function renderCharm(row) {
+  const gate = charmEntryGate(row);
   const openDownstream = [].concat(row.tasks || []).filter((task) => task.status !== "complete").length;
   return `<div class="notice"><b>Supervised Charm Draft Bridge</b><br>Copy one approved packet to the no-network browser extension. It can fill detected draft text fields, but it never saves or signs the chart.</div>
-    <div class="approval"><label><input type="checkbox" id="providerApproved" ${row.providerApproved ? "checked" : ""}> I reviewed the clinical note, diagnoses, codes, modifiers, units, and generated documents. They are approved for draft entry.</label></div>
+    <div class="approval"><label><input type="checkbox" id="providerApproved" ${row.providerApproved && row.crewDocumentation?.review ? "checked" : ""} ${approvalPendingId === row.id ? "disabled" : ""}> I reviewed the source transcription, if present, and the final note, diagnoses, codes, modifiers, units, and generated documents. I approve this packet for supervised Charm draft entry.</label></div>
     <ul class="guardrails"><li>Personally match both patient and encounter before entry.</li><li>Never add unsupported findings or change clinical meaning.</li><li>The bridge never signs, prescribes, saves, submits a claim, or releases information.</li><li>Review every highlighted field in CharmHealth before saving it yourself.</li></ul>
     <div class="actions"><button class="btn" id="copyApprovedNote" ${gate.allowed ? "" : "disabled"}>Copy approved note</button><button class="btn bronze" id="copyCharm" ${gate.allowed ? "" : "disabled"}>Copy Charm packet</button><a class="btn link" href="charm-bridge-setup.html">Bridge setup</a><button class="btn" id="markCharmSaved" ${gate.allowed ? "" : "disabled"}>Confirm Charm draft saved</button><button class="btn primary" id="closeEncounter" ${row.charmDraftSaved ? "" : "disabled"}>${openDownstream ? "Close documentation; keep tasks open" : "Close workflow"}</button>${row.charmDraftSaved ? '<span class="badge complete">Draft verified in Charm</span>' : ""}</div>
     ${row.charmDraftSaved && openDownstream ? `<p class="privacy">${openDownstream} downstream task${openDownstream === 1 ? " remains" : "s remain"}. Closing documentation will leave the encounter in Orders/forms pending until staff complete them.</p>` : ""}
@@ -820,7 +837,11 @@ function renderCharm(row) {
 }
 
 function renderHistory(row) {
-  return `<div class="audit">${row.auditTrail.length ? row.auditTrail.slice().reverse().map((entry) => `<div class="audit-row"><b>${esc(entry.text)}</b><div>${new Date(entry.at).toLocaleString()}</div></div>`).join("") : '<div class="privacy">No workflow activity recorded.</div>'}</div>`;
+  const formatEvent = (label, event) => event
+    ? `<div><b>${label}:</b> ${esc(event.actorName || event.actorId)} · ${esc(new Date(event.at).toLocaleString())}</div>`
+    : `<div><b>${label}:</b> Not recorded</div>`;
+  const recorded = row.crewDocumentation || {};
+  return `<div class="notice">${formatEvent("Draft generation", recorded.generation)}${formatEvent("Current provider review", recorded.review)}</div><div class="audit">${row.auditTrail.length ? row.auditTrail.slice().reverse().map((entry) => `<div class="audit-row"><b>${esc(entry.text)}</b><div>${new Date(entry.at).toLocaleString()}</div></div>`).join("") : '<div class="privacy">No workflow activity recorded.</div>'}</div>`;
 }
 
 async function clinicalAuditInputHash(row) {
@@ -926,7 +947,8 @@ function composeReviewedNote(row, metadata = {}) {
     ...row,
     ...input,
     transcript: row.sourceTranscript,
-    transcriptReviewed: Boolean(input.transcriptReviewed),
+    transcriptReviewed: false,
+    noteReviewed: false,
     notePlan: row.notePlan,
     encounterSnapshot: row.encounterSnapshot,
     orders: input.orders ?? row.orders,
@@ -1080,7 +1102,11 @@ function wireDetail(row) {
   };
 
   $("generateNote").onclick = async () => {
-    if (structuringId || analyzingId) return;
+    if (structuringId || analyzingId || approvalPendingId) return;
+    if (row.providerApproved || row.charmDraftSaved) {
+      showToast("Remove the existing approval before generating a replacement draft.");
+      return;
+    }
     processingErrors.delete(row.id);
     row.notePlan = notePlanFromDetail(row);
     row.noteBuilderInput = builderInputFromDetail(row);
@@ -1094,19 +1120,19 @@ function wireDetail(row) {
       showToast("The protected Google Cloud note organizer is not connected. Wait for Google Cloud synced, then try again.");
       return;
     }
-    const reviewedSource = row.sourceTranscript;
-    row.noteBuilderInput.transcriptReviewed = true;
-    log(row, "Provider confirmed source transcription review when generating a draft");
+    const draftSource = row.sourceTranscript;
+    row.noteBuilderInput.transcriptReviewed = false;
     structuringId = row.id;
     render();
     try {
+      await queueEncounterSave(row, "generate");
       const extraction = await cloudClient.structureNote(row);
-      if (row.sourceTranscript.trim() !== reviewedSource || !row.noteBuilderInput.transcriptReviewed) {
-        throw new Error("The source transcription changed during drafting. Review it and generate the draft again.");
+      if (row.sourceTranscript.trim() !== draftSource) {
+        throw new Error("The source transcription changed during drafting. Generate the draft again.");
       }
       row.noteBuilderInput = {
         ...(extraction.noteBuilderInput || {}),
-        transcriptReviewed: true,
+        transcriptReviewed: false,
       };
       const warnings = Array.isArray(extraction.warnings) ? extraction.warnings : [];
       const result = composeReviewedNote(row, {
@@ -1143,14 +1169,13 @@ function wireDetail(row) {
   };
 
   $("rebuildNote").onclick = async () => {
-    if (structuringId || analyzingId) return;
+    if (structuringId || analyzingId || approvalPendingId) return;
     row.notePlan = notePlanFromDetail(row);
     row.noteBuilderInput = builderInputFromDetail(row);
     row.sourceTranscript = $("dTranscript").value.trim();
-    row.noteBuilderInput.transcriptReviewed = Boolean(row.sourceTranscript);
-    if (row.noteBuilderInput.transcriptReviewed) log(row, "Provider confirmed source transcription review when rebuilding a draft");
+    row.noteBuilderInput.transcriptReviewed = false;
     const result = composeReviewedNote(row);
-    log(row, "Structured note draft rebuilt from provider-reviewed fields without rerunning source extraction");
+    log(row, "Structured note draft rebuilt from entered fields without rerunning source extraction");
     persist({ cloud: false });
     render();
     let saveWarning = "";
@@ -1162,7 +1187,7 @@ function wireDetail(row) {
     }
     const summaryMessage = result.missing.length
       ? `Draft rebuilt. ${result.missing.length} required element${result.missing.length === 1 ? "" : "s"} still need documentation.`
-      : "Draft rebuilt from the reviewed fields. Run the full clinical audit next.";
+      : "Draft rebuilt from the entered fields. Run the full clinical audit next.";
     showToast(summaryMessage + saveWarning, saveWarning ? 9000 : 6500);
   };
 
@@ -1181,7 +1206,7 @@ function wireDetail(row) {
       log(row, "Source transcription or clinical draft pasted into the encounter packet");
       persist();
       render();
-      showToast("Source material loaded. Review it, select the note template and modules, then choose Confirm review and generate draft + audit.");
+      showToast("Source material loaded. Review it, select the note template and modules, then choose Generate draft + audit.");
     } catch (error) {
       showToast(error.message || "Clipboard access was blocked. Click in the note box and press Ctrl+V.");
     }
@@ -1465,8 +1490,10 @@ function wireDetail(row) {
     };
   });
 
-  $("providerApproved").onchange = () => {
-    sync(row, { invalidateApproval: false });
+  $("providerApproved").onchange = async () => {
+    if (!documentationProvider || approvalPendingId || structuringId || analyzingId) return;
+    const wantsApproval = $("providerApproved").checked;
+    sync(row);
     const auditSummary = clinicalAuditSummary(row.clinicalAudit);
     const unresolvedSourceWarnings = (row.noteDraftMeta?.warnings || []).length && !row.noteDraftMeta?.warningsResolved;
     if ($("providerApproved").checked && unresolvedSourceWarnings) {
@@ -1481,15 +1508,40 @@ function wireDetail(row) {
     } else if ($("providerApproved").checked && (!row.note.trim() || !row.codes.length)) {
       row.providerApproved = false;
       showToast("An approved note and at least one approved CPT/HCPCS code are required.");
-    } else {
-      row.providerApproved = $("providerApproved").checked;
+    } else if (!wantsApproval) {
+      row.providerApproved = false;
+      row.noteBuilderInput.transcriptReviewed = false;
       row.charmDraftSaved = false;
-      if (row.providerApproved) {
-        row.status = WORKFLOW_STATUS.APPROVED_FOR_ENTRY;
-        log(row, "Provider approved the note and codes for supervised draft entry");
+      row.status = WORKFLOW_STATUS.READY_FOR_PROVIDER;
+      log(row, "Provider approval removed");
+    } else if (!cloudClient) {
+      showToast("Connect to BHW Cloud before confirming provider review.");
+    } else {
+      const candidate = { ...row, providerApproved: true };
+      const gate = canQueueCharmEntry(candidate);
+      if (!gate.allowed) {
+        showToast(gate.reasons.join(" "));
       } else {
-        row.status = WORKFLOW_STATUS.READY_FOR_PROVIDER;
-        log(row, "Provider approval removed");
+        approvalPendingId = row.id;
+        row.providerApproved = true;
+        row.charmDraftSaved = false;
+        row.status = WORKFLOW_STATUS.APPROVED_FOR_ENTRY;
+        render();
+        try {
+          await queueEncounterSave(row, "confirm-review");
+          showToast("Provider review saved and verified for this packet.");
+          persist({ cloud: false });
+        } catch (error) {
+          row.providerApproved = false;
+          row.noteBuilderInput.transcriptReviewed = false;
+          row.status = WORKFLOW_STATUS.READY_FOR_PROVIDER;
+          showToast(error.message || "Provider review could not be verified. Refresh before retrying.");
+          persist({ cloud: false });
+        } finally {
+          approvalPendingId = "";
+          render();
+        }
+        return;
       }
     }
     persist();
@@ -1498,7 +1550,7 @@ function wireDetail(row) {
 
   $("copyApprovedNote").onclick = async () => {
     sync(row);
-    if (!row.providerApproved) {
+    if (!charmEntryGate(row).allowed) {
       persist();
       render();
       showToast("Clinical content changed. Review and approve it again before copying.");
@@ -1511,7 +1563,8 @@ function wireDetail(row) {
 
   $("copyCharm").onclick = async () => {
     sync(row);
-    const result = buildCharmPacket(row);
+    const gate = charmEntryGate(row);
+    const result = gate.allowed ? buildCharmPacket(row) : { ok: false, reasons: gate.reasons };
     if (!result.ok) {
       persist();
       render();
@@ -1527,6 +1580,8 @@ function wireDetail(row) {
   };
 
   $("markCharmSaved").onclick = () => {
+    sync(row);
+    if (!charmEntryGate(row).allowed) { persist(); render(); return; }
     if (!confirm("Confirm that you personally reviewed the matched Charm encounter and saved the draft without signing or submitting it.")) return;
     row.charmDraftSaved = true;
     row.status = WORKFLOW_STATUS.CHARM_DRAFT_SAVED;
