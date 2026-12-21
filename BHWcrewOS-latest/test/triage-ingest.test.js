@@ -68,3 +68,80 @@ test("fallback fingerprint does not use local processing time", async () => {
     if (prior.secret === undefined) delete process.env.FRONT_DESK_INTAKE_SECRET; else process.env.FRONT_DESK_INTAKE_SECRET = prior.secret;
   }
 });
+
+test("a re-send of an already filed message counts as handled, other refusals do not", async () => {
+  const prior = {
+    url: process.env.OPERATIONS_CLOUD_API_URL,
+    secret: process.env.FRONT_DESK_INTAKE_SECRET,
+    fetch: global.fetch,
+  };
+  process.env.OPERATIONS_CLOUD_API_URL = "https://operations.example.test";
+  process.env.FRONT_DESK_INTAKE_SECRET = "synthetic-secret";
+  let reply = { status: 409, body: { ok: false, code: "idempotency_conflict", error: "Idempotency-Key was already used for different content" } };
+  global.fetch = async () => ({ ok: reply.status < 300, status: reply.status, async json() { return reply.body; } });
+  try {
+    const input = { from: "+14105550100", summary: "Synthetic inbound fax", source: "Fax", sourceRecordId: "provider-fax-synthetic-0002", sourceUrl: "https://example.test/copy-2" };
+    const dup = await createQueueEntry(input);
+    assert.equal(dup.ok, true);
+    assert.equal(dup.duplicate, true);
+
+    reply = { status: 401, body: { ok: false, code: "unauthorized", error: "valid intake authorization is required" } };
+    const refused = await createQueueEntry(input);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.status, 401);
+    assert.equal(refused.code, "unauthorized");
+  } finally {
+    global.fetch = prior.fetch;
+    if (prior.url === undefined) delete process.env.OPERATIONS_CLOUD_API_URL; else process.env.OPERATIONS_CLOUD_API_URL = prior.url;
+    if (prior.secret === undefined) delete process.env.FRONT_DESK_INTAKE_SECRET; else process.env.FRONT_DESK_INTAKE_SECRET = prior.secret;
+  }
+});
+
+test("email-ingest answers 200 for an already filed fax and 502 with no stack for a refusal", async () => {
+  const prior = {
+    url: process.env.OPERATIONS_CLOUD_API_URL,
+    secret: process.env.FRONT_DESK_INTAKE_SECRET,
+    ingest: process.env.EMAIL_INGEST_SECRET,
+    fetch: global.fetch,
+    error: console.error,
+  };
+  process.env.OPERATIONS_CLOUD_API_URL = "https://operations.example.test";
+  process.env.FRONT_DESK_INTAKE_SECRET = "synthetic-secret";
+  process.env.EMAIL_INGEST_SECRET = "synthetic-ingest";
+  const logged = [];
+  console.error = (...args) => logged.push(args.join(" "));
+  let reply = { status: 409, body: { ok: false, code: "idempotency_conflict", error: "Idempotency-Key was already used for different content" } };
+  global.fetch = async () => ({ ok: reply.status < 300, status: reply.status, async json() { return reply.body; } });
+  const { handler } = require("../netlify/functions/email-ingest");
+  const event = {
+    httpMethod: "POST",
+    headers: {},
+    queryStringParameters: {},
+    body: JSON.stringify({
+      secret: "synthetic-ingest",
+      from: "iFax <no-reply@ifaxapp.com>",
+      subject: "A new fax was just received",
+      text: "A new fax was just received From: (410) 555-0199 Pages: 2",
+      sourceRecordId: "gmail-synthetic-0003",
+      attachmentUrl: "https://example.test/copy-3",
+      attachmentName: "synthetic.pdf",
+    }),
+  };
+  try {
+    const dup = await handler(event);
+    assert.equal(dup.statusCode, 200);
+    assert.equal(JSON.parse(dup.body).duplicate, true);
+
+    reply = { status: 503, body: { ok: false, code: "intake_not_configured", error: "server intake is not configured" } };
+    const refused = await handler(event);
+    assert.equal(refused.statusCode, 502);
+    assert.match(logged.join("\n"), /"status":503/);
+    assert.doesNotMatch(logged.join("\n"), /555-0199|synthetic\.pdf/);
+  } finally {
+    global.fetch = prior.fetch;
+    console.error = prior.error;
+    for (const [k, v] of [["OPERATIONS_CLOUD_API_URL", prior.url], ["FRONT_DESK_INTAKE_SECRET", prior.secret], ["EMAIL_INGEST_SECRET", prior.ingest]]) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
+});
