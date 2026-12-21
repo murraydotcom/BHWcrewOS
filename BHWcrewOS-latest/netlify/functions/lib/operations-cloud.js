@@ -102,6 +102,7 @@ async function createFrontDeskIntake(input, { fetchImpl = fetch } = {}) {
   if (!response.ok) {
     const error = new Error(data.error || "front desk intake failed");
     error.status = response.status;
+    error.code = String(data.code || "");
     throw error;
   }
   return { ...data, idempotencyKey };

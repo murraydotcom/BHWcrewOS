@@ -121,9 +121,15 @@ exports.handler = async (event) => {
     const sourceUrl = String(body.attachmentUrl || "").trim();
     if (sourceUrl && /fax/i.test(source)) summary = `${summary} · PDF: ${body.attachmentName || "attachment"}`;
     const r = await createQueueEntry({ patientId, patientName, from, summary, source, link, sourceUrl, sourceRecordId, receivedISO: body.receivedISO || "" });
-    if (!r.ok) return { statusCode: 502, body: `operations intake error: ${r.error}` };
+    if (!r.ok) {
+      // Metadata only: never log the email, phone number or patient details.
+      console.error("email-ingest: operations intake refused", JSON.stringify({ source, status: r.status || 0, code: r.code || "" }));
+      return { statusCode: 502, body: `operations intake error: ${r.error}` };
+    }
+    if (r.duplicate) return { statusCode: 200, body: JSON.stringify({ ok: true, source, duplicate: true }) };
     return { statusCode: 200, body: JSON.stringify({ ok: true, source, matched: r.matched }) };
   } catch (e) {
+    console.error("email-ingest: unexpected error", JSON.stringify({ name: e?.name || "Error", status: e?.status || 0, code: e?.code || "" }));
     return { statusCode: 500, body: String(e) };
   }
 };

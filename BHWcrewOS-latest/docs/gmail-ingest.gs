@@ -42,21 +42,47 @@ var QUERY = 'newer_than:2d -label:' + LABEL +
   ' OR subject:"new fax" OR subject:"you received a fax" OR subject:"fax received"' +
   ' OR subject:voicemail OR subject:"missed call")';
 
+// Gmail groups every "A new fax was just received" notification into ONE
+// thread (same sender + same subject), and a thread label does not cover
+// messages that arrive later. So each new fax used to re-send every older fax
+// in that thread (and save a fresh Drive copy of each PDF). This script now
+// remembers which messages it already filed (by Gmail message ID) and skips
+// them. The list keeps 4 days of IDs, longer than the 2-day search window.
+var FILED_KEY = 'crewOS-filed-ids';
+var FILED_KEEP_MS = 4 * 24 * 60 * 60 * 1000;
+
+function loadFiled_() {
+  try { return JSON.parse(PropertiesService.getScriptProperties().getProperty(FILED_KEY) || '{}'); }
+  catch (e) { return {}; }
+}
+
+function saveFiled_(filed) {
+  var cutoff = Date.now() - FILED_KEEP_MS;
+  var kept = {};
+  for (var id in filed) { if (filed[id] >= cutoff) kept[id] = filed[id]; }
+  PropertiesService.getScriptProperties().setProperty(FILED_KEY, JSON.stringify(kept));
+}
+
 function ingestOnce() {
   var label = GmailApp.getUserLabelByName(LABEL) || GmailApp.createLabel(LABEL);
   var threads = GmailApp.search(QUERY, 0, 25);
   var seen = {};
+  var filed = loadFiled_();
+  var cutoff = Date.now() - FILED_KEEP_MS;
   for (var i = 0; i < threads.length; i++) {
     var msgs = threads[i].getMessages();
     var anyPosted = false;
     for (var j = 0; j < msgs.length; j++) {
       var m = msgs[j];
+      // Already filed in an earlier run, or older than the remembered window
+      // (those were filed before this list existed): skip, no Drive copy.
+      if (filed[m.getId()] || m.getDate().getTime() < cutoff) { anyPosted = true; continue; }
       // Dedupe within this run: iFax delivers the fax notification and a
       // forwarded copy in the same thread; both carry the same PDF, so keying
       // on the PDF name (or subject+date when there's no PDF) files it once.
       var pdfName = firstPdfName(m);
       var key = pdfName ? ('pdf:' + pdfName) : ('msg:' + m.getSubject() + '|' + m.getDate().getTime());
-      if (seen[key]) { anyPosted = true; continue; }
+      if (seen[key]) { filed[m.getId()] = Date.now(); anyPosted = true; continue; }
       var payload = {
         secret: SECRET,
         from: m.getFrom(),
@@ -75,10 +101,15 @@ function ingestOnce() {
           payload: JSON.stringify(payload),
           muteHttpExceptions: true
         });
-        // 2xx = handled (created a row OR intentionally ignored) — safe to mark.
-        if (res.getResponseCode() >= 200 && res.getResponseCode() < 300) { seen[key] = true; anyPosted = true; }
+        // 2xx = handled (created a row, already filed, OR intentionally
+        // ignored) — safe to mark.
+        var code = res.getResponseCode();
+        if (code >= 200 && code < 300) { seen[key] = true; filed[m.getId()] = Date.now(); anyPosted = true; }
+        // Status code only — never log the email itself (it can hold PHI).
+        else Logger.log('email-ingest answered ' + code + ' for message ' + m.getId());
       } catch (e) {
         // leave it unlabeled so the next run retries
+        Logger.log('email-ingest request failed for message ' + m.getId());
       }
     }
     if (anyPosted) {
@@ -86,6 +117,7 @@ function ingestOnce() {
       threads[i].markRead();
     }
   }
+  saveFiled_(filed);
 }
 
 // Name of the first PDF attachment on a message (without uploading it), used to

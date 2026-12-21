@@ -57,25 +57,38 @@ async function createQueueEntry({ patientId, patientName, from, summary, source,
   ).digest("hex");
   const displayName = String(patientName || "Unmatched sender").slice(0, 120);
   const queueSummary = ((!patientId && patientName ? `${patientName}: ` : "") + message).slice(0, 500);
-  const result = await createFrontDeskIntake({
-    submissionId: `front-desk:${fingerprint}`,
-    body: {
-      bhwPatientId: patientId || "",
-      patientMatchStatus: patientId ? "matched" : "unmatched",
-      requestType: "general",
-      priority: "routine",
-      summary: queueSummary,
-      message,
-      source: sourceSlug || "front-desk",
-      requester: {
-        displayName,
-        callbackPhone: String(from || "").slice(0, 40),
-        preferredChannel: /fax/i.test(source) ? "fax" : "phone",
+  let result;
+  try {
+    result = await createFrontDeskIntake({
+      submissionId: `front-desk:${fingerprint}`,
+      body: {
+        bhwPatientId: patientId || "",
+        patientMatchStatus: patientId ? "matched" : "unmatched",
+        requestType: "general",
+        priority: "routine",
+        summary: queueSummary,
+        message,
+        source: sourceSlug || "front-desk",
+        requester: {
+          displayName,
+          callbackPhone: String(from || "").slice(0, 40),
+          preferredChannel: /fax/i.test(source) ? "fax" : "phone",
+        },
+        routing: { targetSystem: "crewos", assignedTeam: "front-desk" },
+        sourceMetadata: { sourceRecordId: fingerprint, sourcePage: "front-desk-inbound", sourceUrl: url },
       },
-      routing: { targetSystem: "crewos", assignedTeam: "front-desk" },
-      sourceMetadata: { sourceRecordId: fingerprint, sourcePage: "front-desk-inbound", sourceUrl: url },
-    },
-  });
+    });
+  } catch (error) {
+    // The same provider message was already filed under this idempotency key.
+    // A re-send can differ only in volatile details (for example a fresh Drive
+    // copy of the fax PDF), so the queue answers 409 idempotency_conflict.
+    // The request already exists: report it as handled so the sender stops
+    // retrying instead of failing forever.
+    if (error?.status === 409 && error?.code === "idempotency_conflict") {
+      return { ok: true, duplicate: true, matched: !!patientId };
+    }
+    return { ok: false, error: String(error?.message || "front desk intake failed"), status: error?.status || 0, code: error?.code || "" };
+  }
   if (!result) return { ok: false, error: "Google Operations intake is not configured" };
   return { ok: true, matched: !!patientId };
 }
