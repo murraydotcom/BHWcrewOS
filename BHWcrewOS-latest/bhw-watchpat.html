@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive">
+<title>WatchPAT Sleep Testing · CrewHQ</title>
+<script src="/crew-provider-gate.js"></script><link rel="stylesheet" href="/assets/bhw-tokens.css"><link rel="stylesheet" href="/bhw-watchpat.css">
+</head>
+<body>
+<header class="top"><a href="/hq.html" class="brand"><img src="/assets/bhw-medical-logo.png" alt="BHW"> CrewHQ</a><a href="/bhw-requests.html">Patient Requests</a><button type="button" id="refresh">Refresh</button></header>
+<main>
+  <section class="intro"><div><h1>WatchPAT sleep testing</h1><p>Coordinate the home sleep study from clinician approval to completed follow-up.</p></div><strong class="pill">BHW0000 rehearsal only</strong></section>
+  <div class="notice" role="status"><strong>CloudPAT access pending verification.</strong> Simulate the steps using BHW0000 only. No real patient information, clinical orders, portal transmissions, claims, or notifications are permitted in this pilot.</div>
+  <p id="connection" role="status" aria-live="polite">Verifying staff access and the operations service…</p>
+  <section class="metrics" aria-label="Worklist summary"><article><span>Open cases</span><b id="open-count">—</b></article><article><span>Follow-up due</span><b id="due-count">—</b></article><article><span>Awaiting provider</span><b id="provider-count">—</b></article><article><span>Closed cases</span><b id="closed-count">—</b></article></section>
+  <div class="workspace">
+    <section class="panel" aria-labelledby="queue-title"><div class="panel-header"><div><h2 id="queue-title">Sleep testing queue</h2><p>Shared Google Operations records</p></div><button type="button" class="primary" id="create" disabled>New test case</button></div><div class="filters"><label for="filter">Show</label><select id="filter"><option value="open">Open</option><option value="due">Due / overdue</option><option value="closed">Closed</option><option value="all">All</option></select></div><div id="cases" class="case-list"><p class="empty">Waiting for connection.</p></div></section>
+    <section class="panel" aria-labelledby="case-title"><div class="panel-header"><div><h2 id="case-title">Case details</h2><p>Confirm each checkpoint independently</p></div></div><div id="case-detail" class="detail"><p class="empty">Select or create a synthetic case.</p></div></section>
+  </div>
+  <section class="panel education"><h2>Staff quick reference</h2><div class="education-grid"><article><h3>Identify &amp; review</h3><p>Flag adults with suspected OSA: habitual snoring, witnessed apneas, gasping, daytime sleepiness or unrefreshing sleep. Screeners support risk assessment, not diagnosis. The provider determines whether HSAT or an in-lab sleep study is appropriate, and documents the signed order in the clinical chart.</p></article><article><h3>Order &amp; coordinate</h3><p>After go-live, an authorized team member enters the approved order in CloudPAT. ZOLL Laboratory Services coordinates prior authorization, shipping, testing support and billing. Verify coverage status; never guarantee coverage or cost. Record confirmation only when independently observed.</p></article><article><h3>Review &amp; close</h3><p>File the interpreted report in the clinical chart, route it to the provider, document the plan and patient communication, then close the episode. Negative, inconclusive or inadequate HSAT needs a clinician-documented in-lab polysomnography plan. Significant cardiopulmonary disease or suspected central apnea requires clinical review before home testing.</p></article></div><p><a href="https://www.itamar-medical.com/professionals/watchpat-400/" target="_blank" rel="noopener noreferrer">WatchPAT brochure</a> · <a href="https://www.itamar-medical.com/watchpat-solutions/" target="_blank" rel="noopener noreferrer">ZOLL service workflow</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/" target="_blank" rel="noopener noreferrer">AASM diagnostic testing guideline</a></p></section>
+</main>
+<script type="module" src="/bhw-watchpat.mjs"></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ const GROUPS = [
   ['Patients & Follow-up', [
     ['Patient Registry','Find a patient and open their record.','/provider/patient-registry.html'],
     ['Patient Requests','Open the existing shared patient-request workflow.','/bhw-requests.html'],
+    ['WatchPAT Sleep Testing','Track home sleep testing orders and follow-up (BHW0000 pilot).','/bhw-watchpat.html'],
     ['Patient Monitor','Review check-ins and follow-up activity.','/bhw-patient-monitor-list.html'],
     ['CRISP Flow','Follow hospital and ambulatory transitions.','/provider/tcm.html'],
     ['myBHW messages','Open your authorized messaging inbox; pilot limits apply.','/bhw-portal-messages.html'],
