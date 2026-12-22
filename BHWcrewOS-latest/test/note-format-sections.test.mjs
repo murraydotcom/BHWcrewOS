@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeEncounterNote, PATIENT_AGREEMENT_LINE } from "../engine/note-composer.mjs";
+import { composeEncounterNote, PATIENT_AGREEMENT_LINE, PRIMARY_NOTE_TEMPLATES } from "../engine/note-composer.mjs";
 
 const fields = {
   bhwPatientId: "BHW0000",
@@ -26,8 +26,19 @@ test("BHW0000: note keeps list lines and orders problem list, assessment, plan, 
   assert.deepEqual([...order].sort((a, b) => a - b), order, "sections appear in the BHW order");
 });
 
-test("BHW0000: missing problem list is flagged and no agreement line appears without a plan", () => {
+test("BHW0000: missing problem list is flagged and the agreement line remains without a plan", () => {
   const { note, missing } = composeEncounterNote({ ...fields, problemList: "", plan: "" });
   assert.ok(missing.includes("Problem List / Status"));
-  assert.ok(!note.includes(PATIENT_AGREEMENT_LINE));
+  assert.ok(note.includes(PATIENT_AGREEMENT_LINE));
+});
+
+test("BHW0000: every visit template emits the requested sentence exactly once, without asserting agreement", () => {
+  for (const primaryTemplate of Object.keys(PRIMARY_NOTE_TEMPLATES)) {
+    for (const plan of ["", "Treatment discussed.", "Patient deferred deciding."]) {
+      const result = composeEncounterNote({ ...fields, plan, notePlan: { primaryTemplate } });
+      assert.equal(result.notePlan.primaryTemplate, primaryTemplate);
+      assert.equal(result.note.split("Patient/caregiver agreement with the treatment plan is not documented in the source.").length - 1, 1);
+      assert.ok(!result.note.includes("Patient/Caregiver agrees with treatment plan."));
+    }
+  }
 });
