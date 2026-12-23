@@ -50,18 +50,26 @@ test("the studio page shows the name search and the email panel", async () => {
   assert.match(html, /mountNutritionPatientFinder/);
 });
 
-test("the email panel previews first and sends only to the previewed address", () => {
-  const start = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam" });
-  assert.match(start, /data-invite-preview/);
-  assert.doesNotMatch(start, /data-invite-send/);
+test("the email panel shows the address on file and sends only to it", () => {
+  const loading = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", loading: true });
+  assert.match(loading, /Getting the email ready/);
+  assert.doesNotMatch(loading, /data-invite-send/);
   const preview = renderInvitePanel({
     patientId: "BHW9001", name: "Rivers, Sam",
-    preview: { recipient: "sam@example.test", reason: "Preview only. Nothing was sent.", pauboxPayload: { data: { message: { content: { "text/plain": "Hi,\nOpen it here: <link>" } } } } },
+    preview: { recipient: "sam@example.test", reason: "Preview only. Nothing was sent.", accessNote: "Sending also turns on this patient's mybhw.com access, so they can sign in.", pauboxPayload: { data: { message: { content: { "text/plain": "Hi,\nOpen it here: <link>" } } } } },
   });
   assert.match(preview, /To: <b>sam@example\.test<\/b>/);
   assert.match(preview, /Send to sam@example\.test/);
   assert.match(preview, /&lt;link&gt;/);
+  assert.match(preview, /turns on this patient&#39;s mybhw\.com access|turns on this patient's mybhw\.com access/);
   assert.doesNotMatch(preview, /alert-warn/);
-  const done = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", result: { recipient: "sam@example.test", invite: { expiresAt: "2026-12-15T14:00:00Z" } } });
+  const blocked = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", error: "There's no mybhw.com consent on file for this patient yet, so nothing was sent.", fix: "registry" });
+  assert.match(blocked, /href="patient-registry\.html\?patient=BHW9001"/);
+  assert.doesNotMatch(blocked, /data-invite-send/);
+  const done = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", result: { recipient: "sam@example.test", accessTurnedOn: true, invite: { expiresAt: "2026-12-15T14:00:00Z" } } });
   assert.match(done, /Sent to sam@example\.test/);
+  assert.match(done, /mybhw\.com access is on/);
+  const warned = renderInvitePanel({ patientId: "BHW9001", name: "Rivers, Sam", result: { recipient: "sam@example.test", accessTurnedOn: false, accessWarning: "The email went out, but mybhw.com access couldn't be turned on, so the link won't open yet.", fix: "registry", invite: { expiresAt: "2026-12-15T14:00:00Z" } } });
+  assert.match(warned, /alert-warn/);
+  assert.match(warned, /patient-registry\.html\?patient=BHW9001/);
 });

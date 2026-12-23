@@ -359,7 +359,7 @@ async function renderPortalAccess(bhwPatientId) {
         <span class="badge ${pilotClass}">${pilotLabel}</span>
       </div>
       <div class="formgrid">
-        ${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}
+        <div class="field">${field("dPortalStatus", "Portal access status", status, "select", PORTAL_ACCESS_STATUSES)}<div class="privacy">Patients can sign in to mybhw.com only when this is Invited or Active. Sending the questionnaire from Nutrition Plan Studio sets Invited for you.</div></div>
         ${field("dPortalChannel", "Verified invitation channel", access.preferredChannel || "email", "select", ["email", "sms"])}
         ${field("dPortalConsentStatus", "Portal consent", access.consentStatus || "", "select", ["", "current", "revoked"])}
         ${field("dPortalConsentedAt", "Original signed date and time", localDateTimeValue(access.consentedAt), "datetime-local")}
@@ -844,7 +844,9 @@ $("create").onclick = async () => {
 async function initialize() {
   try {
     client = await createPatientRegistryClient();
-    const refreshed = await refreshPatients({ force: true });
+    // A link from another page (such as the questionnaire send) can open one record.
+    const linked = String(new URLSearchParams(location.search).get("patient") || "").trim().toUpperCase();
+    const refreshed = await refreshPatients({ force: true, ...(/^BHW\d{4}$/.test(linked) ? { selectId: linked } : {}) });
     if (!refreshed) throw new Error("The protected Patient Registry could not be refreshed.");
     $("newPatient").disabled = false;
   } catch (error) {

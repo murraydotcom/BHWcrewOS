@@ -60,20 +60,33 @@ export function renderPatientMatches(matches, query) {
 
 const LINK_LENGTHS = [[24, "24 hours"], [72, "72 hours"], [168, "7 days"]];
 
-export function renderInvitePanel({ patientId, name, hours = 72, preview = null, result = null, error = "" }) {
+export function registryHref(bhwPatientId) {
+  const id = String(bhwPatientId || "").trim().toUpperCase();
+  return BHW_ID.test(id) ? `patient-registry.html?patient=${encodeURIComponent(id)}` : "patient-registry.html";
+}
+
+export function renderInvitePanel({ patientId, name, hours = 72, loading = false, preview = null, result = null, error = "", fix = "" }) {
   const lengths = LINK_LENGTHS.map(([value, text]) => `<option value="${value}"${value === hours ? " selected" : ""}>${text}</option>`).join("");
   const head = `<h3>Email the questionnaire to ${esc(name)} (${esc(patientId)})</h3>`;
+  const fixButton = fix === "registry" ? `<a class="btn btn-secondary" href="${esc(registryHref(patientId))}">Open ${esc(patientId)}'s record</a>` : "";
   if (result) {
-    return `${head}<div class="alert alert-info">Sent to ${esc(result.recipient)} through Paubox. The link works until ${esc(new Date(result.invite?.expiresAt).toLocaleString())}.</div>`;
+    const until = esc(new Date(result.invite?.expiresAt).toLocaleString());
+    const warning = result.accessWarning ? `<div class="alert alert-warn">${esc(result.accessWarning)}</div><div class="btn-row">${result.fix === "registry" ? `<a class="btn btn-secondary" href="${esc(registryHref(patientId))}">Open ${esc(patientId)}'s record</a>` : ""}</div>` : "";
+    const access = result.accessTurnedOn ? " Their mybhw.com access is on." : "";
+    return `${head}<div class="alert alert-info">Sent to ${esc(result.recipient)} through Paubox. The link works until ${until}.${access}</div>${warning}`;
   }
   const errorBox = error ? `<div class="alert alert-danger">${esc(error)}</div>` : "";
   const controls = `<label for="finder-invite-hours">Link works for</label><select id="finder-invite-hours">${lengths}</select>`;
+  const close = `<button type="button" class="btn btn-secondary" data-invite-close>Cancel</button>`;
   if (!preview) {
-    return `${head}<span class="hint">The address comes from the Patient Registry. You see the email before anything goes out.</span>${controls}${errorBox}<div class="btn-row"><button type="button" class="btn" data-invite-preview>Preview the email</button><button type="button" class="btn btn-secondary" data-invite-close>Cancel</button></div>`;
+    const waiting = loading ? `<div class="hint">Getting the email ready…</div>` : "";
+    const retry = loading ? "" : `<button type="button" class="btn" data-invite-preview>Try again</button>`;
+    return `${head}${waiting}${errorBox}<div class="btn-row">${fixButton}${retry}${close}</div>`;
   }
   const text = preview.pauboxPayload?.data?.message?.content?.["text/plain"] || "";
   const note = preview.reason && !/^Preview only/.test(preview.reason) ? `<div class="alert alert-warn">${esc(preview.reason)}</div>` : "";
-  return `${head}<div class="hint">To: <b>${esc(preview.recipient)}</b></div><pre class="finder-email">${esc(text)}</pre>${note}${controls}${errorBox}<div class="btn-row"><button type="button" class="btn" data-invite-send>Send to ${esc(preview.recipient)}</button><button type="button" class="btn btn-secondary" data-invite-close>Cancel</button></div>`;
+  const accessNote = preview.accessNote ? `<div class="hint">${esc(preview.accessNote)}</div>` : "";
+  return `${head}<div class="hint">To: <b>${esc(preview.recipient)}</b> (from the Patient Registry)</div>${accessNote}${controls}<details><summary>See the email</summary><pre class="finder-email">${esc(text)}</pre></details>${note}${errorBox}<div class="btn-row">${fixButton}<button type="button" class="btn" data-invite-send>Send to ${esc(preview.recipient)}</button>${close}</div>`;
 }
 
 async function inviteRequest(body, fetchImpl = fetch, storage = globalThis.sessionStorage) {
@@ -84,7 +97,7 @@ async function inviteRequest(body, fetchImpl = fetch, storage = globalThis.sessi
     body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `The invite service answered ${response.status}.`);
+  if (!response.ok) throw Object.assign(new Error(data.error || `The invite service answered ${response.status}.`), { fix: data.fix || "" });
   return data;
 }
 
@@ -150,8 +163,30 @@ export function mountNutritionPatientFinder({ root = document, clientFactory = c
     const emailButton = event.target.closest?.("[data-email-patient]");
     if (!emailButton) return;
     invite = { patientId: emailButton.getAttribute("data-email-patient"), name: emailButton.getAttribute("data-patient-name") || "", hours: 72 };
-    drawInvite();
+    void fetchPreview(72);
     invitePanel?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+  });
+
+  // Tapping "Email the questionnaire" gets the email ready at once, so staff
+  // see the address on file and send with one more tap.
+  async function fetchPreview(hours) {
+    if (!invite) return;
+    const patientId = invite.patientId;
+    invite = { ...invite, hours, loading: true, preview: null, error: "", fix: "" };
+    drawInvite();
+    try {
+      const preview = await inviteRequest({ action: "create", patientId, hours, send: false }, fetchImpl);
+      if (invite?.patientId !== patientId) return;
+      invite = { ...invite, loading: false, preview };
+    } catch (error) {
+      if (invite?.patientId !== patientId) return;
+      invite = { ...invite, loading: false, error: error.message || "The email couldn't be prepared.", fix: error.fix || "" };
+    }
+    drawInvite();
+  }
+
+  invitePanel?.addEventListener("change", (event) => {
+    if (invite && event.target?.id === "finder-invite-hours") void fetchPreview(chosenHours());
   });
 
   invitePanel?.addEventListener("click", async (event) => {
@@ -161,27 +196,19 @@ export function mountNutritionPatientFinder({ root = document, clientFactory = c
       drawInvite();
       return;
     }
-    const previewing = event.target.closest?.("[data-invite-preview]");
-    const sending = event.target.closest?.("[data-invite-send]");
-    if (!previewing && !sending) return;
-    const button = previewing || sending;
-    button.disabled = true;
-    const hours = chosenHours();
-    if (sending && hours !== invite.hours) {
-      invite = { ...invite, hours, preview: null, error: "The link length changed. Preview the email again before sending." };
-      drawInvite();
+    if (event.target.closest?.("[data-invite-preview]")) {
+      void fetchPreview(invite.hours || 72);
       return;
     }
+    const sending = event.target.closest?.("[data-invite-send]");
+    if (!sending || !invite.preview) return;
+    sending.disabled = true;
+    sending.textContent = "Sending…";
     try {
-      if (previewing) {
-        const preview = await inviteRequest({ action: "create", patientId: invite.patientId, hours, send: false }, fetchImpl);
-        invite = { ...invite, hours, preview, error: "" };
-      } else {
-        const result = await inviteRequest({ action: "create", patientId: invite.patientId, hours, send: true, confirmRecipient: invite.preview.recipient }, fetchImpl);
-        invite = result.sent ? { ...invite, result, error: "" } : { ...invite, preview: { ...invite.preview, reason: result.reason }, error: "" };
-      }
+      const result = await inviteRequest({ action: "create", patientId: invite.patientId, hours: invite.hours, send: true, confirmRecipient: invite.preview.recipient }, fetchImpl);
+      invite = result.sent ? { ...invite, result, error: "", fix: "" } : { ...invite, preview: { ...invite.preview, reason: result.reason }, error: "" };
     } catch (error) {
-      invite = { ...invite, error: error.message || "The invite couldn't be completed." };
+      invite = { ...invite, error: error.message || "The invite couldn't be completed.", fix: error.fix || "" };
     }
     drawInvite();
   });

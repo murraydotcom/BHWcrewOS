@@ -76,6 +76,24 @@ function registryLookup({ env, fetchImpl, authorization }) {
   };
 }
 
+// Saves a patient's mybhw.com access through the same Patient Registry function,
+// as the signed-in staff member, so the operations service's own checks apply.
+function registryAccessSaver({ env, fetchImpl, authorization }) {
+  const url = registryUrl(env);
+  if (!url || !authorization) return null;
+  return async (patientId, access) => {
+    const response = await fetchImpl(url, {
+      method: "POST",
+      headers: { Authorization: authorization, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "save-portal-access", bhwPatientId: patientId, access }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw Object.assign(new Error(String(data.error || "")), { status: response.status });
+    return data;
+  };
+}
+
 function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fetch(...args), env = process.env, connect = connectBlobs } = {}) {
   return async (event) => {
     if (event.httpMethod !== "POST") return json(405, { error: "Use POST." });
@@ -102,14 +120,15 @@ function makeHandler({ storeFactory = defaultStore, fetchImpl = (...args) => fet
       if (action === "create") {
         const authorization = event.headers?.authorization || event.headers?.Authorization || "";
         const lookupPatient = registryLookup({ env, fetchImpl, authorization });
-        return json(200, await invites.createInvite({ session, input, env, store, fetchImpl, lookupPatient }));
+        const saveAccess = registryAccessSaver({ env, fetchImpl, authorization });
+        return json(200, await invites.createInvite({ session, input, env, store, fetchImpl, lookupPatient, saveAccess }));
       }
       if (action === "revoke") return json(200, await invites.revokeInvite({ session, input, store }));
       if (action === "status") return json(200, await invites.inviteStatus({ input, store }));
       if (action === "check") return json(200, await invites.checkInvite({ input, store }));
       return json(400, { error: "Unknown action." });
     } catch (error) {
-      if (error instanceof invites.InviteError) return json(error.statusCode, { error: error.message });
+      if (error instanceof invites.InviteError) return json(error.statusCode, { error: error.message, ...(error.fix ? { fix: error.fix } : {}) });
       console.error("nutrition-invite failed", error && error.message);
       return json(500, { error: "The invite couldn't be completed." });
     }
