@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { isWatchpat } from "./watchpat-workflow.mjs";
 import { OAuth2Client } from "google-auth-library";
 import {
   applyPatientRequestAction,
@@ -380,6 +381,7 @@ export function createWorkflowService(repository, {
   }
 
   async function notifyForCurrentState(request, user, options = {}) {
+    if (isWatchpat(request)) return { status: "suppressed", reason: "watchpat-synthetic-only" };
     return dispatchRule(request, await ruleFor(request), user, options);
   }
 
@@ -401,6 +403,7 @@ export function createWorkflowService(repository, {
   }
 
   async function syncChat(request, user, { skipApi = false } = {}) {
+    if (isWatchpat(request)) return { status: "suppressed", reason: "watchpat-synthetic-only" };
     if (skipApi) {
       await recordChatAttempt(request, user, "sent", "interaction-response", { providerMessageId: request.chatMessageName || "" });
       return { status: "sent", reason: "interaction-response" };
@@ -660,6 +663,7 @@ export function createWorkflowService(repository, {
     const request = await repository.getPatientRequest(requestId);
     if (!request) throw Object.assign(new Error("request was not found"), { status: 404 });
     if (!canActOnRequest(request, user)) throw Object.assign(new Error("role is not authorized for this service line"), { status: 403 });
+    if (isWatchpat(request)) throw Object.assign(new Error("Messaging is disabled for WatchPAT rehearsal"), { status: 403 });
     const message = sanitizeManualSms(input.message || input.text, { noPhiAttestation: input.noPhiAttestation });
     const idempotencyKey = cleanText(input.idempotencyKey, 160);
     if (!idempotencyKey) throw Object.assign(new Error("idempotency key is required"), { status: 400 });
@@ -954,6 +958,7 @@ export function createWorkflowService(repository, {
 
   async function createTeamNote(requestId, input, user = {}) {
     const patientRequest = await requireReadableRequest(requestId, user);
+    if (isWatchpat(patientRequest)) throw Object.assign(new Error("Use structured WatchPAT rehearsal checkpoints instead of notes"), { status: 403 });
     if (typeof repository.createRequestTeamNote !== "function") {
       throw Object.assign(new Error("team notes are not configured"), { status: 503 });
     }
@@ -1000,6 +1005,8 @@ export function createWorkflowService(repository, {
     async listRequests(filters, user) {
       const rows = await repository.listPatientRequests(filters, user);
       return decorateTeamNoteIndicators(rows
+        // Pilot work must not inflate the ordinary live staff queue or its counts.
+        .filter((request) => !isWatchpat(request) || (filters.source === 'watchpat' && request.bhwPatientId === 'BHW0000'))
         .filter((request) => canViewRequest(request, user))
         .map((request) => ({ ...request, canAct: canActOnRequest(request, user) })), user);
     },

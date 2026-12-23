@@ -79,6 +79,10 @@ export async function createOperationsCloudClient(fetchImpl = fetch) {
       return request(`/v1/staff-chat/${path}`, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
     },
     get currentRole() { return currentRole; },
+    async watchpatContract() { return request("/v1/watchpat/contract"); },
+    async createWatchpatCase(id) {
+      return request("/v1/patient-requests", { method: "POST", body: JSON.stringify({ id, requestType: "watchpat", source: "watchpat", bhwPatientId: "BHW0000" }) });
+    },
     async patientRequestCapabilities() {
       const body = await request("/v1/contracts/communication-foundation");
       return Array.isArray(body.patientRequestActions) ? body.patientRequestActions : [];
