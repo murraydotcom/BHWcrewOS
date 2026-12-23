@@ -34,6 +34,7 @@ import {
   serializeQueue,
 } from "../engine/encounter-pilot.mjs";
 import { createEncounterCloudClient } from "./cloud-queue.mjs";
+import { showCrewToast } from "../shared/crew-toast.mjs";
 import {
   controlledMedicationReviews,
   normalizeMedication,
@@ -115,7 +116,6 @@ let rows = parseQueue(storageGet(localStorage, QUEUE_KEY, ""), sessionClinical);
 let selected = rows[0]?.id || null;
 let filter = "open";
 const reports = new Map();
-let toastTimer;
 let cloudClient = null;
 let cloudState = "connecting";
 let cloudSaveTimer;
@@ -308,11 +308,7 @@ function setCloudState(state) {
 }
 
 function showToast(message, duration = 6500) {
-  const toast = $("toast");
-  toast.textContent = message;
-  toast.classList.add("on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("on"), duration);
+  showCrewToast($("toast"), message, duration);
 }
 
 async function copyText(text, successMessage) {

@@ -22,6 +22,7 @@ import {
   parseInsuranceReport,
   prepareInsuranceUpdates,
 } from "./patient-insurance-import.mjs";
+import { showCrewToast } from "../shared/crew-toast.mjs";
 
 const THEME_KEY = "bhw_provider_theme_v1";
 const PENDING_PATIENT_KEY = "bhw_pending_encounter_patient_v1";
@@ -43,7 +44,6 @@ const PROOF_PREVIEW_PATIENT = {
 let client = null;
 let patients = [];
 let selectedId = "";
-let toastTimer;
 let registryFormDirty = false;
 let registryRefreshPromise = null;
 let registryLoaded = false;
@@ -51,10 +51,7 @@ let insuranceImportPlan = null;
 let insuranceImportRunning = false;
 
 function showToast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 6500);
+  showCrewToast($("toast"), message);
 }
 
 function field(id, label, value = "", type = "text", options = []) {
