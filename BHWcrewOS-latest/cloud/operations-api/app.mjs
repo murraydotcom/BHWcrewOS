@@ -25,6 +25,7 @@ import {
   sanitizePatientIdentity,
 } from "./patient-identity.mjs";
 import { assertGuardianLinkId, guardianLinkForStaff } from "./guardian-links.mjs";
+import { createHealthCoreRelay } from "./health-core-relay.mjs";
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_BULK_BODY_BYTES = 2 * 1024 * 1024;
@@ -202,8 +203,10 @@ export function createOperationsApp({
   idFactory,
   blueprintTasks = null,
   checkinOutreach = null,
+  healthCoreRelay = null,
 } = {}) {
   if (!repository) throw new Error("repository is required");
+  const relayHealthCore = healthCoreRelay || createHealthCoreRelay({ environment });
   const blueprintTaskHandler = createBlueprintTaskHandler({ ...blueprintTasks, environment, now });
 
   return async function operationsApp(request) {
@@ -505,6 +508,9 @@ export function createOperationsApp({
           { sub: `integration:${actor.id}`, name: "Front Desk OS", role: "front-desk", source: "front-desk-os" },
         )) }, cors);
       }
+
+      const relayed = await relayHealthCore(request, url);
+      if (relayed) return new Response(relayed.body, { status: relayed.status, headers: { ...cors, ...Object.fromEntries(relayed.headers) } });
 
       if (url.pathname === "/v1/patient-identity/resolve" && request.method === "POST") {
         patientIdentityActor(request, environment);

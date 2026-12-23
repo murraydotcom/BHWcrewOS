@@ -53,6 +53,7 @@ HR data.
 | `CARE_CONNECT_INTAKE_SECRET` | Shared only with the Care Connect server/bridge |
 | `CARE_CONNECT_PATIENT_IDENTITY_SECRET` | Separate Care Connect credential for verified-contact patient matching |
 | `PATIENT_PORTAL_PILOT_ENABLED` | Organization kill switch for real-patient identity resolution; defaults to disabled |
+| `HEALTH_CORE_RELAY_URL` | Optional Health Core address (https). When set, mybhw.com's nutrition questionnaire is relayed to Health Core with this service's Google identity; this service account needs `roles/run.invoker` on Health Core. Off when unset |
 | `CARE_CONNECT_CLIENT_ID` | Optional; defaults to `care-connect` |
 | `FRONT_DESK_INTAKE_SECRET` | Server-only secret used by the Front Desk referral bridge |
 | `FRONT_DESK_CLIENT_ID` | Optional; defaults to `front-desk-os` |
