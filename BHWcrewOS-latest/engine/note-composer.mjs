@@ -104,7 +104,7 @@ const reviewedValues = (snapshot, field) => (snapshot[field] || []).filter((item
 const block = (value) => String(value ?? "").split(/\r?\n/).map((line) => line.replace(/[ \t]+$/g, ""))
   .filter((line) => line.trim()).join("\n").trim();
 
-export const PATIENT_AGREEMENT_LINE = "Patient/Caregiver agrees with treatment plan.";
+export const PATIENT_AGREEMENT_LINE = "Patient/caregiver agreement with the treatment plan is not documented in the source.";
 
 function addSection(sections, title, content, { required = false, missing = [] } = {}) {
   const text = Array.isArray(content) ? lines(content) : block(content);
@@ -209,7 +209,8 @@ export function composeEncounterNote(input = {}) {
   addSection(sections, "Referrals (Ordered / Currently Managed / Potential)", input.referrals);
   addSection(sections, "Patient Instructions and Return Precautions", [block(input.patientInstructions), block(input.returnPrecautions)].filter(Boolean).join("\n"));
   addSection(sections, "Follow-Up", input.followUp, { required: true, missing });
-  if (block(input.plan)) sections.push({ title: "", content: PATIENT_AGREEMENT_LINE, required: false, complete: true });
+  // Keep the agreement statement even when Plan is empty. The presence of a plan is not evidence of agreement.
+  sections.push({ title: "", content: PATIENT_AGREEMENT_LINE, required: false, complete: true });
   addSection(sections, "Time / Medical Decision-Making Attestation", input.timeMdm);
   addSection(sections, "CPT Codes, Rationale, and ICD-10 Pairings", input.codingSummary);
 
