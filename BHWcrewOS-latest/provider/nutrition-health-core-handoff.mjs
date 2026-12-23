@@ -1,7 +1,23 @@
 const SYNTHETIC_CLINICAL_MAP_PATIENT_ID = "BHW0000";
 const TRUSTED_BHW_DOMAIN = /(^|\.)bhwmedical\.org$/i;
 const TRUSTED_CLOUD_RUN_DOMAIN = /(^|\.)a\.run\.app$/i;
+const REAL_PATIENT_ID = /^BHW\d{4}$/;
 const clean = (value, maximum = 300) => String(value ?? "").trim().slice(0, maximum);
+
+// Where the Nutrition button sends staff. BHW0000 always opens Health Core.
+// A real patient opens Health Core only when the review switch is on (meta
+// bhw-nutrition-review-real-patients = "true") and the ID is exactly BHW####.
+// Health Core then checks the patient's identity itself and stops on a mismatch.
+export function nutritionHandoffTarget({ origin, patientId, realPatientsEnabled = false }) {
+  const id = clean(patientId, 80).toUpperCase();
+  if (id === SYNTHETIC_CLINICAL_MAP_PATIENT_ID) {
+    return { href: `${origin}/nutrition-intelligence.html?patient=${SYNTHETIC_CLINICAL_MAP_PATIENT_ID}`, mode: "synthetic", patientId: id };
+  }
+  if (realPatientsEnabled === true && REAL_PATIENT_ID.test(id)) {
+    return { href: `${origin}/nutrition-intelligence.html?patient=${encodeURIComponent(id)}`, mode: "real", patientId: id };
+  }
+  return { href: "patient-registry.html", mode: "restricted", patientId: "" };
+}
 
 function validateHealthCoreOrigin(value) {
   let url;
@@ -18,10 +34,27 @@ function validateHealthCoreOrigin(value) {
   return url.origin;
 }
 
-function replaceWithHandoff({ href, patientId }) {
+function replaceWithHandoff({ href, patientId, mode = "" }) {
   const content = document.querySelector(".nutrition-content");
   if (!content) return;
   const synthetic = patientId === SYNTHETIC_CLINICAL_MAP_PATIENT_ID;
+  if (mode === "real") {
+    content.innerHTML = `<section class="nutrition-hero">
+    <div>
+      <span class="eyebrow">Authoritative clinical destination</span>
+      <h1>Review this patient's nutrition answers in Health Core</h1>
+      <p>Patient-reported answers stay in Health Core for clinician review. They enter the draft only when a clinician fills blank answers, and reach Patient 360 and the Health Blueprint only after approval and publishing.</p>
+    </div>
+    <div class="nutrition-identity" data-state="restricted">
+      <span>Patient</span>
+      <b>Identity is checked in Health Core</b>
+      <strong>${patientId}</strong>
+      <small>Health Core confirms this BHW number against the patient record before showing any answers.</small>
+      <a class="btn primary" href="${href}">Open Health Core Nutrition Intelligence</a>
+    </div>
+  </section>`;
+    return;
+  }
   content.innerHTML = `<section class="nutrition-hero">
     <div>
       <span class="eyebrow">Authoritative clinical destination</span>
@@ -53,10 +86,10 @@ export function bootstrapNutritionHealthCoreHandoff() {
     replaceWithHandoff({ href: "patient-registry.html", patientId: "" });
     return;
   }
-  const href = patientId === SYNTHETIC_CLINICAL_MAP_PATIENT_ID
-    ? `${origin}/nutrition-intelligence.html?patient=${SYNTHETIC_CLINICAL_MAP_PATIENT_ID}`
-    : "patient-registry.html";
-  replaceWithHandoff({ href, patientId });
+  const realPatientsEnabled = String(document.querySelector('meta[name="bhw-nutrition-review-real-patients"]')?.content || "")
+    .trim().toLowerCase() === "true";
+  const target = nutritionHandoffTarget({ origin, patientId, realPatientsEnabled });
+  replaceWithHandoff({ href: target.href, patientId: target.patientId, mode: target.mode });
   document.getElementById("connection-status")?.replaceChildren("Health Core is the clinical owner");
   for (const id of ["refresh", "print"]) {
     const control = document.getElementById(id);
