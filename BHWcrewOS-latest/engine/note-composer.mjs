@@ -1,3 +1,5 @@
+import { documentsPlanAgreement } from "./source-agreement.mjs";
+
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 export const PRIMARY_NOTE_TEMPLATES = Object.freeze({
@@ -105,6 +107,14 @@ const block = (value) => String(value ?? "").split(/\r?\n/).map((line) => line.r
   .filter((line) => line.trim()).join("\n").trim();
 
 export const PATIENT_AGREEMENT_LINE = "Patient/Caregiver agrees with treatment plan.";
+export const PATIENT_AGREEMENT_UNDOCUMENTED = "Patient/caregiver agreement with the treatment plan is not documented in the source.";
+
+// The agreement line is a statement about the patient, so it follows the source.
+// A provider who adds the agreement to the Plan field has documented it there.
+function agreementLine(source, plan) {
+  if (documentsPlanAgreement(plan)) return "";
+  return documentsPlanAgreement(source) ? PATIENT_AGREEMENT_LINE : PATIENT_AGREEMENT_UNDOCUMENTED;
+}
 
 function addSection(sections, title, content, { required = false, missing = [] } = {}) {
   const text = Array.isArray(content) ? lines(content) : block(content);
@@ -202,6 +212,16 @@ export function composeEncounterNote(input = {}) {
     addSection(sections, "CharmEd Minds — Goals, Transfer, and Support Plan", input.charmedMinds?.goalsPlan, { required: true, missing });
   }
 
+  // These hold facts, not a service. When their template or module is not selected,
+  // print them anyway: a recorded vital sign or screening must not vanish.
+  if (plan.primaryTemplate !== "annual_wellness") {
+    addSection(sections, "Vital Signs and Measurements", input.awv?.measurements);
+    addSection(sections, "Cognitive Assessment", input.awv?.cognition);
+    addSection(sections, "Functional Ability and Safety", input.awv?.functionSafety);
+  }
+  if (!plan.modules.includes("preventive_care")) addSection(sections, "Screening Results", input.preventiveCare?.screenings);
+  if (!plan.modules.includes("behavioral_health")) addSection(sections, "Safety / Risk Assessment", input.behavioralHealth?.risk);
+
   addSection(sections, "Problem List / Status", input.problemList, { required: true, missing });
   addSection(sections, "Assessment", input.assessment, { required: true, missing });
   addSection(sections, "Plan", input.plan, { required: true, missing });
@@ -209,7 +229,8 @@ export function composeEncounterNote(input = {}) {
   addSection(sections, "Referrals (Ordered / Currently Managed / Potential)", input.referrals);
   addSection(sections, "Patient Instructions and Return Precautions", [block(input.patientInstructions), block(input.returnPrecautions)].filter(Boolean).join("\n"));
   addSection(sections, "Follow-Up", input.followUp, { required: true, missing });
-  if (block(input.plan)) sections.push({ title: "", content: PATIENT_AGREEMENT_LINE, required: false, complete: true });
+  const agreement = agreementLine(input.transcript, input.plan);
+  if (agreement) sections.push({ title: "", content: agreement, required: false, complete: true });
   addSection(sections, "Time / Medical Decision-Making Attestation", input.timeMdm);
   addSection(sections, "CPT Codes, Rationale, and ICD-10 Pairings", input.codingSummary);
 
