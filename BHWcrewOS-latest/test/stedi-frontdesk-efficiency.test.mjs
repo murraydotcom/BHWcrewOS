@@ -19,3 +19,14 @@ test('patient changes during a request discard its display and do not reuse anot
   let calls=0;const ui=harness(async()=>{calls++;ui.context.window.lastPatient={ctl:'BHW0998',payer:'Medicare'};return Response.json({active:true});});
   await ui.run();assert.equal(calls,1);assert.match(ui.get('verify-result').textContent,/Patient or service date changed/);
 });
+test('a Medicare Advantage plan is named first, so staff do not bill Original Medicare',async()=>{
+  const ui=harness(async()=>Response.json({active:true,planType:'Medicare Advantage',advantagePlan:'Synthetic Dual Plan',awvStatus:'Unknown',checkedAt:'2026-11-17T15:00:00Z'}));
+  await ui.run();const text=ui.get('verify-result').textContent;
+  assert.match(text,/^Medicare Advantage: Synthetic Dual Plan\. Bill this plan, not Original Medicare/);
+  ui.get('verify-kind').value='wellness';ui.get('verify-kind').handlers.change();
+  assert.match(ui.get('verify-result').textContent,/^Medicare Advantage: Synthetic Dual Plan/);
+});
+test('Original Medicare shows no Advantage message',async()=>{
+  const ui=harness(async()=>Response.json({active:true,planType:'Unknown',advantagePlan:'',checkedAt:'2026-11-17T15:00:00Z'}));
+  await ui.run();assert.doesNotMatch(ui.get('verify-result').textContent,/Advantage/);
+});

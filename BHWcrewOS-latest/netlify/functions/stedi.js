@@ -383,6 +383,8 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
   return {
     ok: true,
     active: parsed.active,
+    planType: parsed.planType,
+    advantagePlan: parsed.maName,
     awvStatus: awvStatus(parsed),
     awvNext: parsed.awvNext,
     awvLast: parsed.awvLast,
