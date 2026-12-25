@@ -64,6 +64,8 @@ async function saveCheck(record, result, session) {
     return { check: saved.check, note: "" };
   } catch (error) {
     console.log(`[insurance-check] not-saved status=${error.status || 0}`);
+    // The Cloud API answers this until its version with saved checks is running.
+    if (error.status === 404 && error.message === "not found") return { check: null, note: "Saving isn't turned on yet, so please write this result in the patient's chart." };
     return { check: null, note: error.status === 409 ? error.message : "Shown here, but not saved to the patient's record. Tell Amaris if this keeps happening." };
   } finally { clearTimeout(timer); }
 }

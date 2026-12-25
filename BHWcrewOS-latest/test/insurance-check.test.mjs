@@ -58,6 +58,8 @@ test("a check for a coming visit sends the wellness dates to Care Management and
 test("a paid answer is still shown when saving fails, and says it wasn't saved", async () => {
   const down = load({ answers: { CMS: active() }, saving: () => { throw Object.assign(new Error("secret detail"), { status: 500 }); } }), r = await down.post({ patientId: "BHW0999" });
   assert.equal(r.state, "active"); assert.equal(r.saved.check, null); assert.match(r.saved.note, /not saved/); assert.doesNotMatch(r.saved.note, /secret/);
+  const early = load({ answers: { CMS: active() }, saving: () => { throw Object.assign(new Error("not found"), { status: 404 }); } }), before = await early.post({ patientId: "BHW0999" });
+  assert.equal(before.state, "active"); assert.match(before.saved.note, /^Saving isn't turned on yet/); assert.ok(early.cloud.some((c) => c.path === "/v1/panel/profiles"), "wellness dates still go to Care Management");
   const silent = load({ patients: [{ ...base, medicareMbi: "", coverageRecords: [] }] }), none = await silent.post({ patientId: "BHW0999" });
   assert.match(none.saved.note, /No insurer answered/); assert.equal(silent.cloud.length, 0);
 });
@@ -71,6 +73,7 @@ test("saved checks: staff only, right shapes, and server faults stay plain", asy
   for (const body of [{ action: "list", patientId: "BHW0000" }, { action: "pdf", checkId: "../patients" }, { action: "decide", checkId: id, answer: "delete" }, { action: "other", checkId: id }]) assert.equal((await ok(body)).code, 400);
   assert.equal(calls.length, 4); assert.equal((await make(null, () => ({}))({ action: "list", patientId: "BHW0999" })).code, 401);
   const broken = await make({ staffId: "s" }, () => { throw Object.assign(new Error("internal"), { status: 500 }); })({ action: "list", patientId: "BHW0999" }); assert.equal(broken.code, 502); assert.doesNotMatch(broken.error, /internal/);
+  const early = await make({ staffId: "s" }, () => { throw Object.assign(new Error("not found"), { status: 404 }); })({ action: "list", patientId: "BHW0999" }); assert.match(early.error, /^Saving isn't turned on yet/);
 });
 
 test("an answer about someone else is not saved to this patient's tracker", async () => {

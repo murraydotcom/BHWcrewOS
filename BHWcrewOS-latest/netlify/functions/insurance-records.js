@@ -44,6 +44,8 @@ exports.handler = async (event) => {
     }
     return json(400, { error: "Unknown action" });
   } catch (error) {
+    // The Cloud API answers this until its version with saved checks is running.
+    if (error.status === 404 && error.message === "not found") return json(503, { error: "Saving isn't turned on yet, so there are no past checks to show." });
     const known = error.status >= 400 && error.status < 500 && error.status !== 401;
     return json(known ? error.status : 502, { error: known ? error.message : "Saved checks aren't available right now. Try again in a few minutes." });
   }
