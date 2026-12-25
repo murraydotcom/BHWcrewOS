@@ -176,11 +176,11 @@ textarea{resize:vertical;min-height:60px;line-height:1.5}
 
       <div class="prefill">
         <label>Smart prefill — paste a note or the request</label>
-        <textarea id="noteText" placeholder="Paste a progress note, records request, or referral here. 'Local scan' extracts ICD-10 codes and dates in your browser. 'AI read' (once connected) sends it to OpenAI server-side for a fuller prefill."></textarea>
+        <textarea id="noteText" placeholder="Paste a progress note, records request, or referral here. 'Local scan' extracts ICD-10 codes and dates in your browser. 'AI read' (once connected) sends it to the AI reader for a fuller prefill."></textarea>
         <div class="row">
           <button class="btn sm" id="aiBtn">AI read note</button>
           <button class="btn ghost2 sm" id="prefillBtn">Local scan</button>
-          <span class="pill-note" id="prefillNote">Local scan stays offline. AI read needs a connected session + OpenAI key.</span>
+          <span class="pill-note" id="prefillNote">Local scan stays offline. AI read needs a connected session.</span>
         </div>
       </div>
 

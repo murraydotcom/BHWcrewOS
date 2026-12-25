@@ -84,7 +84,7 @@ function cloudToken(actor = {}) {
   return `${payload}.${signature}`;
 }
 
-async function cloudRequest(path, { actor, method = "GET", body } = {}) {
+async function cloudRequest(path, { actor, method = "GET", body, signal } = {}) {
   const base = apiBase();
   if (!base) throw new Error("RCM_CLOUD_API_URL is not configured");
   const response = await fetch(`${base}${path}`, {
@@ -94,6 +94,7 @@ async function cloudRequest(path, { actor, method = "GET", body } = {}) {
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
+    ...(signal ? { signal } : {}),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
