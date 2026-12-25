@@ -776,14 +776,14 @@ function renderSaved(d,message){
   box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p><b>Saved to the patient’s record.</b> ${esc(c.reason.label)}. <button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button></p>
     ${(f.changes||[]).length&&!c.decision?`<p><b>${open?'Does the card match this?':'Different from the file:'}</b></p><ul>${f.changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
     ${open?`<button type="button" class="btn" data-ins-answer="apply">Yes, update the file</button><button type="button" class="btn quiet" data-ins-answer="keep">No, keep the file</button>`:''}
-    ${note?`<p>${esc(note)}</p>`:''}${c.hasDetails?`<details class="ins-all" data-ins-all="${esc(c.id)}"><summary>Everything the insurer returned</summary><div role="status" aria-live="polite"></div></details>`:''}<p class="when" id="ins-saved-note">${esc(message||'')}</p></div>`;
+    ${note?`<p>${esc(note)}</p>`:''}${c.hasDetails?`<details class="ins-all" data-ins-all="${esc(c.id)}"><summary>What the insurer returned</summary><div role="status" aria-live="polite"></div></details>`:''}<p class="when" id="ins-saved-note">${esc(message||'')}</p></div>`;
 }
 /* Copays, limits, authorization, screenings, contacts: whatever each insurer sent. */
 const everythingHtml=insurers=>insurers.map(x=>`<h4>${esc(x.payer)}</h4>${x.note?`<p class="when">${esc(x.note)}</p>`:''}${x.sections.map(s=>`<details><summary>${esc(s.title)}</summary><dl>${s.rows.map(r=>`<dt>${esc(r.label)}</dt><dd>${[r.value&&`<b>${esc(r.value)}</b>`,[r.services.join(', '),...r.lines].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')||'Listed'}</dd>`).join('')}</dl></details>`).join('')||'<p class="when">The answer held no details.</p>'}`).join('');
 async function openEverything(panel){
   const box=panel.querySelector('div');if(!panel.open||panel.dataset.loaded)return;
   panel.dataset.loaded='1';box.innerHTML='<p class="when">Loading…</p>';
-  try{box.innerHTML=everythingHtml((await insuranceRecords({action:'details',checkId:panel.dataset.insAll})).insurers||[]);}
+  try{const d=await insuranceRecords({action:'details',checkId:panel.dataset.insAll});box.innerHTML=everythingHtml(d.insurers||[])+(d.note?`<p class="when">${esc(d.note)}</p>`:'');}
   catch(e){delete panel.dataset.loaded;box.innerHTML=`<p class="when">${esc(String(e.message||e).slice(0,200))} Close this and open it again to retry.</p>`;}
 }
 async function checkInsurance(){

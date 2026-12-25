@@ -3,11 +3,12 @@
 // POST (signed-in CrewHQ staff only; nothing here contacts an insurer)
 //   { action:"list", patientId }           saved checks, newest first
 //   { action:"pdf", checkId }              one check's PDF as base64
-//   { action:"details", checkId }          everything each insurer returned, in plain words
+//   { action:"details", checkId }          what each insurer returned, in plain words
 //   { action:"decide", checkId, answer }   "apply" puts the plans on the patient's
 //                                          file; "keep" leaves the file as it is
 // The records live beside the Patient Registry in the RCM Cloud API, which applies
-// the rules on who may confirm and when.
+// the rules on who may confirm and when. It also decides who reads hospice and
+// inpatient psychiatric details (providers only), from the signed staff title.
 
 const { getSession, json } = require("./_lib");
 const { cloudRequest } = require("./lib/cloud-patients");
@@ -33,8 +34,8 @@ exports.handler = async (event) => {
       return json(200, { name, base64 });
     }
     if (body.action === "details") {
-      const { insurers } = await cloudRequest(`/v1/insurance-checks/${body.checkId}/details`, { actor: session });
-      return json(200, { insurers });
+      const { insurers, note } = await cloudRequest(`/v1/insurance-checks/${body.checkId}/details`, { actor: session });
+      return json(200, { insurers, note });
     }
     if (body.action === "decide") {
       if (!["apply", "keep"].includes(body.answer)) return json(400, { error: "Choose to update the file or keep it." });
