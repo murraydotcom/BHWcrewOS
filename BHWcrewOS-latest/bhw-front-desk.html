@@ -225,31 +225,6 @@
   </style>
 
 
-  <!-- Existing Medicare HETS function; never pretend it verifies other payers. -->
-  <section aria-labelledby="insurance-verification-title" id="insurance-verification">
-    <h2 id="insurance-verification-title">Insurance verification</h2>
-    <p class="sub">Select a verified patient above. Medicare eligibility uses the existing protected Stedi/HETS service. Other benefit types remain review-only until their RCM API is confirmed.</p>
-    <label for="verify-kind" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">Verification information</label>
-    <select id="verify-kind" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px">
-      <option value="coverage">Coverage status and effective benefits (Medicare HETS)</option>
-      <option value="wellness">Medicare Annual Wellness Visit benefit</option>
-      <option value="pcp">Assigned PCP / practice</option>
-      <option value="office">Office visit copay, deductible and coinsurance</option>
-      <option value="secondary">Secondary coverage and coordination of benefits</option>
-      <option value="referral">Referral and prior authorization requirements</option>
-    </select>
-    <label for="verify-dos" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">Date of service · optional; blank checks today</label>
-    <input id="verify-dos" type="date" style="padding:11px;border:1px solid var(--line);border-radius:9px">
-    <p class="sub">Coverage and wellness share one Medicare response. Changing the information shown reuses that response and its original check time. An inquiry does not verify a scheduled appointment.</p>
-    <div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-      <button class="btn" type="button" id="verify-run">Check selected patient</button>
-      <button class="btn" type="button" id="verify-refresh">Request a fresh check</button>
-      <a class="btn" href="https://rcm.bhwmedical.org/?view=verify" target="_blank" rel="noopener noreferrer">Open full eligibility and COB in RCM</a>
-      <a class="btn" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Discover or resume coverage in RCM</a>
-      <span class="status" role="status" aria-live="polite" id="verify-result">Choose a patient and verification type.</span>
-    </div>
-  </section>
-
   <!-- PATIENT LOOKUP -->
   <section aria-labelledby="lk">
     <h2 id="lk">Patient lookup</h2>
@@ -282,6 +257,47 @@
       </div>
     </div>
   </section>
+
+  <!-- INSURANCE: one press checks Medicare, the plans on file and any plan they name. -->
+  <section aria-labelledby="insurance-verification-title" id="insurance-verification">
+    <h2 id="insurance-verification-title">Check insurance</h2>
+    <p class="sub" id="ins-patient">Look up a patient above first.</p>
+    <div class="ins-row">
+      <label for="ins-dos">Visit date <span>(blank means today)</span></label>
+      <input id="ins-dos" type="date">
+      <button class="btn" type="button" id="ins-run">Check insurance</button>
+    </div>
+    <div id="ins-result" role="status" aria-live="polite"></div>
+    <p class="sub ins-cost">Each plan asked is one paid Stedi check, usually 1 to 3 a patient.</p>
+    <details class="ins-more"><summary>Wellness visit date and other tools</summary>
+      <p class="sub">This part asks Medicare only.</p>
+      <label for="verify-kind" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">What to show</label>
+      <select id="verify-kind" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px">
+        <option value="wellness">Medicare Annual Wellness Visit benefit</option>
+        <option value="coverage">Medicare coverage status</option>
+      </select>
+      <label for="verify-dos" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">Visit date · optional; blank checks today</label>
+      <input id="verify-dos" type="date" style="padding:11px;border:1px solid var(--line);border-radius:9px">
+      <div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="btn" type="button" id="verify-run">Check Medicare only</button>
+        <button class="btn" type="button" id="verify-refresh">Request a fresh check</button>
+        <a class="history-link" href="https://rcm.bhwmedical.org/?view=verify" target="_blank" rel="noopener noreferrer">Copays and plan order in RCM</a>
+        <a class="history-link" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage in RCM</a>
+        <span class="status" role="status" aria-live="polite" id="verify-result">Choose a patient first.</span>
+      </div>
+    </details>
+  </section>
+  <style>
+    .ins-row{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;margin-top:12px}.ins-row label{grid-column:1/-1;font-weight:700;font-size:.78rem}.ins-row label span{font-weight:500;color:var(--ink-soft)}
+    .ins-row input{padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen);min-width:0}.ins-row .btn{min-height:48px}
+    .ins-card{margin-top:14px;border-radius:12px;padding:15px 16px;border:1px solid var(--line);background:var(--linen);line-height:1.5;font-size:.86rem}
+    .ins-card.active{background:#eff3ea;border-color:var(--sage)}.ins-card.confirm{background:#f8f1e7;border-color:var(--sand)}.ins-card.none,.ins-card.unknown{background:#f6efe9;border-color:#d9bfa9}.ins-card.mismatch,.ins-card.failed{background:#f8eeee;border-color:#d8b1b4}
+    .ins-card h3{font-size:1.02rem;font-weight:800;margin-bottom:8px}.ins-card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}.ins-card dt{font-weight:700;color:var(--ink-soft)}.ins-card dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+    .ins-card p{margin-top:9px}.ins-card .next{font-weight:700}.ins-card .when{font-size:.72rem;color:var(--ink-soft)}
+    .ins-card .btn{display:inline-block;margin-top:11px;text-decoration:none}
+    .ins-cost{margin-top:10px;font-size:.72rem}.ins-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.ins-more summary{cursor:pointer;font-weight:700;font-size:.8rem;padding:6px 0}
+    @media(max-width:560px){.ins-row{grid-template-columns:1fr}.ins-row .btn{width:100%}}
+  </style>
 
   <!-- REFERRAL FINDER -->
   <section aria-labelledby="rf">
@@ -730,6 +746,38 @@ document.getElementById('verify-refresh').addEventListener('click',()=>verifySel
 document.getElementById('verify-kind').addEventListener('change',()=>{if(['coverage','wellness'].includes(document.getElementById('verify-kind').value)&&VERIFIED_RESPONSE?.context===verificationContext())showVerification(VERIFIED_RESPONSE.data,true);else document.getElementById('verify-result').textContent='Use the RCM links for payer-specific benefits, or check the selected patient and date.';});
 document.getElementById('verify-dos').addEventListener('change',()=>{VERIFIED_RESPONSE=null;document.getElementById('verify-result').textContent='Service date changed. Check the selected date before relying on a result.';});
 
+/* One press: which plan is active, and who to bill first. */
+const INSURANCE_API='/.netlify/functions/insurance-check';
+function insuranceSelection(){const p=window.lastPatient||{};return JSON.stringify([String(p.ctl||p.bhwPatientId||'').toUpperCase(),p.name||'',p.dob||p.dateOfBirth||'',document.getElementById('ins-dos').value]);}
+function insuranceMessage(kind,title,text){document.getElementById('ins-result').innerHTML=`<div class="ins-card ${kind}"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}</div>`;}
+function renderInsurance(d){
+  const plan=x=>esc(x.plan)+(x.memberId?`<br><span style="font-weight:500">Member ID ${esc(x.memberId)}</span>`:'');
+  const rows=[];
+  if(d.billFirst)rows.push(['Bill first',plan(d.billFirst)+(d.billFirst.confirmed?'':'<br><span style="font-weight:500">Not confirmed with the plan yet</span>')]);
+  (d.thenBill||[]).forEach((x,i)=>rows.push([i?'':'Then',plan(x)]));
+  if((d.inactive||[]).length)rows.push(['Not active',d.inactive.map(x=>esc(x.plan)+(x.ends?` (ended ${esc(fmtDate(x.ends))})`:'')).join('<br>')]);
+  (d.problems||[]).forEach(x=>rows.push([esc(x.plan),`<span style="font-weight:500">${esc(x.reason)}</span>`]));
+  document.getElementById('ins-result').innerHTML=`<div class="ins-card ${esc(d.state)}"><h3>${esc(d.headline)}</h3>${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${(d.notes||[]).map(n=>`<p>${esc(n)}</p>`).join('')}<p class="next">${esc(d.nextStep)}</p>${d.needsDiscovery?'<a class="btn" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage</a>':''}<p class="when">For ${esc(fmtDate(d.dateOfService))} · checked ${esc(new Date(d.checkedAt).toLocaleString())}.${d.billFirst?' Active coverage isn’t a promise of payment.':''}</p></div>`;
+}
+async function checkInsurance(){
+  const button=document.getElementById('ins-run'),p=window.lastPatient,id=String(p?.ctl||p?.bhwPatientId||'').toUpperCase();
+  if(button.disabled)return;
+  if(!/^BHW\d{4}$/.test(id)||id==='BHW0000'){insuranceMessage('unknown','Look up a patient first.',id?'This record has no permanent BHW number, so its insurance can’t be checked yet.':'');return;}
+  const asked=insuranceSelection(),dos=document.getElementById('ins-dos').value;
+  button.disabled=true;button.textContent='Checking…';insuranceMessage('','Asking the insurers…','This can take up to 40 seconds.');
+  try{
+    const response=await crewFetch(INSURANCE_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:id,...(dos?{dos}:{})})});
+    const data=await response.json().catch(()=>({}));
+    if(insuranceSelection()!==asked){insuranceMessage('unknown','The patient or date changed.','That answer was for the earlier choice, so it isn’t shown.');return;}
+    if(!response.ok||data.error)throw new Error(data.error||'The check didn’t finish. Try again in a few minutes.');
+    if(data.patientId!==id)throw new Error('The answer was for a different BHW number, so it isn’t shown.');
+    renderInsurance(data);
+  }catch(e){if(insuranceSelection()===asked)insuranceMessage('failed','Not checked.',String(e.message||e).slice(0,200));}
+  finally{button.disabled=false;button.textContent='Check insurance';}
+}
+document.getElementById('ins-run').addEventListener('click',checkInsurance);
+document.getElementById('ins-dos').addEventListener('change',()=>{document.getElementById('ins-result').innerHTML='';});
+
 /* patient lookup */
 async function lookup(){
   const q=$('q').value.trim();
@@ -774,6 +822,8 @@ async function selectPatient(id){
 // Render one patient's profile card + their logged requests.
 function renderProfile(p,requests){
   VERIFIED_RESPONSE=null;
+  document.getElementById('ins-result').innerHTML='';
+  document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',p.ctl].filter(Boolean).join(' · ');
   document.getElementById('verify-result').textContent='Patient selected. Check coverage or resume the same response when switching to wellness.';
   window.lastPatient=p; $('p-name').textContent=p.name;
   $('p-meta').textContent=[p.ctl,p.dob?`DOB ${p.dob}`:null].filter(Boolean).join(' · ');

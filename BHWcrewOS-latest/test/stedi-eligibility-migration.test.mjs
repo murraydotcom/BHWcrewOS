@@ -6,6 +6,7 @@ import test from "node:test";
 import vm from "node:vm";
 
 const require = createRequire(import.meta.url);
+const coverageCheck = require("../netlify/functions/lib/coverage-check.js");
 const hetsPreventive = require("../netlify/functions/lib/hets-preventive.js");
 
 const syntheticPatient = {
@@ -67,6 +68,7 @@ async function loadHarness({ response, statusCode = 200, patients = [syntheticPa
         resolveMedicareMbi: (patient) => patient.medicareMbi || "",
       };
       if (id === "./lib/hets-preventive") return hetsPreventive;
+      if (id === "./lib/coverage-check") return coverageCheck;
       throw new Error(`Unexpected require: ${id}`);
     },
   };
