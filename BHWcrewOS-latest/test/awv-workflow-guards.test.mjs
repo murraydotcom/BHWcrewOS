@@ -107,6 +107,7 @@ async function stediCheck(benefitDescription) {
         normalizeMedicareMbi: (v) => v, isValidMedicareMbi: () => true, resolveMedicareMbi: (p) => p.medicareMbi,
       };
       if (id === "./lib/coverage-check") return require("../netlify/functions/lib/coverage-check.js");
+      if (id === "./lib/medicare-wellness") return require("../netlify/functions/lib/medicare-wellness.js");
       if (id === "./lib/hets-preventive") return require("../netlify/functions/lib/hets-preventive.js");
       throw new Error(`Unexpected require: ${id}`);
     },

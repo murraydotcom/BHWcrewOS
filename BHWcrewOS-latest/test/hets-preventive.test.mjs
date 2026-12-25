@@ -28,7 +28,7 @@ test("catalog covers every current CMS preventive-service category without makin
     "Medicare Part D vaccines",
     "Screening pelvic exams including clinical breast exam",
   ]) assert.equal(cmsServices.includes(name), true, `missing ${name}`);
-  assert.equal(catalog.find((item) => item.measureId === "glaucoma-screening").hetsQueryable, false);
+  assert.equal(catalog.find((item) => item.measureId === "glaucoma-screening").hetsQueryable, true, "HETS answers G0117 and G0118");
   assert.equal(catalog.find((item) => item.measureId === "annual-wellness-visit").hetsQueryable, true);
 });
 
@@ -95,4 +95,15 @@ test("professional and technical eligible dates count toward next covered", () =
     preventiveGaps: [{ hcpcs: "77080", eligibleProf: "2027-06-01", eligibleTech: "2027-05-01" }],
   });
   assert.equal(measure.screeningDates.nextCovered, "2027-05-01");
+});
+
+test("a past service date is when it was done, not a date it is covered from", () => {
+  const [row] = normalizeHetsMeasures({ today: "2026-12-25", preventiveServices: [{ code: "90677", dates: [{ kind: "service.start", date: "2024-10-03" }] }] });
+  assert.equal(row.screeningDates.lastDone, "2024-10-03"); assert.equal(row.screeningDates.nextCovered, ""); assert.equal(row.screeningDates.coveredSince, "");
+});
+
+test("one Medicare request stays within the 99 services X12 allows and asks for the care details Medicare holds back", () => {
+  const requested = new Set(HETS_MEDICARE_SERVICE_BUNDLE.map(({ system, value }) => `${system}:${value}`));
+  assert.equal(requested.size, HETS_MEDICARE_SERVICE_BUNDLE.length); assert.ok(requested.size <= 99);
+  for (const code of ["STC:42", "STC:45", "STC:47", "STC:A7", "STC:AD", "STC:AE", "STC:AG", "STC:BF", "STC:BG", "STC:RN", "STC:MH", "HCPCS:G0117", "HCPCS:G0101", "HCPCS:0421U"]) assert.ok(requested.has(code), code);
 });

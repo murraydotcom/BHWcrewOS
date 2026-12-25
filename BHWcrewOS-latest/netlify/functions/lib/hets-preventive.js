@@ -54,7 +54,7 @@ const catalog = [
     measureId: "colorectal-cancer-screening",
     healthCoreMeasureId: "colorectal-cancer-screening",
     label: "Colorectal cancer screening",
-    codes: ["0464U", "74263", "81528", "G0104", "G0105", "G0121", "G0327", "G0328", "82270"],
+    codes: ["0421U", "0464U", "74263", "81528", "G0104", "G0105", "G0121", "G0327", "G0328", "82270"],
     aliases: ["colo", "colorectal cancer screening", "colorectal screening", "fobt"],
     codeGuidance: "These are different screening strategies and intervals, not duplicate gaps. Select the strategy with the patient; Health Core does not infer a modality from eligibility alone.",
   },
@@ -222,7 +222,7 @@ const catalog = [
     measureId: "glaucoma-screening",
     healthCoreMeasureId: "glaucoma-screening",
     label: "Glaucoma screening",
-    codes: [],
+    codes: ["G0117", "G0118"],
     aliases: ["glaucoma screening"],
     codeGuidance: "Use clinical and claims history to confirm risk eligibility and the screening performed; absence from HETS is not proof the service is due.",
   },
@@ -381,7 +381,7 @@ function screeningDatesFor(details, today = new Date().toISOString().slice(0, 10
       const kind = String(entry.kind || "");
       const date = String(entry.date || "");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
-      if (/latest|lastvisit/i.test(kind)) {
+      if (/latest|lastvisit|^service/i.test(kind)) {
         if (date <= today && date > lastDone) lastDone = date;
       } else if (!/end$/i.test(kind)) {
         eligibility.push(date);
@@ -463,19 +463,13 @@ function normalizeHetsMeasures({ preventiveGaps = [], preventiveServices = [], t
 }
 
 const HETS_MEDICARE_SERVICE_BUNDLE = Object.freeze([
-  Object.freeze({ system: "STC", value: "30" }),
-  Object.freeze({ system: "STC", value: "BZ" }),
-  Object.freeze({ system: "STC", value: "71" }),
-  Object.freeze({ system: "STC", value: "BT" }),
-  Object.freeze({ system: "STC", value: "67" }),
-  Object.freeze({ system: "STC", value: "CQ" }),
-  Object.freeze({ system: "STC", value: "80" }),
-  Object.freeze({ system: "STC", value: "CO" }),
-  Object.freeze({ system: "STC", value: "BD" }),
-  ...Object.freeze([...new Set(HETS_MEASURE_CATALOG
+  ...["30", "MH", "47", "48", "49", "AG", "A5", "A7", "42", "45", "RN", "10", "64", "AD", "AE", "AF", "BF", "BG", "BZ", "71", "BT", "67", "CQ", "80", "CO", "BD"]
+    .map((value) => Object.freeze({ system: "STC", value })),
+  // HETS answers these two cervical codes; the rest of that measure comes with BT.
+  ...Object.freeze([...new Set(["G0101", "G0476", ...HETS_MEASURE_CATALOG
     .filter((measure) => !["annual-wellness-visit", "hearing-audiology-assessment", "cervical-cancer-screening"].includes(measure.measureId))
     .flatMap((measure) => measure.codes)
-    .filter((value) => !value.startsWith("STC:")))]
+    .filter((value) => !value.startsWith("STC:"))])]
     .map((value) => Object.freeze({ system: "HCPCS", value }))),
 ]);
 

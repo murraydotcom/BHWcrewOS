@@ -268,6 +268,7 @@
       <button class="btn" type="button" id="ins-run">Check insurance</button>
     </div>
     <div id="ins-result" role="status" aria-live="polite"></div>
+    <details class="ins-more" id="ins-history" hidden><summary>Past checks</summary><div id="ins-past" role="status" aria-live="polite"></div></details>
     <p class="sub ins-cost">Each plan asked is one paid Stedi check, usually 1 to 3 a patient.</p>
     <details class="ins-more"><summary>Wellness visit date and other tools</summary>
       <p class="sub">This part asks Medicare only.</p>
@@ -295,6 +296,10 @@
     .ins-card h3{font-size:1.02rem;font-weight:800;margin-bottom:8px}.ins-card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}.ins-card dt{font-weight:700;color:var(--ink-soft)}.ins-card dd{margin:0;font-weight:600;overflow-wrap:anywhere}
     .ins-card p{margin-top:9px}.ins-card .next{font-weight:700}.ins-card .when{font-size:.72rem;color:var(--ink-soft)}
     .ins-card .btn{display:inline-block;margin-top:11px;text-decoration:none}
+    .ins-saved{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.ins-saved ul{margin:8px 0 0 18px}.ins-saved li{margin-top:3px}.ins-saved .btn+.btn{margin-left:8px}.ins-saved .btn.quiet{background:var(--card,#fff);color:var(--ink);border:1px solid var(--line)}
+    .ins-past{padding:11px 0;border-top:1px solid var(--line);font-size:.82rem;line-height:1.5}.ins-past:first-child{border-top:0}.ins-past b{display:block}.ins-link{background:none;border:0;padding:6px 0;font:inherit;font-weight:700;color:var(--blue-deep,#4f7f92);text-decoration:underline;cursor:pointer;min-height:32px}
+    .ins-all{margin-top:12px}.ins-all summary{cursor:pointer;font-weight:700;font-size:.85rem;padding:10px 0}.ins-all h4{margin:12px 0 0;font-size:.95rem}.ins-all details{border-top:1px solid var(--line)}.ins-all dl{display:block;margin:0 0 8px}.ins-all dt{margin-top:8px}.ins-all dd{margin:0;font-weight:500;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+    @media(max-width:560px){.ins-saved .btn{width:100%}.ins-saved .btn+.btn{margin-left:0}}
     .ins-cost{margin-top:10px;font-size:.72rem}.ins-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.ins-more summary{cursor:pointer;font-weight:700;font-size:.8rem;padding:6px 0}
     @media(max-width:560px){.ins-row{grid-template-columns:1fr}.ins-row .btn{width:100%}}
   </style>
@@ -757,7 +762,29 @@ function renderInsurance(d){
   (d.thenBill||[]).forEach((x,i)=>rows.push([i?'':'Then',plan(x)]));
   if((d.inactive||[]).length)rows.push(['Not active',d.inactive.map(x=>esc(x.plan)+(x.ends?` (ended ${esc(fmtDate(x.ends))})`:'')).join('<br>')]);
   (d.problems||[]).forEach(x=>rows.push([esc(x.plan),`<span style="font-weight:500">${esc(x.reason)}</span>`]));
-  document.getElementById('ins-result').innerHTML=`<div class="ins-card ${esc(d.state)}"><h3>${esc(d.headline)}</h3>${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${(d.notes||[]).map(n=>`<p>${esc(n)}</p>`).join('')}<p class="next">${esc(d.nextStep)}</p>${d.needsDiscovery?'<a class="btn" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage</a>':''}<p class="when">For ${esc(fmtDate(d.dateOfService))} · checked ${esc(new Date(d.checkedAt).toLocaleString())}.${d.billFirst?' Active coverage isn’t a promise of payment.':''}</p></div>`;
+  document.getElementById('ins-result').innerHTML=`<div class="ins-card ${esc(d.state)}"><h3>${esc(d.headline)}</h3>${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${(d.notes||[]).map(n=>`<p>${esc(n)}</p>`).join('')}<p class="next">${esc(d.nextStep)}</p>${d.needsDiscovery?'<a class="btn" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage</a>':''}<p class="when">For ${esc(fmtDate(d.dateOfService))} · checked ${esc(new Date(d.checkedAt).toLocaleString())}.${d.billFirst?' Active coverage isn’t a promise of payment.':''}</p><div id="ins-saved"></div></div>`;
+  renderSaved(d);
+}
+/* What happened to the record: saved with a PDF, sent to Care Management, and any
+   change to the file that waits for a person to say yes. */
+const wellnessLine=w=>!w||!(w.next||w.last)?'':`Wellness visit: ${w.status==='Due now'?'due now':w.next?'covered from '+fmtDate(w.next):'last one '+fmtDate(w.last)}.${w.sentToCareManagement?' Sent to Care Management.':''}`;
+function renderSaved(d,message){
+  const box=document.getElementById('ins-saved'),c=d.saved?.check,w=wellnessLine(d.wellness);if(!box)return;
+  if(!c){box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p class="when">${esc(d.saved?.note||'This check was not saved.')}</p></div>`;return;}
+  const f=c.file||{},open=c.canDecide&&!c.decision;
+  const note=c.decision?(c.decision.action==='apply'?'The patient’s file is updated.':'The file stays as it was.'):open?'':f.notBefore&&!c.canDecide&&f.status==='waiting'?`This plan starts ${fmtDate(f.notBefore)}. Update the file on or after that day.`:f.why||'';
+  box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p><b>Saved to the patient’s record.</b> ${esc(c.reason.label)}. <button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button></p>
+    ${(f.changes||[]).length&&!c.decision?`<p><b>${open?'Does the card match this?':'Different from the file:'}</b></p><ul>${f.changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${open?`<button type="button" class="btn" data-ins-answer="apply">Yes, update the file</button><button type="button" class="btn quiet" data-ins-answer="keep">No, keep the file</button>`:''}
+    ${note?`<p>${esc(note)}</p>`:''}${c.hasDetails?`<details class="ins-all" data-ins-all="${esc(c.id)}"><summary>What the insurer returned</summary><div role="status" aria-live="polite"></div></details>`:''}<p class="when" id="ins-saved-note">${esc(message||'')}</p></div>`;
+}
+/* Copays, limits, authorization, screenings, contacts: whatever each insurer sent. */
+const everythingHtml=insurers=>insurers.map(x=>`<h4>${esc(x.payer)}</h4>${x.note?`<p class="when">${esc(x.note)}</p>`:''}${x.sections.map(s=>`<details><summary>${esc(s.title)}</summary><dl>${s.rows.map(r=>`<dt>${esc(r.label)}</dt><dd>${[r.value&&`<b>${esc(r.value)}</b>`,[r.services.join(', '),...r.lines].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')||'Listed'}</dd>`).join('')}</dl></details>`).join('')||'<p class="when">The answer held no details.</p>'}`).join('');
+async function openEverything(panel){
+  const box=panel.querySelector('div');if(!panel.open||panel.dataset.loaded)return;
+  panel.dataset.loaded='1';box.innerHTML='<p class="when">Loading…</p>';
+  try{const d=await insuranceRecords({action:'details',checkId:panel.dataset.insAll});box.innerHTML=everythingHtml(d.insurers||[])+(d.note?`<p class="when">${esc(d.note)}</p>`:'');}
+  catch(e){delete panel.dataset.loaded;box.innerHTML=`<p class="when">${esc(String(e.message||e).slice(0,200))} Close this and open it again to retry.</p>`;}
 }
 async function checkInsurance(){
   const button=document.getElementById('ins-run'),p=window.lastPatient,id=String(p?.ctl||p?.bhwPatientId||'').toUpperCase();
@@ -771,12 +798,58 @@ async function checkInsurance(){
     if(insuranceSelection()!==asked){insuranceMessage('unknown','The patient or date changed.','That answer was for the earlier choice, so it isn’t shown.');return;}
     if(!response.ok||data.error)throw new Error(data.error||'The check didn’t finish. Try again in a few minutes.');
     if(data.patientId!==id)throw new Error('The answer was for a different BHW number, so it isn’t shown.');
-    renderInsurance(data);
+    INSURANCE_SHOWN=data;renderInsurance(data);loadPastChecks();
   }catch(e){if(insuranceSelection()===asked)insuranceMessage('failed','Not checked.',String(e.message||e).slice(0,200));}
   finally{button.disabled=false;button.textContent='Check insurance';}
 }
+let INSURANCE_SHOWN=null,PAST_CHECKS=[];
+const RECORDS_API='/.netlify/functions/insurance-records';
+async function insuranceRecords(body){
+  const response=await crewFetch(RECORDS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
+  if(!response.ok||data.error)throw new Error(data.error||'Saved checks aren’t available right now.');
+  return data;
+}
+// The tab opens on the press itself; phones block one that opens after a wait.
+async function openInsurancePdf(checkId,button){
+  const tab=window.open('','_blank');button.disabled=true;
+  try{
+    const {name,base64}=await insuranceRecords({action:'pdf',checkId});
+    const url=URL.createObjectURL(new File([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],name,{type:'application/pdf'}));
+    if(tab)tab.location=url;else{const a=document.createElement('a');a.href=url;a.download=name;a.click();}
+    setTimeout(()=>URL.revokeObjectURL(url),60000);button.textContent='Open the PDF';
+  }catch(e){tab?.close();button.textContent='The PDF didn’t open. Try again.';}
+  finally{button.disabled=false;}
+}
+async function answerInsurance(answer){
+  const shown=INSURANCE_SHOWN,check=shown?.saved?.check;if(!check||check.busy||check.decision)return;
+  check.busy=true;document.querySelectorAll('[data-ins-answer]').forEach(b=>{b.disabled=true;});
+  let message='';
+  try{shown.saved.check=(await insuranceRecords({action:'decide',checkId:check.id,answer})).check;}
+  catch(e){message='Not changed. '+String(e.message||e).slice(0,200);}
+  delete check.busy;if(INSURANCE_SHOWN===shown){renderSaved(shown,message);loadPastChecks();}
+}
+async function loadPastChecks(){
+  const id=String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase(),box=document.getElementById('ins-past'),wrap=document.getElementById('ins-history');
+  if(!wrap.open||!/^BHW\d{4}$/.test(id)||id==='BHW0000')return;
+  box.innerHTML='<p class="sub">Loading…</p>';
+  try{
+    const data=await insuranceRecords({action:'list',patientId:id});
+    if(String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase()!==id||data.patientId!==id)return;
+    PAST_CHECKS=data.checks||[];
+    box.innerHTML=(PAST_CHECKS.map((c,i)=>`<div class="ins-past"><b>${esc(new Date(c.checkedAt).toLocaleDateString())} · ${esc(c.reason.label)}</b>${esc(c.result.headline)}${(c.changes||[]).length?`<br>${c.changes.map(esc).join('<br>')}`:''}<br><span class="when">Visit date ${esc(fmtDate(c.dateOfService))} · ${esc(c.app)} · ${esc(c.checkedBy)}${c.decision?` · ${c.decision.action==='apply'?'file updated':'file kept'} by ${esc(c.decision.by)}`:''}</span><br><button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button>${c.canDecide?` <button type="button" class="ins-link" data-ins-show="${i}">Update the file</button>`:''}</div>`).join('')||'<p class="sub">No saved checks yet.</p>')
+      +(data.otherIdentity?`<p class="sub">${data.otherIdentity} older check${data.otherIdentity===1?' is':'s are'} saved under this number with a different name or birth date, so ${data.otherIdentity===1?'it isn’t':'they aren’t'} shown.</p>`:'');
+  }catch(e){box.innerHTML=`<p class="sub">${esc(String(e.message||e).slice(0,200))}</p>`;}
+}
+// A saved check that still waits for an answer, shown again without a new paid check.
+function showSavedCheck(c){INSURANCE_SHOWN={...c.result,dateOfService:c.dateOfService,checkedAt:c.checkedAt,wellness:c.wellness,saved:{check:c}};renderInsurance(INSURANCE_SHOWN);document.getElementById('ins-result').scrollIntoView?.({behavior:'smooth',block:'nearest'});}
+document.getElementById('insurance-verification').addEventListener('click',event=>{
+  const pdf=event.target.closest('[data-ins-pdf]'),answer=event.target.closest('[data-ins-answer]'),show=event.target.closest('[data-ins-show]');
+  if(pdf)openInsurancePdf(pdf.dataset.insPdf,pdf);else if(answer)answerInsurance(answer.dataset.insAnswer);else if(show)showSavedCheck(PAST_CHECKS[Number(show.dataset.insShow)]);
+});
+document.getElementById('ins-history').addEventListener('toggle',loadPastChecks);
+document.getElementById('insurance-verification').addEventListener('toggle',event=>{if(event.target.matches?.('[data-ins-all]'))openEverything(event.target);},true);
 document.getElementById('ins-run').addEventListener('click',checkInsurance);
-document.getElementById('ins-dos').addEventListener('change',()=>{document.getElementById('ins-result').innerHTML='';});
+document.getElementById('ins-dos').addEventListener('change',()=>{INSURANCE_SHOWN=null;document.getElementById('ins-result').innerHTML='';});
 
 /* patient lookup */
 async function lookup(){
@@ -822,7 +895,8 @@ async function selectPatient(id){
 // Render one patient's profile card + their logged requests.
 function renderProfile(p,requests){
   VERIFIED_RESPONSE=null;
-  document.getElementById('ins-result').innerHTML='';
+  INSURANCE_SHOWN=null;PAST_CHECKS=[];document.getElementById('ins-result').innerHTML='';document.getElementById('ins-past').innerHTML='';
+  {const history=document.getElementById('ins-history');history.open=false;history.hidden=!/^BHW(?!0000)\d{4}$/i.test(p.ctl||'');}
   document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',p.ctl].filter(Boolean).join(' · ');
   document.getElementById('verify-result').textContent='Patient selected. Check coverage or resume the same response when switching to wellness.';
   window.lastPatient=p; $('p-name').textContent=p.name;

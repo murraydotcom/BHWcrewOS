@@ -69,6 +69,7 @@ async function loadHarness({ response, statusCode = 200, patients = [syntheticPa
       };
       if (id === "./lib/hets-preventive") return hetsPreventive;
       if (id === "./lib/coverage-check") return coverageCheck;
+      if (id === "./lib/medicare-wellness") return require("../netlify/functions/lib/medicare-wellness.js");
       throw new Error(`Unexpected require: ${id}`);
     },
   };
@@ -217,7 +218,7 @@ test("Stedi eligibility check uses the redesigned request and preserves the BHW 
   assert.deepEqual(tracker.options.body.preventiveServices.map(({ code }) => code), ["G0439", "G0402"]);
 });
 
-test("payer errors inside an HTTP 200 response write an error tracker row and ignore stub benefits", async () => {
+test("payer errors inside an HTTP 200 response say so, ignore stub benefits and leave saved wellness dates alone", async () => {
   const harness = await loadHarness({
     response: {
       payerId: "CMS",
@@ -236,13 +237,12 @@ test("payer errors inside an HTTP 200 response write an error tracker row and ig
   assert.equal(harness.cloudCalls.length, 1);
   const tracker = harness.cloudCalls[0].options.body;
   assert.equal(tracker.coverage, "Error — see notes");
-  assert.equal(tracker.awvStatus, "Unknown");
-  assert.equal(tracker.deductibleRemaining, "");
-  assert.deepEqual(tracker.preventiveServices, []);
+  // The Cloud API keeps any field that isn't sent, so a failed check blanks nothing.
+  for (const field of ["planType", "awvStatus", "awvLastDate", "awvNextEligibleDate", "preventiveServices", "deductibleRemaining"]) assert.ok(!(field in tracker), field);
   assert.equal(tracker.coverageNotes, "Stedi 200: Subscriber not found");
 });
 
-test("non-success Stedi responses still write the existing BHW Cloud error shape", async () => {
+test("non-success Stedi responses write the error and leave saved wellness dates alone", async () => {
   const harness = await loadHarness({
     statusCode: 422,
     response: { message: "Synthetic request rejected" },
@@ -254,8 +254,7 @@ test("non-success Stedi responses still write the existing BHW Cloud error shape
   assert.equal(harness.cloudCalls.length, 1);
   const tracker = harness.cloudCalls[0].options.body;
   assert.equal(tracker.coverage, "Error — see notes");
-  assert.equal(tracker.planType, "Unknown");
-  assert.equal(tracker.awvStatus, "Unknown");
+  assert.ok(!("planType" in tracker) && !("awvStatus" in tracker) && !("awvNextEligibleDate" in tracker));
   assert.equal(tracker.coverageNotes, "Stedi 422: Synthetic request rejected");
   assert.equal(tracker.sourceSystem, "Stedi HETS");
 });
