@@ -174,6 +174,8 @@ test("Stedi eligibility check uses the redesigned request and preserves the BHW 
   assert.equal(result.statusCode, 200);
   assert.equal(JSON.parse(result.body).ok, true);
   assert.equal(harness.httpCalls.length, 1);
+  assert.equal(JSON.parse(result.body).planType, "Medicare Advantage");
+  assert.equal(JSON.parse(result.body).advantagePlan, "Synthetic MA Plan");
   const request = harness.httpCalls[0];
   assert.equal(request.options.hostname, "healthcare.us.stedi.com");
   assert.equal(request.options.path, "/2026-06-01/eligibility-check");

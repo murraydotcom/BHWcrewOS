@@ -689,8 +689,11 @@ let VERIFIED_RESPONSE=null;
 function verificationContext(){const p=window.lastPatient||{};return JSON.stringify([p.ctl||p.bhwPatientId||'',p.dob||p.dateOfBirth||'',p.name||'',p.payer||'',p.mco||'',p.medicareMbi||'',p.updatedAt||'',document.getElementById('verify-dos').value]);}
 function showVerification(data,reused){
   const kind=document.getElementById('verify-kind').value;
+  // Medicare answers "active" for people whose claims go to a Medicare Advantage
+  // plan. Say that first, or staff bill Original Medicare and the claim is denied.
+  const advantage=data.planType==='Medicare Advantage'||data.advantagePlan?'Medicare Advantage: '+(data.advantagePlan||'plan name not returned')+'. Bill this plan, not Original Medicare, and check it is active with the plan.':'';
   const parts=kind==='wellness'?['AWV: '+(data.awvStatus||'Unknown'),'Next eligible: '+(data.awvNext||'Not returned')]:['Medicare status: '+(data.active===true?'Active':data.active===false?'Inactive':'Unknown'),'Benefit scope: '+(data.requestScope||'Not returned')];
-  document.getElementById('verify-result').textContent=parts.join(' · ')+' · Service date: '+(data.dateOfService||'payer default today')+' · Checked '+new Date(data.checkedAt).toLocaleString()+(reused?' · Existing response; no new request.':'.')+' Confirm in the protected patient record.';
+  document.getElementById('verify-result').textContent=(advantage?advantage+' ':'')+parts.join(' · ')+' · Service date: '+(data.dateOfService||'payer default today')+' · Checked '+new Date(data.checkedAt).toLocaleString()+(reused?' · Existing response; no new request.':'.')+' Confirm in the protected patient record.';
 }
 async function verifySelectedPatient(fresh=false){
   const result=document.getElementById('verify-result');

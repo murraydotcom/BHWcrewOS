@@ -2889,7 +2889,7 @@ async function prevCheck(patientId){
   try{
     const r = await api(API_STEDI, {action:"check", patientId});
     if(r.error) toast("⚠ "+r.error+(r.reason?" — "+r.reason:""));
-    else toast(`Checked — coverage ${r.active===true?"active":r.active===false?"inactive":"unknown — needs review"}, AWV: ${r.awvStatus}, screenings returned: ${r.preventiveMeasureCount||0}`);
+    else toast(`Checked — coverage ${r.active===true?"active":r.active===false?"inactive":"unknown — needs review"}${r.planType==="Medicare Advantage"?` · Medicare Advantage: ${r.advantagePlan||"plan name not returned"}, bill that plan`:""}, AWV: ${r.awvStatus}, screenings returned: ${r.preventiveMeasureCount||0}`);
     await refreshSoft();
   }catch(e){ toast("⚠ "+e.message); }
 }
