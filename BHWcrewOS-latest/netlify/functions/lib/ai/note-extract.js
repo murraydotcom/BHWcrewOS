@@ -13,14 +13,14 @@
 // default "gpt-4o-mini").
 
 const https = require("https");
-const { getSession, json } = require("./_lib");
+const { httpsTarget } = require("./openai-endpoint");
+const { getSession, json } = require('../../_lib');
 
 function openai(path, payload, apiKey) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(payload);
     const req = https.request({
-      hostname: "api.openai.com",
-      path,
+      ...httpsTarget(path),
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -52,7 +52,7 @@ const SYSTEM = `You extract structured data from a clinical note or medical-reco
 - Use "" for any string not found and [] for icd10 when none are found.
 - Normalize all dates to YYYY-MM-DD. Keep ICD-10 codes in standard format (e.g. E11.9).`;
 
-exports.handler = async (event) => {
+exports.run = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
   const session = getSession(event);
   if (!session) return json(401, { error: "Signed out — sign in to crewOS again." });
