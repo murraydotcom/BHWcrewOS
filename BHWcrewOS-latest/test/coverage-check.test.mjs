@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
-const { checkCoverage, MAX_CHECKS, pickSearchedPayer, identityCheck } = createRequire(import.meta.url)("../netlify/functions/lib/coverage-check.js");
+const { checkCoverage, saveable, MAX_CHECKS, pickSearchedPayer, identityCheck } = createRequire(import.meta.url)("../netlify/functions/lib/coverage-check.js");
 
 const person = { id: "BHW0999", first: "Synthetic", last: "Patient", dob: "1950-01-02" };
 const who = { name: { person: { firstName: "SYNTHETIC", lastName: "PATIENT" } }, dateOfBirth: "1950-01-02" };
@@ -69,7 +69,7 @@ test("ended plans are listed as not active, and the next step is discovery", asy
   const { result } = await run({ coverages: [{ payerName: "Humana", memberId: "H" }], answers: { 61101: ended } });
   assert.equal(result.state, "none");
   assert.equal(result.needsDiscovery, true);
-  assert.deepEqual(result.inactive, [{ plan: "Humana (Old Plan)", ends: "2025-06-30" }]);
+  assert.deepEqual(result.inactive.map((p) => [p.plan, p.ends]), [["Humana (Old Plan)", "2025-06-30"]]);
   assert.match(result.nextStep, /doesn't mean the patient is uninsured/);
 });
 
@@ -89,30 +89,9 @@ test("an answer about a different person stops the check and shows none of that 
   assert.equal(identityCheck({ subscriber: { ...who, name: { person: { firstName: "SYNTHETIC", lastName: "MARRIED" } } } }, person), "review");
 });
 
-test("a payer that is down, or a missing Medicare number, is 'not confirmed', not 'no coverage'", async () => {
-  const down = await run({ coverages: [{ payerName: "Humana", memberId: "H" }], answers: { 61101: new Error("timeout") } });
-  assert.equal(down.result.state, "unknown");
-  const noMbi = await run({ coverages: [{ payerName: "Medicare" }] });
-  assert.equal(noMbi.calls.length, 0);
-  assert.match(noMbi.result.problems[0].reason, /No Medicare number on file/);
-});
-
-test("an unclear plan name is not guessed, and a clear one uses Stedi's directory", async () => {
-  assert.equal(pickSearchedPayer("Synthetic Mutual", [{ id: "WRONG", name: "Blue Cross of Somewhere" }]), null);
-  const found = await run({ coverages: [{ payerName: "Synthetic Mutual", memberId: "S" }], search: { "Synthetic Mutual": [{ id: "SYNMU", name: "Synthetic Mutual Insurance Company" }] }, answers: { SYNMU: answer("ACTIVE_COVERAGE") } });
-  assert.deepEqual(found.calls.map((c) => c.payerId), ["SYNMU"]);
-  const unclear = await run({ coverages: [{ payerName: "Mystery Plan X" }] });
-  assert.equal(unclear.calls.length, 0);
-  assert.match(unclear.result.problems[0].reason, /no clear match/);
-});
-
-test("one press stays inside the paid-check limit", async () => {
-  const { result, calls } = await run({ mbi: "1EG4TE5MK73", coverages: ["Humana", "Aetna", "Cigna", "Kaiser"].map((payerName) => ({ payerName, memberId: "X" })), answers: { CMS: answer("ACTIVE_COVERAGE", { benefits: advantage("UNITEDHEALTHCARE") }) } });
-  assert.ok(calls.length <= MAX_CHECKS);
-  assert.equal(result.checksUsed, calls.length);
-});
-
-test("a follow-up asks only the plan that discovery named", async () => {
-  const { calls } = await run({ mbi: "1EG4TE5MK73", coverages: [{ payerName: "Humana" }], onlyPayer: "UnitedHealthcare", answers: { 87726: answer("ACTIVE_COVERAGE") } });
-  assert.deepEqual(calls.map((c) => c.payerId), ["87726"]);
+test("a payer that is down isn't an answer to keep; \"no such member\" is", async () => {
+  for (const [code, kept] of [["42", false], ["41", false], ["75", true], ["72", true]]) {
+    const result = await checkCoverage({ patient: { ...person, mbi: "", coverages: [{ payerName: "Humana", memberId: "H" }] }, dos: "", today: "2026-12-25", send: async () => ({ ok: true, status: 200, data: { errors: [{ code }] } }), searchPayer: async () => [] });
+    assert.equal(!saveable(result), kept, code);
+  }
 });

@@ -20,12 +20,9 @@ const {
   resolveMedicareMbi,
 } = require("./lib/cloud-patients");
 const { identityCheck } = require("./lib/coverage-check");
+const { awvStatus, dashDate, parse271, wellnessProfile } = require("./lib/medicare-wellness");
 const { HETS_MEDICARE_SERVICE_BUNDLE, normalizeHetsMeasures } = require("./lib/hets-preventive");
 const BHW_NPI = "1306511597";
-// Only the AWV codes set AWV history. G0402 (the Welcome to Medicare IPPE) is a
-// different once-per-lifetime benefit: its dates stay in preventiveServices as
-// evidence but no longer count as an AWV visit or AWV eligibility date.
-const AWV_CODES = ["G0438", "G0439"];
 const STEDI_ELIGIBILITY_PATH = "/2026-06-01/eligibility-check";
 
 function stediKey() {
@@ -86,73 +83,6 @@ function logCheck(outcome, status, extra = "") {
   try { console.log(`[stedi] ${outcome} status=${status}${extra ? ` ${extra}` : ""}`); } catch (_) { /* no console in tests */ }
 }
 
-const dashDate = (d) => {
-  if (!d) return null;
-  const s = String(d).replace(/[^0-9]/g, "");
-  return s.length === 8 ? `${s.slice(0,4)}-${s.slice(4,6)}-${s.slice(6,8)}` : null;
-};
-const today = () => new Date().toISOString().slice(0, 10);
-
-function planBenefitEntries(response) {
-  const entries = [];
-  for (const plan of Array.isArray(response.plans) ? response.plans : []) {
-    const benefits = plan && typeof plan.benefits === "object" ? plan.benefits : {};
-    const invalidEntries = benefits.invalidEntries && typeof benefits.invalidEntries === "object"
-      ? benefits.invalidEntries : {};
-    for (const [type, items] of Object.entries(benefits)) {
-      if (type === "invalidEntries" || !Array.isArray(items)) continue;
-      for (const benefit of items) {
-        if (benefit && typeof benefit === "object") entries.push({ type, benefit, plan });
-      }
-    }
-    // The legacy endpoint passed through invalid payer data. Keep those entries visible
-    // so the migration does not silently discard an AWV date or MA plan indicator.
-    for (const [type, items] of Object.entries(invalidEntries)) {
-      if (!Array.isArray(items)) continue;
-      for (const benefit of items) {
-        if (benefit && typeof benefit === "object") entries.push({ type, benefit, plan });
-      }
-    }
-  }
-  return entries;
-}
-
-function benefitDates(dates, prefix = "") {
-  const found = [];
-  if (!dates || typeof dates !== "object") return found;
-  for (const [key, value] of Object.entries(dates)) {
-    const kind = prefix ? `${prefix}.${key}` : key;
-    if (typeof value === "string") {
-      const date = dashDate(value);
-      if (date) found.push({ kind, date });
-    } else if (value && typeof value === "object") {
-      found.push(...benefitDates(value, kind));
-    }
-  }
-  return found;
-}
-
-function serviceIs(benefit, system, value) {
-  const service = benefit && benefit.service;
-  return String(service?.system || "").toUpperCase() === system &&
-    String(service?.value || "").toUpperCase() === value;
-}
-
-function entityName(entity) {
-  if (!entity) return "";
-  if (typeof entity.name === "string") return entity.name;
-  if (entity.name?.organization) return entity.name.organization;
-  if (entity.name?.person) {
-    return [entity.name.person.firstName, entity.name.person.lastName].filter(Boolean).join(" ");
-  }
-  return entity.entityName || "";
-}
-
-function displayEnum(value) {
-  return String(value || "").toLowerCase().split("_").filter(Boolean)
-    .map((part) => part[0].toUpperCase() + part.slice(1)).join(" ");
-}
-
 function shapePatient(patient) {
   return {
     id: patient.bhwPatientId,
@@ -209,134 +139,18 @@ async function batchTargets(session, scope) {
   return { targets, leftOut };
 }
 
-function parse271(r) {
-  const out = { active: null, planType: "Unknown", maName: "", awvLast: null, awvNext: null, awvEligibleNow: false,
-                services: [], deductible: "", note: "" };
-  const entries = planBenefitEntries(r);
-  const statuses = entries.filter(({ type }) => type === "statuses");
-  const coverageStatuses = statuses.filter(({ benefit }) => serviceIs(benefit, "STC", "30"));
-  const relevantStatuses = coverageStatuses.length ? coverageStatuses : statuses;
-  if (relevantStatuses.some(({ benefit }) => String(benefit.status || "").startsWith("ACTIVE"))) {
-    out.active = true;
-  } else if (relevantStatuses.some(({ benefit }) => String(benefit.status || "").startsWith("INACTIVE"))) {
-    out.active = false;
-  } else if (entries.some(({ type, benefit }) =>
-    !["cannotProcess", "exclusions", "nonCovered"].includes(type) && serviceIs(benefit, "STC", "30"))) {
-    out.active = true;
-  }
-
-  // CMS identifies Medicare Advantage through a service-30 contact entry carrying
-  // the MA Bill Option Code and a PRIMARY_PAYER related entity.
-  const payerId = String(r.payerId || r.payer?.identification || "").toUpperCase();
-  const cmsMa = entries.find(({ type, benefit }) => type === "contactFollowingEntityForInformation" &&
-    serviceIs(benefit, "STC", "30") &&
-    (benefit.messages || []).some((message) => /MA\s+Bill\s+Option\s+Code/i.test(String(message))));
-  if (payerId === "CMS" && cmsMa) {
-    out.planType = "Medicare Advantage";
-    const entities = Array.isArray(cmsMa.benefit.relatedEntities) ? cmsMa.benefit.relatedEntities : [];
-    out.maName = entityName(entities.find((entity) => entity.type === "PRIMARY_PAYER") || entities[0]);
-  }
-
-  const deductibles = entries.filter(({ type }) => type === "deductible");
-  const partBDeductibles = deductibles.filter(({ benefit }) => serviceIs(benefit, "STC", "30"));
-  const deductiblePool = partBDeductibles.length ? partBDeductibles : deductibles;
-  const deductible = deductiblePool.find(({ benefit }) => benefit.timePeriod === "REMAINING") || deductiblePool[0];
-  if (deductible && deductible.benefit.amount !== undefined) {
-    const period = displayEnum(deductible.benefit.timePeriod);
-    out.deductible = `$${deductible.benefit.amount}${period ? ` (${period})` : ""}`;
-  }
-
-  const supportedStcEvidence = new Set(["67", "CQ", "80", "CO", "BD"]);
-  for (const { type, benefit } of entries) {
-    const service = benefit.service || {};
-    const system = String(service.system || "").toUpperCase();
-    const code = String(service.value || "").toUpperCase();
-    if (!code || (system === "STC" && !supportedStcEvidence.has(code))) continue;
-    const dates = benefitDates(benefit.dates);
-    out.services.push({
-      code: system === "STC" ? `STC:${code}` : code,
-      serviceSystem: system,
-      info: service.definition || (benefit.messages || []).join("; ") || displayEnum(type),
-      dates,
-    });
-    if (!AWV_CODES.includes(code)) continue;
-    for (const date of dates) {
-      if (date.kind.startsWith("latestVisit") && date.date <= today()) {
-        if (!out.awvLast || date.date > out.awvLast) out.awvLast = date.date;
-      } else if (!date.kind.endsWith(".end") && /benefit|eligib/i.test(date.kind)) {
-        if (!out.awvNext || date.date < out.awvNext) out.awvNext = date.date;
-        if (date.date <= today()) out.awvEligibleNow = true;
-      }
-    }
-  }
-  if (r.errors && r.errors.length) {
-    out.note = r.errors.map((error) => error.description || error.message || error.code)
-      .filter(Boolean).join(" · ").slice(0, 800);
-    if (!out.note) out.note = "Eligibility request rejected by payer";
-  }
-  return out;
-}
-
-// Medicare pays a subsequent AWV once at least 11 full months have passed after
-// the month of the last AWV (42 CFR 410.15), which is the 1st of the same month
-// one year later. A day count (11 x 30.44 days) can flag a patient up to a
-// month early, so the eligibility date is computed on the calendar.
-function awvNextEligibleFromLast(last) {
-  const match = /^(\d{4})-(\d{2})/.exec(String(last || ""));
-  if (!match) return null;
-  return `${Number(match[1]) + 1}-${match[2]}-01`;
-}
-
-function monthsBefore(dateText, months) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateText || ""));
-  if (!match) return null;
-  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1 - months, Number(match[3])));
-  return date.toISOString().slice(0, 10);
-}
-
-function awvStatus(parsed, t = today()) {
-  if (parsed.awvEligibleNow || (parsed.awvNext && parsed.awvNext <= t)) return "Due now";
-  if (parsed.awvLast) {
-    const eligible = awvNextEligibleFromLast(parsed.awvLast);
-    if (eligible && eligible <= t) return "Due now";
-    if (eligible && monthsBefore(eligible, 3) <= t) return "Upcoming";
-    return "Recently done";
-  }
-  if (parsed.awvNext) return "Upcoming";
-  // Active Medicare with no AWV-specific response is not proof that the AWV is
-  // due. HETS omissions and Medicare Advantage history both require review.
-  return "Unknown";
-}
-
-async function upsertTracker(patient, parsed, errNote, session) {
-  const result = await cloudRequest("/v1/panel/profiles", {
-    actor: session,
-    method: "POST",
-    body: {
-      bhwPatientId: patient.id,
-      payer: patient.insurance,
-      coverage: errNote ? "Error — see notes" : (parsed.active === true ? "Active" : parsed.active === false ? "Inactive" : "Unknown"),
-      planType: parsed.planType,
-      medicareAdvantagePlanName: parsed.maName,
-      awvStatus: errNote ? "Unknown" : awvStatus(parsed),
-      awvLastDate: parsed.awvLast || "",
-      awvNextEligibleDate: parsed.awvNext || awvNextEligibleFromLast(parsed.awvLast) || "",
-      coverageCheckedAt: new Date().toISOString(),
-      preventiveServices: parsed.services,
-      preventiveMeasureSummary: normalizeHetsMeasures({ preventiveServices: parsed.services }),
-      deductibleRemaining: parsed.deductible,
-      coverageNotes: (errNote || parsed.note || (parsed.active == null ? "Coverage could not be determined from this response. Review eligibility before billing." : "")).slice(0, 4000),
-      sourceSystem: "Stedi HETS",
-      sourceRulesVersion: "cms-hets-2026-2-v15.1",
-    },
-  });
-  return result.profile?.id || patient.id;
+async function upsertTracker(patient, parsed, errNote, session, serviceDate, localDate) {
+  const profile = wellnessProfile({ patientId: patient.id, payer: patient.insurance, parsed, error: errNote, serviceDate, localDate });
+  if (!profile) return false;
+  if (profile.preventiveServices) profile.preventiveMeasureSummary = normalizeHetsMeasures({ preventiveServices: profile.preventiveServices });
+  await cloudRequest("/v1/panel/profiles", { actor: session, method: "POST", body: profile });
+  return true;
 }
 
 async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000,includeAnswer=false) {
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const serviceDate=dos||today;
-  const saveTracker=(parsed,note)=>serviceDate===today?upsertTracker(patient,parsed,note,session):Promise.resolve();
+  const saveTracker=(parsed,note)=>upsertTracker(patient,parsed,note,session,serviceDate,today);
   if (!patient.mbi) return { skipped: "no-mbi" };
   if (!patient.dob) return { skipped: "no-dob" };
   const dateOfBirth = dashDate(patient.dob);
@@ -387,7 +201,9 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000,inclu
     return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status), ...(includeAnswer ? { answer: res.data } : {}) };
   }
   logCheck("ok", res.status);
-  await saveTracker(parsed, "");
+  let trackerUpdated = false;
+  // Front Desk still needs a paid answer when the care-management save fails.
+  try { trackerUpdated = await saveTracker(parsed, ""); } catch (error) { if (!includeAnswer) throw error; }
   return {
     ok: true,
     active: parsed.active,
@@ -399,7 +215,7 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000,inclu
     preventiveMeasureCount: normalizeHetsMeasures({ preventiveServices: parsed.services }).length,
     preventiveRowCount: parsed.services.length,
     requestScope: "coverage-and-preventive-benefits",
-    dateOfService:serviceDate,checkedAt:new Date().toISOString(),appointmentVerified:false,trackerUpdated:serviceDate===today,
+    dateOfService:serviceDate,checkedAt:new Date().toISOString(),appointmentVerified:false,trackerUpdated,
     ...(includeAnswer ? { answer: res.data } : {}),
   };
 }

@@ -6,6 +6,7 @@ const { queryOperational } = require("./lib/operational-store");
 const { cloudRequest, listCloudPatients } = require("./lib/cloud-patients");
 const { buildPatientDirectory } = require("./lib/crew-patient-directory");
 const { operationsRequest } = require("./lib/operations-cloud");
+const { awvStatus } = require("./lib/medicare-wellness");
 const { canAccessAdminMaster, isAdminMasterView } = require("./lib/staff-access");
  
 function shapeReferral(request) {
@@ -271,12 +272,16 @@ exports.handler = async (event) => {
         id: profile.id || profile.bhwPatientId,
         patient: profile.bhwPatientId,
         lastChecked: String(profile.coverageCheckedAt || profile.updatedAt || "").slice(0, 10),
-        coverage: profile.coverage || "",
+        coverage: profile.coverage || "Not checked for today",
         planType: profile.planType || "",
         maName: profile.medicareAdvantagePlanName || "",
         awvLast: profile.awvLastDate || "",
         awvNext: profile.awvNextEligibleDate || "",
-        awvStatus: profile.awvStatus || "Unknown",
+        // A saved date keeps working after the check: "Upcoming" turns into "Due now"
+        // on the day Medicare covers the visit, with no second paid check.
+        awvStatus: profile.awvLastDate || profile.awvNextEligibleDate
+          ? awvStatus({ awvLast: profile.awvLastDate, awvNext: profile.awvNextEligibleDate })
+          : profile.awvStatus || "Unknown",
         sourceSystem: profile.sourceSystem || "",
         coverageError: /^Stedi\s+\d+/i.test(profile.coverageNotes || "") ? String(profile.coverageNotes).slice(0, 240) : "",
       }));
