@@ -19,6 +19,7 @@ const {
   isValidMedicareMbi,
   resolveMedicareMbi,
 } = require("./lib/cloud-patients");
+const { identityCheck } = require("./lib/coverage-check");
 const { HETS_MEDICARE_SERVICE_BUNDLE, normalizeHetsMeasures } = require("./lib/hets-preventive");
 const BHW_NPI = "1306511597";
 // Only the AWV codes set AWV history. G0402 (the Welcome to Medicare IPPE) is a
@@ -332,7 +333,7 @@ async function upsertTracker(patient, parsed, errNote, session) {
   return result.profile?.id || patient.id;
 }
 
-async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
+async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000,includeAnswer=false) {
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
   const serviceDate=dos||today;
   const saveTracker=(parsed,note)=>serviceDate===today?upsertTracker(patient,parsed,note,session):Promise.resolve();
@@ -370,13 +371,20 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
     await saveTracker(parse271({}), `Stedi ${res.status}: ${String(msg).slice(0, 700)}`);
     return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status) };
   }
+  // BHW numbers have been shared by two patients before. An answer about someone
+  // else is never saved to this patient's record or shown as theirs.
+  if (identityCheck(res.data, patient) === "mismatch") {
+    logCheck("identity-mismatch", res.status);
+    return { error: "Different person", stediStatus: res.status, ...(includeAnswer ? { answer: res.data } : {}),
+      reason: "Medicare answered about a different person. Check the BHW number, name and birth date. Nothing was saved." };
+  }
   const parsed = parse271(res.data);
   if (parsed.note) {
     // Stedi advises ignoring stub benefit data when the payer returns AAA errors.
     const codes = (res.data.errors || []).map((e) => String(e && e.code || "").replace(/[^A-Za-z0-9]/g, "")).filter(Boolean).join(",");
     logCheck("payer-error", res.status, codes ? `aaa=${codes}` : "");
     await saveTracker(parse271({}), `Stedi ${res.status}: ${parsed.note}`);
-    return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status) };
+    return { error: `Stedi ${res.status}`, stediStatus: res.status, reason: stediFailureReason(res.status), ...(includeAnswer ? { answer: res.data } : {}) };
   }
   logCheck("ok", res.status);
   await saveTracker(parsed, "");
@@ -392,6 +400,7 @@ async function runCheck(patient, clientIp, session, dos='',timeoutMs=35000) {
     preventiveRowCount: parsed.services.length,
     requestScope: "coverage-and-preventive-benefits",
     dateOfService:serviceDate,checkedAt:new Date().toISOString(),appointmentVerified:false,trackerUpdated:serviceDate===today,
+    ...(includeAnswer ? { answer: res.data } : {}),
   };
 }
 
@@ -481,3 +490,7 @@ exports.handler = async (event) => {
     return json(500, { error: err.message });
   }
 };
+
+// Shared with insurance-check.js, which adds the other plans on file and the
+// Medicare Advantage follow-up to this same Medicare check.
+exports.internals = { runCheck, shapePatient, stediRequest, stediKey, STEDI_ELIGIBILITY_PATH };

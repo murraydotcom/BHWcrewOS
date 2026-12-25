@@ -37,6 +37,7 @@ function loadStatusHandler(source, env = {}) {
         cloudRequest: async () => { throw new Error("status must not call BHW Cloud"); },
         listCloudPatients: async () => { throw new Error("status must not load patients"); },
       };
+      if (id === "./lib/coverage-check") return require("../netlify/functions/lib/coverage-check.js");
       if (id === "./lib/hets-preventive") return hetsPreventive;
       throw new Error(`Unexpected require: ${id}`);
     },

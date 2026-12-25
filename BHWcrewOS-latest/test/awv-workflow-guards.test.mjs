@@ -106,6 +106,7 @@ async function stediCheck(benefitDescription) {
         listCloudPatients: async () => [{ bhwPatientId: "BHWTEST1", legalFirstName: "Synthetic", legalLastName: "Medicare", dateOfBirth: "1950-01-02", medicareMbi: "1EG4TE5MK73", primaryPayer: "Medicare", patientStatus: "Active" }],
         normalizeMedicareMbi: (v) => v, isValidMedicareMbi: () => true, resolveMedicareMbi: (p) => p.medicareMbi,
       };
+      if (id === "./lib/coverage-check") return require("../netlify/functions/lib/coverage-check.js");
       if (id === "./lib/hets-preventive") return require("../netlify/functions/lib/hets-preventive.js");
       throw new Error(`Unexpected require: ${id}`);
     },
