@@ -65,11 +65,11 @@ test("a paid answer is still shown when saving fails, and says it wasn't saved",
 test("saved checks: staff only, right shapes, and server faults stay plain", async () => {
   const calls = [], id = "11111111-1111-4111-8111-111111111111";
   const make = (session, reply) => { const exports = {}; vm.runInNewContext(read("../netlify/functions/insurance-records.js"), { exports, require: (name) => name === "./_lib" ? { getSession: () => session, json: (statusCode, body) => ({ statusCode, body: JSON.stringify(body) }) } : { cloudRequest: async (path, options) => { calls.push([path, options.method || "GET", options.body]); return reply(); } } }); return async (body) => { const r = await exports.handler({ httpMethod: "POST", body: JSON.stringify(body) }); return { code: r.statusCode, ...JSON.parse(r.body) }; }; };
-  const ok = make({ staffId: "s" }, () => ({ bhwPatientId: "BHW0999", checks: [], otherIdentity: 0, name: "a.pdf", base64: "JVBERg==", check: { id } }));
-  assert.equal((await ok({ action: "list", patientId: "bhw0999" })).patientId, "BHW0999"); assert.equal((await ok({ action: "pdf", checkId: id })).name, "a.pdf"); assert.equal((await ok({ action: "decide", checkId: id, answer: "apply" })).check.id, id);
-  assert.deepEqual(calls.map((c) => c.slice(0, 2)), [["/v1/insurance-checks?bhwPatientId=BHW0999", "GET"], [`/v1/insurance-checks/${id}/pdf`, "GET"], [`/v1/insurance-checks/${id}/decision`, "POST"]]);
+  const ok = make({ staffId: "s" }, () => ({ bhwPatientId: "BHW0999", checks: [], otherIdentity: 0, insurers: [], name: "a.pdf", base64: "JVBERg==", check: { id } }));
+  assert.equal((await ok({ action: "list", patientId: "bhw0999" })).patientId, "BHW0999"); assert.equal((await ok({ action: "pdf", checkId: id })).name, "a.pdf"); assert.deepEqual((await ok({ action: "details", checkId: id })).insurers, []); assert.equal((await ok({ action: "decide", checkId: id, answer: "apply" })).check.id, id);
+  assert.deepEqual(calls.map((c) => c.slice(0, 2)), [["/v1/insurance-checks?bhwPatientId=BHW0999", "GET"], [`/v1/insurance-checks/${id}/pdf`, "GET"], [`/v1/insurance-checks/${id}/details`, "GET"], [`/v1/insurance-checks/${id}/decision`, "POST"]]);
   for (const body of [{ action: "list", patientId: "BHW0000" }, { action: "pdf", checkId: "../patients" }, { action: "decide", checkId: id, answer: "delete" }, { action: "other", checkId: id }]) assert.equal((await ok(body)).code, 400);
-  assert.equal(calls.length, 3); assert.equal((await make(null, () => ({}))({ action: "list", patientId: "BHW0999" })).code, 401);
+  assert.equal(calls.length, 4); assert.equal((await make(null, () => ({}))({ action: "list", patientId: "BHW0999" })).code, 401);
   const broken = await make({ staffId: "s" }, () => { throw Object.assign(new Error("internal"), { status: 500 }); })({ action: "list", patientId: "BHW0999" }); assert.equal(broken.code, 502); assert.doesNotMatch(broken.error, /internal/);
 });
 
@@ -130,4 +130,20 @@ test("no buttons for a plan that hasn't started, a billing question or an unsave
   for (const [saved, text] of [[{ check: { ...waiting, canDecide: false, file: { ...waiting.file, notBefore: "2027-01-01" } } }, /starts 01\/01\/2027/], [{ check: { ...waiting, canDecide: false, file: { ...waiting.file, status: "billing", why: "Billing confirms the order." } } }, /Billing confirms/], [{ check: null, note: "Not saved." }, /Not saved/]]) {
     const u = ui(async () => Response.json({ ...good, saved })); await u.press(); assert.match(u.saved(), text); assert.doesNotMatch(u.saved(), /Yes, update/);
   }
+});
+
+test("the insurers' whole answers go to the record and not to the screen", async () => {
+  const oddity = { ...active(ma), surpriseFromPayer: "KEEP-ME" }, h = load({ answers: { CMS: oddity, YSPCP: active(), 87726: active({}, { ...sub, memberId: "SYN123", additionalInformation: { group: { number: "G-77" } } }) } });
+  const r = await h.post({ patientId: "BHW0999" }), record = h.cloud.find((c) => c.path === "/v1/insurance-checks").body;
+  const kept = JSON.parse(require("node:zlib").gunzipSync(Buffer.from(record.fullAnswers, "base64")).toString());
+  assert.deepEqual(kept.map((a) => a.payer).sort(), ["Maryland Medicaid", "Medicare", "UnitedHealthcare"]); assert.deepEqual(kept.find((a) => a.payerId === "CMS").data, oddity);
+  assert.equal(record.result.billFirst.groupNumber, "G-77"); assert.doesNotMatch(JSON.stringify(r), /KEEP-ME|fullAnswers|"answers"/);
+});
+
+test("each screening reaches Care Management as one row with its dates", async () => {
+  const service = { system: "HCPCS", value: "77067" }, entry = (extra) => ({ service, ...extra });
+  const h = load({ answers: { CMS: active({ deductible: [entry({ amount: "0" })], coInsurance: [entry({ percent: "0" })], benefitDescription: [entry({ dates: { benefit: { start: "2027-03-01" } } }), entry({ dates: { benefit: { start: "2027-03-01" } } }), { service: { system: "HCPCS", value: "90677" }, dates: { service: { start: "2024-10-03" } } }, { service: { system: "HCPCS", value: "G0180" }, dates: { service: { start: "2024-05-02" } } }] }) } });
+  await h.post({ patientId: "BHW0999" });
+  const rows = h.cloud.find((c) => c.path === "/v1/panel/profiles").body.preventiveServices;
+  assert.deepEqual(rows.map((r) => [r.code, r.dates.map((d) => d.date)]), [["77067", ["2027-03-01"]], ["90677", ["2024-10-03"]]]);
 });

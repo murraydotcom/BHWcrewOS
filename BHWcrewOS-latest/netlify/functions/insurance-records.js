@@ -3,6 +3,7 @@
 // POST (signed-in CrewHQ staff only; nothing here contacts an insurer)
 //   { action:"list", patientId }           saved checks, newest first
 //   { action:"pdf", checkId }              one check's PDF as base64
+//   { action:"details", checkId }          everything each insurer returned, in plain words
 //   { action:"decide", checkId, answer }   "apply" puts the plans on the patient's
 //                                          file; "keep" leaves the file as it is
 // The records live beside the Patient Registry in the RCM Cloud API, which applies
@@ -30,6 +31,10 @@ exports.handler = async (event) => {
     if (body.action === "pdf") {
       const { name, base64 } = await cloudRequest(`/v1/insurance-checks/${body.checkId}/pdf`, { actor: session });
       return json(200, { name, base64 });
+    }
+    if (body.action === "details") {
+      const { insurers } = await cloudRequest(`/v1/insurance-checks/${body.checkId}/details`, { actor: session });
+      return json(200, { insurers });
     }
     if (body.action === "decide") {
       if (!["apply", "keep"].includes(body.answer)) return json(400, { error: "Choose to update the file or keep it." });

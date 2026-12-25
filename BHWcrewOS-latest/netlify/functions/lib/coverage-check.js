@@ -14,6 +14,8 @@
 // Nothing here logs patient or payer text. Source for response fields:
 // https://www.stedi.com/docs/healthcare/eligibility-plan-details
 
+const zlib = require("node:zlib");
+
 const MAX_CHECKS = 6;
 const MAX_ON_FILE = 3;
 const CHECK_TIMEOUT_MS = 13000;
@@ -172,7 +174,7 @@ function readAnswer(data, { payer, patient, medicare = false }) {
   const types = statuses.map(({ benefit }) => String(benefit.insuranceType || "")).filter(Boolean);
   if (person.additionalInformation?.mbi) types.push("MEDICARE");
   const dates = chosen?.benefit?.dates?.plan || person.dates?.plan || {};
-  const row = { ...base, state, plan, memberId: clean(person.memberId, 80), begins: isoDate(dates.start), ends: isoDate(dates.end),
+  const row = { ...base, state, plan, memberId: clean(person.memberId, 80), groupNumber: clean(person.additionalInformation?.group?.number, 80), begins: isoDate(dates.start), ends: isoDate(dates.end),
     kind: medicare ? "original-medicare" : planKind(plan, payer.name, types), nameReview: identityCheck(data, patient) === "review", personConfirmed: personConfirmed(data, patient) };
   if (state === "unknown") row.reason = "The payer answered without saying active or inactive.";
 
@@ -198,7 +200,7 @@ function readAnswer(data, { payer, patient, medicare = false }) {
 
 const ORDER = { commercial: 1, "medicare-advantage": 2, "original-medicare": 2, supplement: 3, medicaid: 9 };
 // What a saved check needs to compare plans later, beside the label staff read.
-const planDetail = (row) => ({ payerId: row.payerId, kind: row.kind, planName: row.plan || "", begins: row.begins || "", ends: row.ends || "", personConfirmed: row.personConfirmed === true });
+const planDetail = (row) => ({ payerId: row.payerId, kind: row.kind, planName: row.plan || "", groupNumber: row.groupNumber || "", begins: row.begins || "", ends: row.ends || "", personConfirmed: row.personConfirmed === true });
 const label = (row) => row.kind === "original-medicare" ? "Original Medicare" : row.plan && !norm(row.plan).includes(norm(row.payer)) ? `${row.payer} (${row.plan})` : row.plan || row.payer;
 
 // Turns the rows into one answer. The order follows ordinary payer-of-last-resort
@@ -286,10 +288,10 @@ function buildRequest(patient, payer, { memberId = "", dos = "", today = "" } = 
 async function checkCoverage({ patient, dos = "", today = "", send, medicare, searchPayer, onlyPayer = "", onlyMemberId = "" }) {
   let used = 0;
   const deadline = Date.now() + TOTAL_MS;
-  const asked = new Set(), rows = [];
+  const asked = new Set(), rows = [], answers = [];
   const take = () => (used < MAX_CHECKS ? (used += 1, true) : false);
 
-  const ask = async (payer, memberId) => {
+  const ask = async (payer, memberId, again = false) => {
     const timeoutMs = Math.min(CHECK_TIMEOUT_MS, deadline - Date.now());
     if (timeoutMs < 3000) return { payer: payer.name, payerId: payer.id, source: payer.source, state: "not-checked", namedPayers: [], reason: "Not checked: the other plans took too long. Check again in a few minutes." };
     if (!take()) return { payer: payer.name, payerId: payer.id, source: payer.source, state: "not-checked", namedPayers: [], reason: "Not checked: this press reached its limit of paid checks." };
@@ -305,6 +307,7 @@ async function checkCoverage({ patient, dos = "", today = "", send, medicare, se
         : "No answer came back in time. Try again in a few minutes.";
       return { payer: payer.name, payerId: payer.id, source: payer.source, state: "error", namedPayers: [], reason };
     }
+    answers.push({ payer: payer.name, payerId: payer.id, note: again ? "Asked again without the member ID on file." : "", data: answer.data });
     return readAnswer(answer.data, { payer, patient, medicare: payer.id === "CMS" });
   };
 
@@ -315,7 +318,7 @@ async function checkCoverage({ patient, dos = "", today = "", send, medicare, se
       // A rejected member ID is often a typo or an old card. Name + DOB can still match.
       // One check stays in reserve for a plan that Medicare names.
       if (t.memberId && t.payer.id !== "CMS" && ["72", "75"].includes(row.errorCode) && used < MAX_CHECKS - 1) {
-        const again = await ask({ ...t.payer, source: t.source }, "");
+        const again = await ask({ ...t.payer, source: t.source }, "", true);
         if (again.state === "active" || again.state === "inactive") return { ...again, memberIdCorrected: true };
       }
       return row;
@@ -349,11 +352,11 @@ async function checkCoverage({ patient, dos = "", today = "", send, medicare, se
     }
     if (missingMbi) rows.push({ payer: "Medicare", payerId: "CMS", source: "file", state: "not-checked", namedPayers: [], reason: "No Medicare number on file. Add it from the red, white and blue card, then check again." });
   }
-  const answers = await run(first);
+  const firstRows = await run(first);
 
   // Follow the plans those answers named.
   const second = [];
-  for (const row of answers) {
+  for (const row of firstRows) {
     if (!["active", "inactive"].includes(row.state)) continue;
     for (const p of row.namedPayers) {
       if (second.length >= 2) break;
@@ -364,15 +367,21 @@ async function checkCoverage({ patient, dos = "", today = "", send, medicare, se
   if (second.length) await run(second);
 
   // The plan Medicare named is the Advantage plan, whatever its own label says.
-  const maName = answers.find((r) => r.advantage)?.advantage;
+  const maName = firstRows.find((r) => r.advantage)?.advantage;
   if (maName) {
     const maPayer = await resolvePayer(maName, { advantage: true, searchPayer });
     for (const r of rows) if (maPayer && r.payerId === maPayer.id && r.kind === "commercial") r.kind = "medicare-advantage";
   }
   const primary = (patient.coverages || [])[0];
-  return { ...decide(rows, { onFilePrimary: onlyPayer ? "" : clean(primary?.payerName) }), checksUsed: used,
+  const out = { ...decide(rows, { onFilePrimary: onlyPayer ? "" : clean(primary?.payerName) }), checksUsed: used,
     checked: rows.map((r) => ({ payer: r.payer, payerId: r.payerId, state: r.state, plan: r.plan || "", memberId: r.payerId === "CMS" ? "" : r.memberId || "", source: r.source })) };
+  // The insurers' whole answers go to the patient's record and nowhere else. Not
+  // enumerable, so sending or copying the result to a screen leaves them out.
+  Object.defineProperty(out, "answers", { value: answers });
+  return out;
 }
+
+const packAnswers = (answers) => answers?.length ? zlib.gzipSync(JSON.stringify(answers), { level: 9 }).toString("base64") : "";
 
 // Should this check go on the patient's record? Only when an insurer answered, and
 // never when one of the answers was about someone else.
@@ -386,7 +395,8 @@ function saveable(result) {
 function checkRecord({ app, patient, result, dateOfService, checkedAt, wellness = null }) {
   const { state, headline, billFirst, thenBill, inactive, problems, notes, nextStep, checked } = result;
   return { bhwPatientId: patient.id, app, identity: { first: patient.first, last: patient.last, dob: patient.dob }, dateOfService, checkedAt, wellness,
-    checked: (checked || []).map((row) => ({ state: row.state })), result: { state, headline, billFirst, thenBill, inactive, problems, notes, nextStep } };
+    checked: (checked || []).map((row) => ({ state: row.state })), result: { state, headline, billFirst, thenBill, inactive, problems, notes, nextStep },
+    fullAnswers: packAnswers(result.answers) };
 }
 
-module.exports = { MAX_CHECKS, saveable, checkRecord, KNOWN_PAYERS, checkCoverage, decide, readAnswer, resolvePayer, pickSearchedPayer, identityCheck, isOriginalMedicareName };
+module.exports = { MAX_CHECKS, saveable, packAnswers, checkRecord, KNOWN_PAYERS, checkCoverage, decide, readAnswer, resolvePayer, pickSearchedPayer, identityCheck, isOriginalMedicareName };

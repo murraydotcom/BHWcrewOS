@@ -11,15 +11,18 @@
 // evidence but no longer count as an AWV visit or AWV eligibility date.
 const AWV_CODES = ["G0438", "G0439"];
 
-// Everything one Medicare check asks for. A single paid request returns coverage,
-// the wellness visit and the screenings together. BHWcrewOS builds the same list
+// Everything one Medicare check can ask for. A single paid request returns coverage,
+// the wellness visit and the screenings together, and also hospital, skilled nursing,
+// hospice, home health, kidney, therapy, rehab and mental health details. Medicare
+// sends those only when they are asked for by code (CMS HETS 270/271 Companion Guide
+// 16-0, November 2026, sections 7.2 to 7.28; it accepts many codes in one request). BHWcrewOS builds the same list
 // from its screening catalog (lib/hets-preventive.js); a test there keeps them equal.
 const MEDICARE_SERVICES = Object.freeze([
-  ...["30", "BZ", "71", "BT", "67", "CQ", "80", "CO", "BD"].map((value) => ({ system: "STC", value })),
-  ...("G0402 G0403 G0404 G0405 0464U 74263 81528 G0104 G0105 G0121 G0327 G0328 82270 77078 77080 77081 G0130 " +
+  ...["30", "MH", "47", "48", "49", "AG", "A5", "A7", "42", "45", "RN", "10", "64", "AD", "AE", "AF", "BF", "BG", "BZ", "71", "BT", "67", "CQ", "80", "CO", "BD"].map((value) => ({ system: "STC", value })),
+  ...("G0101 G0476 G0402 G0403 G0404 G0405 0421U 0464U 74263 81528 G0104 G0105 G0121 G0327 G0328 82270 77078 77080 77081 G0130 " +
   "76977 80061 82465 83718 84478 G0446 82947 82950 82951 83036 71271 77067 76706 G0444 G0442 G0443 G0447 " +
   "G0473 G0445 G0102 G0103 86704 86706 87340 87341 G0499 G0472 G0567 80081 G0011 G0013 G0432 G0433 G0435 " +
-  "G0475 90670 90671 90677 90684 90732").split(" ").map((value) => ({ system: "HCPCS", value })),
+  "G0475 90670 90671 90677 90684 90732 G0117 G0118").split(" ").map((value) => ({ system: "HCPCS", value })),
 ]);
 
 const dashDate = (d) => {
@@ -141,7 +144,8 @@ function parse271(r) {
     });
     if (!AWV_CODES.includes(code)) continue;
     for (const date of dates) {
-      if (date.kind.startsWith("latestVisit") && date.date <= today()) {
+      // Medicare sends past services as "service" dates (DTP 472).
+      if (/^(latestVisit|service)/.test(date.kind) && !date.kind.endsWith(".end") && date.date <= today()) {
         if (!out.awvLast || date.date > out.awvLast) out.awvLast = date.date;
       } else if (!date.kind.endsWith(".end") && /benefit|eligib/i.test(date.kind)) {
         if (!out.awvNext || date.date < out.awvNext) out.awvNext = date.date;
@@ -188,6 +192,23 @@ function awvStatus(parsed, t = today()) {
   return "Unknown";
 }
 
+// Care-plan paperwork codes, not preventive services.
+const NOT_PREVENTIVE = new Set(["G0179", "G0180"]);
+
+// Medicare repeats a screening code for its cost, professional and technical parts.
+// The tracker keeps up to 200 rows, so each code becomes one row with all its dates.
+function preventiveRows(services) {
+  const rows = new Map();
+  for (const item of services) {
+    if (NOT_PREVENTIVE.has(item.code)) continue;
+    const row = rows.get(item.code);
+    if (!row) { rows.set(item.code, { ...item, dates: [...item.dates] }); continue; }
+    if (!row.dates.length && item.dates.length) row.info = item.info;
+    for (const date of item.dates) if (!row.dates.some((d) => d.kind === date.kind && d.date === date.date)) row.dates.push(date);
+  }
+  return [...rows.values()];
+}
+
 // The part of a Medicare answer that belongs on the care-management record.
 // The record keeps any field left out here, so nothing is blanked by accident:
 //   - A failed check says so and leaves the saved wellness dates alone.
@@ -213,7 +234,7 @@ function wellnessProfile({ patientId, payer = "", parsed, error = "", serviceDat
     awvLastDate: parsed.awvLast || "",
     awvNextEligibleDate: parsed.awvNext || awvNextEligibleFromLast(parsed.awvLast) || "",
   });
-  if (parsed.services.length) profile.preventiveServices = parsed.services;
+  if (parsed.services.length) profile.preventiveServices = preventiveRows(parsed.services);
   return forToday || profile.awvStatus || profile.preventiveServices ? profile : null;
 }
 
