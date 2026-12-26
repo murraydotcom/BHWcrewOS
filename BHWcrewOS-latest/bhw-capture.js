@@ -725,6 +725,9 @@ import {
     $("organizeBtn").disabled = busy;
     $("saveBtn").disabled = busy;
   }
+  function crewToken() {
+    try { return sessionStorage.getItem("crewos_token") || ""; } catch { return ""; }
+  }
   function cleanAudioType(type) {
     return String(type || "audio/webm").split(";")[0].trim().toLowerCase() || "audio/webm";
   }
@@ -758,7 +761,7 @@ import {
       } else {
         var response = await fetch("/.netlify/functions/bhw-capture-transcribe", {
           method: "POST",
-          headers: { "Content-Type": cleanAudioType(blob.type), "X-BHW-Capture-Non-PHI": "true" },
+          headers: { "Content-Type": cleanAudioType(blob.type), "X-BHW-Capture-Non-PHI": "true", Authorization: "Bearer " + crewToken() },
           body: blob,
         });
         data = {};

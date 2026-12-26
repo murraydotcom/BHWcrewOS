@@ -8,7 +8,7 @@ Phone-first, installable capture surface for non-PHI BHW thinking plus patient-l
 
 - Every active, verified CrewOS staff account may request Clinical access; the signed-in identity, role, and access level remain attached to the server-side audit path.
 - Clinical requires re-entering the CrewOS PIN and uses a 15-minute in-memory session plus five-minute clinical cloud tokens.
-- Non-clinical audio uses the bounded Netlify/OpenAI transcription function. Clinical audio uses the existing consent-gated Google Cloud Speech-to-Text service.
+- Non-clinical audio uses the bounded Netlify transcription function: OpenAI, or Google through the RCM Cloud API when `USE_GOOGLE_VOICE_NOTES` is on. Clinical audio uses the existing consent-gated Google Cloud Speech-to-Text service.
 - After successful transcription, raw audio is discarded by default.
 - A user may explicitly keep one recording in the current device's IndexedDB cache. Device-only audio is never included in the cloud payload or JSON export.
 - Clinical never permits device-audio retention, browser live speech recognition, IndexedDB storage, offline fallback, or JSON export.
@@ -67,6 +67,7 @@ No new Netlify secret is required when the existing CrewHQ cloud path is already
 - `SESSION_SECRET` — existing CrewOS session signing secret.
 - `OPENAI_API_KEY` — existing transcription key.
 - `OPENAI_TRANSCRIBE_MODEL` — optional; defaults to `gpt-4o-mini-transcribe`.
+- `USE_GOOGLE_VOICE_NOTES` — optional; `true` sends non-clinical audio to Google, `test` only administrators' recordings, anything else keeps OpenAI.
 - `BHW_CAPTURE_CLINICAL_ENABLED` — set to `true` in Cloud Run only after the protected-path go-live review.
 - `REAL_PATIENT_TRANSCRIPTION_ENABLED` — must also be `true` before Clinical permits real-patient audio.
 
@@ -79,7 +80,7 @@ The Cloud Run service continues to use its existing `GOOGLE_CLOUD_PROJECT` and `
 - `bhw-capture-auth.mjs` — CrewOS return URL, server-verified staff session, and sign-out behavior.
 - `bhw-capture-clinical.mjs` — in-memory Clinical reauthentication, scoped token exchange, patient/consent reads, transcription, encounter save, and reference reads.
 - `bhw-capture-sync.mjs` — testable CrewOS/Cloud Run client and cloud-safe memory serializers.
-- `netlify/functions/bhw-capture-transcribe.js` — bounded, in-memory non-PHI OpenAI transcription proxy.
+- `netlify/functions/bhw-capture-transcribe.js` — bounded, in-memory non-PHI transcription proxy for signed-in staff.
 - `bhw-capture.webmanifest` and `bhw-capture-sw.js` — installable shell; the service worker does not intercept application requests.
 
 ## Synthetic smoke test
