@@ -1,10 +1,10 @@
 # Medication prior-authorization workbench in Clinical Intelligence
 
-The 24-Hour Encounter Operations page prepares and tracks a medication prior authorization when a reviewed encounter contains a new medication, restart, dose change, switch, or explicit coverage problem. It does **not** declare that prior authorization is required until staff record a patient-specific response from an authorized external source.
+The 24-Hour Encounter Operations page prepares and tracks a medication prior authorization when a reviewed encounter contains a new medication, restart, switch to a different medication, or explicit coverage problem. It does **not** declare that prior authorization is required until staff record a patient-specific response from an authorized external source.
 
 ## Workflow
 
-1. Clinical Intelligence identifies a new or changed medication from the structured encounter packet.
+1. Clinical Intelligence identifies a new or switched medication from the structured encounter packet. After a switch, the case is for the new drug: "Switch from sertraline to fluoxetine 20 mg daily" opens a case for fluoxetine 20 mg daily.
 2. It creates a structured medication PA case and a **Medication PA readiness + staff handoff** task assigned to **MA / Front Desk**.
 3. The case carries forward exact encounter evidence for common questions: request details, diagnosis/indication, symptoms and functional impact, prior therapies and response, allergies/contraindications, objective findings, quantity/duration, and clinical rationale.
 4. High-frequency medication groups add review prompts for information commonly requested for GLP-1/incretin, ADHD, antipsychotic, migraine, and insomnia medications. These prompts are readiness aids, not payer coverage criteria.
@@ -23,6 +23,7 @@ The payer selector distinguishes the plans BHW identified as current priorities:
 
 - The payer/PBM or pharmacy response for the patient's current benefit is authoritative. Static rules, medication names, and dated formularies never prove that PA is required.
 - Continue/refill language by itself does not create a new medication PA task. Explicit coverage language still does.
+- A new dose, time of day, or form of the same drug ("sertraline changed from 50 mg to 100 mg", "metformin to metformin ER") does not create one either. A sentence with two switches opens a case for the first one, so put each switch on its own line.
 - Suggested answers use only documented encounter content and reviewed patient-registry context. Unanswered questions remain blank.
 - The staff handoff cannot change the prescription or clinical rationale.
 - A staff member cannot record **PA required — externally confirmed** or **No PA required — externally confirmed** based only on a dated formulary clue.

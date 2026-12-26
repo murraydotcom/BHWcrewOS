@@ -249,9 +249,13 @@ function normalizeCaseStatus(value) {
 export function buildMedicationEpaCases(encounter = {}, existingCases = [], now = new Date()) {
   const readiness = buildMedicationAuthorizationReadiness(encounter);
   const previousByKey = new Map([].concat(existingCases || []).map((item) => [clean(item.medicationKey || item.medicationId || item.sourceText, 200).toLowerCase(), item]));
+  const usedCases = new Set(readiness.candidates.map((candidate) => previousByKey.get(caseKey(candidate))).filter(Boolean));
   return readiness.candidates.map((candidate, index) => {
     const key = caseKey(candidate);
-    const previous = previousByKey.get(key) || existingCases[index] || {};
+    // Falling back to list position must not hand one drug another drug's saved
+    // answers or status, which would happen when a new case opens above it.
+    const byPosition = usedCases.has(existingCases?.[index]) ? null : existingCases?.[index];
+    const previous = previousByKey.get(key) || byPosition || {};
     const questions = mergeQuestions(candidate.questions, previous.questions);
     const questionnaire = normalizeQuestionnaire(previous.payerQuestionnaire, questions);
     const createdAt = iso(previous.createdAt) || iso(encounter.completedAt) || new Date(now).toISOString();

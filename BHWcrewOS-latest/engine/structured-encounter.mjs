@@ -1,4 +1,5 @@
 import { medicationAction } from "./medication-prior-auth.mjs";
+import { isRecognizedMedicationSwitch } from "./medication-switch.mjs";
 
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -61,7 +62,7 @@ export function normalizeMedication(value, index = 0) {
 export function detectStructuredEncounter(noteText = "") {
   const note = String(noteText || "");
   const medicationPattern = /\b(?:start(?:ed)?|continue(?:d)?|increase(?:d)?|decrease(?:d)?|stop(?:ped)?|discontinue(?:d)?|prescrib(?:e|ed|ing)|medication|tablet|capsule|mcg|mg)\b/i;
-  const medicationSentences = uniqueText(sentences(note).filter((sentence) => medicationPattern.test(sentence) || CONTROLLED_PATTERN.test(sentence))).slice(0, 20);
+  const medicationSentences = uniqueText(sentences(note).filter((sentence) => medicationPattern.test(sentence) || CONTROLLED_PATTERN.test(sentence) || isRecognizedMedicationSwitch(sentence))).slice(0, 20);
   return {
     medications: medicationSentences.map(normalizeMedication),
     orders: matchingSentences(note, /\b(?:order(?:ed)?|lab(?:s)?|cbc|cmp|a1c|imaging|x-?ray|mri|ct scan|ultrasound)\b/i),
