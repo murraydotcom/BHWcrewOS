@@ -184,7 +184,7 @@ textarea{resize:vertical;min-height:60px;line-height:1.5}
         </div>
       </div>
 
-      <div id="marylandStudio" class="prefill" hidden></div><div id="fmlaStudio" class="prefill" hidden></div><div id="disabilityStudio" class="prefill" hidden></div><div class="grid2" id="reqFields"></div>
+      <div id="marylandStudio" class="prefill" hidden></div><div id="fmlaStudio" class="prefill" hidden></div><div id="disabilityStudio" class="prefill" hidden></div><div id="mtaAnswers" class="prefill" aria-live="polite" hidden></div><div class="grid2" id="reqFields"></div>
     </div>
 
     <div class="panel" style="margin-top:16px">
@@ -398,7 +398,7 @@ $("types").innerHTML = PACKETS.map(p =>
 ).join("");
 $("types").addEventListener("click", e => {
   const b = e.target.closest(".type"); if(!b) return;
-  state.packet = b.dataset.id; state.bodyOverride=""; state.checks={};
+  state.packet = b.dataset.id; state.bodyOverride=""; state.checks={}; clearMtaAnswers();
   buildForm(); renderAll(); updateOfficial();
 });
 
@@ -507,6 +507,7 @@ async function post(fn, body){
 function payerMatch(v){ if(!v) return ""; const s=String(v).toLowerCase(); const hit=F.payer.options.find(o=>o && (o.toLowerCase().includes(s)||s.includes(o.toLowerCase()))); return hit || "Other"; }
 
 function setConnected(name){
+  if(!TOKEN) clearMtaAnswers();
   if(!TOKEN && marylandStudio) marylandStudio.disconnect();
   if(!TOKEN && fmlaStudio) fmlaStudio.disconnect();
   if(!TOKEN && disabilityStudio) disabilityStudio.disconnect();
@@ -561,7 +562,7 @@ $("patientPickBtn").addEventListener("click", ()=>{
   const p = id ? PATIENTS.find(x=>(x.bhwId||x.bhwPatientId)===id) : exactMatches.length===1 ? exactMatches[0] : null;
   if(!p){ marylandReady.then(studio=>studio.disconnect()); fmlaReady.then(studio=>studio.disconnect()); disabilityReady.then(studio=>studio.disconnect()); $("patientHint").textContent="No unique Registry match — select the exact patient."; return; }
   if(p.selectable===false){ marylandReady.then(studio=>studio.disconnect()); fmlaReady.then(studio=>studio.disconnect()); disabilityReady.then(studio=>studio.disconnect()); $("patientHint").textContent=`${p.name} (${p.bhwId}) is ${p.status}; new paperwork cannot be started from this list.`; return; }
-  state.fields={patient:p.name}; state.icds=[]; state.bodyOverride=""; state.checks={};
+  state.fields={patient:p.name}; state.icds=[]; state.bodyOverride=""; state.checks={}; clearMtaAnswers();
   marylandReady.then(studio=>studio.setPatient(p));
   fmlaReady.then(studio=>studio.setPatient(p));
   disabilityReady.then(studio=>studio.setPatient(p));
@@ -577,6 +578,15 @@ $("patientPickBtn").addEventListener("click", ()=>{
 });
 
 $("aiBtn").addEventListener("click", aiExtract);
+// Draft answers to the MTA Part B questions. They come only with a Google reading.
+let mtaRead=0;
+function clearMtaAnswers(){ mtaRead++; $("mtaAnswers").hidden=true; $("mtaAnswers").innerHTML=""; }
+async function showMtaAnswers(d,read){
+  const { mtaAnswersHtml }=await import("/assets/mta-answers.mjs");
+  if(read!==mtaRead) return;
+  $("mtaAnswers").innerHTML=mtaAnswersHtml(d);
+  $("mtaAnswers").hidden=!$("mtaAnswers").innerHTML;
+}
 async function aiExtract(){
   if(["asthma","medicationAuth"].includes(state.packet)) return (await marylandReady).review();
   if(state.packet==="disability") return (await disabilityReady).analyze();
@@ -584,11 +594,13 @@ async function aiExtract(){
   const t=$("noteText").value.trim(); if(!t) return;
   if(!TOKEN){ openSignin(); return; }
   $("prefillNote").textContent="Reading note with AI…";
-  const { ok, status, d } = await post("note-extract",{note:t});
+  clearMtaAnswers(); const read=mtaRead, mta=state.packet==="mta";
+  const { ok, status, d } = await post("note-extract",{note:t,...(mta?{formType:"mta_mobility_part_b"}:{})});
   if(status===401) return expire("Session expired — reconnect, then try AI read.");
   if(!ok){ $("prefillNote").textContent = d.error || "AI unavailable."; if(d.needsKey) localScan(); return; }
   applyExtract(d.fields||{}, d.icds||[]);
   $("prefillNote").textContent=`AI prefilled ${Object.keys(d.fields||{}).length} field(s) and ${(d.icds||[]).length} code(s). Review before printing.`;
+  if(mta && d.qa) await showMtaAnswers(d,read);
 }
 function applyExtract(fields, icds){
   const map={patient:"patient",dob:"dob",mrn:"mrn",memberId:"member",insurer:"payer",dateFrom:"dateFrom",dateTo:"dateTo",medication:"medication",triedFailed:"triedFailed",limitations:"limitations"};
