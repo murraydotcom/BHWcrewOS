@@ -22,6 +22,7 @@ const GROUPS = [
     ['Send a Fax','Send a reviewed PDF through the practice line.','/bhw-fax.html'],
   ]],
   ['Training & Resources', [
+    ['Hours & Schedule','Enter your hours, see your schedule and your own totals.','/bhw-hours.html'],
     ['welcometoBHW','Onboarding and new-teammate checklists.','https://welcometobhw.netlify.app/'],
     ['Policies & SOPs','BHW-wide controlled policies, compliance standards, and printable appendix forms.','/bhw-policy-sop-library.html'],
     ['Care Program SOP','Enrollment, program guidance, and staff training.','/bhw-care-program-sop.html'],
