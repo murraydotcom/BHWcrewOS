@@ -1,7 +1,11 @@
 const {getSession,json}=require('./_lib');
+const {googleIsOn,askGoogle}=require('./lib/google-reader');
+// USE_GOOGLE_DISABILITY_ANALYZE (Netlify env) picks the reader: true = Google through
+// the RCM Cloud API, test = Google for patient BHW0000 only, anything else = OpenAI.
+// When Google is picked and fails, staff see the error; the packet never goes to OpenAI instead.
 exports.handler=async event=>{
  if(event.httpMethod!=='POST')return json(405,{error:'POST only'});
- if(!getSession(event))return json(401,{error:'Sign in to CrewOS.'});
+ const actor=getSession(event);if(!actor)return json(401,{error:'Sign in to CrewOS.'});
  if((event.body||'').length>250000)return json(413,{error:'Choose a smaller packet or relevant excerpts. Nothing was analyzed.'});
  let input;try{input=JSON.parse(event.body||'{}');}catch{return json(400,{error:'Invalid request.'});}
  const {PROGRAMS,cleanAnalysis,REFERENCES}=await import('../../assets/disability-core.mjs');
@@ -9,6 +13,14 @@ exports.handler=async event=>{
  for(const [key,max] of Object.entries({packetText:60000,guidelines:80000,notes:60000,patientReport:15000}))if(typeof input[key]!=='string'||input[key].length>max)return json(400,{error:'Document text exceeds the supported limit. Nothing was truncated.'});
  if(!input.packetText.trim())return json(400,{error:'Upload or paste the actual packet first.'});
  if(!Array.isArray(input.questions)||input.questions.length>150||input.questions.some(q=>!q||typeof q.id!=='string'||q.id.length>100||typeof q.question!=='string'||q.question.length>2000||typeof q.answer!=='string'||q.answer.length>4000))return json(400,{error:'Invalid question or answer list.'});
+ if(googleIsOn('USE_GOOGLE_DISABILITY_ANALYZE',input.patientId==='BHW0000')){
+  const reassurance='Your answers have not changed.';
+  const {program,packetText,guidelines,notes,patientReport}=input;
+  const {data,failed}=await askGoogle('/v1/disability/analyze',{actor,reassurance,body:{program,packetText,guidelines,notes,patientReport,questions:input.questions.map(({id,question,answer})=>({id,question,answer}))}});
+  if(failed)return failed;
+  if(!data.review||typeof data.review!=='object')return json(502,{error:`The Google AI reader sent back an unreadable answer. Try again. ${reassurance}`});
+  return json(200,cleanAnalysis(data.review,input));
+ }
  if(!process.env.OPENAI_API_KEY)return json(503,{error:'OpenAI review is not connected. You can still complete the visit checklist manually.'});
  const ssa=input.program.startsWith('ssa');
  const guideline=ssa?`SSA references checked 2026-09-09: ${REFERENCES.map(r=>r.join(': ')).join('\n')}. Medical evidence should establish impairment and function. Supportability and consistency are central for claims filed on or after March 27, 2017; do not automatically give treating-source opinions controlling weight. CE guidance describes DDS-requested examinations, not universal criteria for every disability form. A CE report requires narrative history, actual observed examination, and functional medical opinion, not merely a checklist; the disability decision is reserved to SSA. No automatic listing match. If a specific listing is relevant, ask the clinician to verify its current criteria and supply the source; do not invent thresholds.`:'Use the supplied insurer or program instructions only. SSA rules are not interchangeable with private disability, workers compensation, ADA accommodation, or other programs. Ask for the applicable definition when absent.';
