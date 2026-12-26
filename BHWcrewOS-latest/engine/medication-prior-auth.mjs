@@ -1,3 +1,5 @@
+import { medicationStartedAfterStop, medicationSwitchTarget } from "./medication-switch.mjs";
+
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
 function unique(values = []) {
@@ -28,6 +30,9 @@ function looksLikeNonMedicationPlan(text = "") {
 
 export function medicationAction(value = "") {
   const text = medicationText(value);
+  // Checked first: "Stop sertraline, switch to fluoxetine" is a switch, not only a stop.
+  if (medicationSwitchTarget(text)) return "switched";
+  if (medicationStartedAfterStop(text)) return "new";
   if (/\b(?:stop(?:ped)?|discontinue(?:d)?|hold)\b/i.test(text)) return "stopped";
   if (/\b(?:start(?:ed|ing)?|restart(?:ed|ing)?|initiat(?:e|ed|ing)|begin|prescrib(?:e|ed|ing)|new\s+(?:medication|prescription)|trial\s+of)\b/i.test(text)) return "new";
   if (/\b(?:increase(?:d)?|decrease(?:d)?|titrate(?:d)?|switch(?:ed)?|change(?:d)?(?:\s+(?:to|from))?)\b/i.test(text)) return "changed";
@@ -106,7 +111,11 @@ export function medicationAuthorizationCandidates(encounter = {}) {
   return [].concat(encounter.medications || []).map((medication, index) => {
     const sourceText = medicationText(medication);
     const action = clean(medication?.action) || medicationAction(sourceText);
-    const medicationTerms = unique([clean(medication?.name), sourceText.split(/\s+/)[0]])
+    // After a switch the request is for the new drug, so its name, dose and prompts are used.
+    const newDrug = ["switched", "new"].includes(action)
+      ? medicationSwitchTarget(sourceText) || medicationStartedAfterStop(sourceText)
+      : null;
+    const medicationTerms = unique(newDrug ? [newDrug.name.split(" ")[0]] : [clean(medication?.name), sourceText.split(/\s+/)[0]])
       .map((term) => term.replace(/[^a-z0-9-]/gi, ""))
       .filter((term) => term.length >= 4);
     const coverageIssueInNote = noteSentences.some((sentence) =>
@@ -114,16 +123,17 @@ export function medicationAuthorizationCandidates(encounter = {}) {
       && medicationTerms.some((term) => sentence.toLowerCase().includes(term.toLowerCase())));
     return {
       id: clean(medication?.id) || `medication:${index + 1}`,
-      name: clean(medication?.name) || sourceText.slice(0, 120),
-      doseFrequency: clean(medication?.doseFrequency),
+      name: newDrug?.name || clean(medication?.name) || sourceText.slice(0, 120),
+      doseFrequency: newDrug ? newDrug.doseFrequency : clean(medication?.doseFrequency),
+      requestText: newDrug?.text || sourceText,
       sourceText,
       action,
       coverageIssueInNote,
-      questionSets: classQuestionSets(sourceText),
+      questionSets: classQuestionSets(newDrug?.text || sourceText),
     };
   }).filter((medication) => {
     if (!medication.sourceText || looksLikeNonMedicationPlan(medication.sourceText) || ["stopped", "continuation"].includes(medication.action)) return false;
-    return medication.action === "new" || medication.action === "coverage_issue" || medication.coverageIssueInNote;
+    return ["new", "switched", "coverage_issue"].includes(medication.action) || medication.coverageIssueInNote;
   });
 }
 
@@ -133,10 +143,10 @@ export function buildMedicationAuthorizationReadiness(encounter = {}) {
   const allergies = reviewedSnapshotValues(encounter, "allergies").join("; ");
   const coverage = encounter.coverage && typeof encounter.coverage === "object" ? encounter.coverage : {};
   const candidates = medicationAuthorizationCandidates(encounter).map((medication) => {
-    const request = medication.sourceText || [medication.name, medication.doseFrequency].filter(Boolean).join(" — ");
+    const request = medication.requestText || [medication.name, medication.doseFrequency].filter(Boolean).join(" — ");
     const questions = [
       question("requested_medication", "Requested medication, strength, route, and frequency", request),
-      question("request_type", "Is this a new start, restart, dose change, or coverage problem?", medication.action.replaceAll("_", " ")),
+      question("request_type", "Is this a new start, restart, medication switch, dose change, or coverage problem?", medication.action.replaceAll("_", " ")),
       question("diagnosis_indication", "What diagnosis and clinical indication support the request?", [diagnoses, evidence(noteSentences, /\b(?:diagnos(?:is|ed)|indication|treat(?:ing|ment)?|for\s+(?:the\s+)?(?:management|treatment|control)\s+of)\b/i)].filter(Boolean).join(" · ")),
       question("symptoms_severity", "What current symptoms, severity, and functional impact are documented?", evidence(noteSentences, /\b(?:symptom|sever|impair|function|score|scale|frequency|episodes?|days? per (?:week|month))\b/i)),
       question("prior_therapies", "Which medications or therapies were previously tried, including dose/duration, response, and adverse effects?", evidence(noteSentences, /\b(?:tried|failed|failure|inadequate response|ineffective|did not respond|intoler|adverse|side effect|previously used|discontinued because)\b/i)),
