@@ -32,14 +32,15 @@ export const BHW_QPP_2026 = frozen({
   participation: frozen({
     status: "opt-in-eligible",
     options: frozen(["individual", "group"]),
-    preliminary: true,
-    checkedOn: "2026-09-21",
-    source: "CMS QPP Participation Status Tool and CCSQ Service Center ticket CS2783478",
+    preliminary: false,
+    checkedOn: "2026-12-16",
+    determinationNote: "Final 2026 MIPS low-volume and special-status determination; QP/APM status may still change.",
+    source: "CMS QPP Participation Status Tool (December 2026 verification); prior CCSQ Service Center ticket CS2783478",
     cmsTicket: "CS2783478",
-    nextEligibilityReview: "2026-10",
-    finalEligibilityExpected: "2026-12",
+    nextEligibilityReview: "2027-01",
+    finalEligibilityVerifiedOn: "2026-12-16",
     submissionWindow: frozen({
-      opens: "2027-01-02",
+      opens: "2027-01-04",
       closes: "2027-03-31",
     }),
   }),
@@ -51,7 +52,7 @@ export const BHW_QPP_2026 = frozen({
     beneficiaries: frozen({ threshold: 200, comparison: "greater-than", currentExceeds: false }),
     allowedCharges: frozen({ threshold: 90_000, comparison: "greater-than", currentExceeds: false }),
     coveredServices: frozen({ threshold: 200, comparison: "greater-than", currentExceeds: true }),
-    sourceState: "CMS-QPP-initial-2026",
+    sourceState: "CMS-QPP-final-2026",
   }),
   traditionalMips: frozen({
     available: true,
@@ -65,11 +66,14 @@ export const BHW_QPP_2026 = frozen({
     role: "future-readiness-shadow",
     rationale: "Primary-care MVP applicable to Family Medicine and Nurse Practitioners.",
     registrationDeadline: "2026-11-30T20:00:00-05:00",
-    currentRegistrationState: "not-currently-available",
-    eligibilityGate: "BHW must become required-to-report before the 2026 MVP registration deadline.",
+    currentRegistrationState: "2026-registration-closed",
+    eligibilityGate: "2026 registration closed November 30. A threshold forecast is not CMS eligibility or registration authorization.",
   }),
   requirements: frozen({
     qualityPerformancePeriodMonths: 12,
+    traditionalQualityMeasureMinimum: 6,
+    traditionalQualityOutcomeOrHighPriorityMinimum: 1,
+    traditionalQualityDataCompletenessMinimum: 0.75,
     improvementActivitiesRequiredSmallPractice: 1,
     improvementActivityMinimumDays: 90,
     costSource: "CMS administrative claims",
@@ -78,13 +82,30 @@ export const BHW_QPP_2026 = frozen({
   }),
 });
 
+// Initial PY2027 result is separate from the final PY2026 record.
+// The 2026 measure mappings below are not 2027 specifications.
+export const BHW_QPP_2027_INITIAL = frozen({
+  performanceYear: 2027,
+  checkedOn: "2026-12-16",
+  preliminary: true,
+  participation: "opt-in-eligible",
+  options: frozen(["individual", "group"]),
+  smallPractice: true,
+  hpsa: true,
+  lowVolumeFlags: frozen({ beneficiaries: false, allowedCharges: false, coveredServices: true }),
+  source: "CMS QPP Participation Status Tool",
+  requiresYearSpecificMeasureAndBenchmarkReview: true,
+  coreMeasureRequired: true,
+  formalOptInVerified: false,
+});
+
 export const BHW_QUALITY_DEADLINES_2026 = frozen([
   frozen({ id: "eligibility-check-1", date: "2026-10-15", title: "Eligibility + special-status check", kind: "internal" }),
   frozen({ id: "eligibility-check-2", date: "2026-11-01", title: "Internal QPP eligibility checkpoint", kind: "internal" }),
   frozen({ id: "eligibility-hard-stop", date: "2026-11-13", title: "BHW pre-deadline hard stop", kind: "internal" }),
   frozen({ id: "mvp-registration", date: "2026-11-30", title: "CMS 2026 MVP registration deadline", kind: "cms" }),
-  frozen({ id: "final-eligibility", date: "2026-12-31", title: "Final reconciled 2026 eligibility expected by December", kind: "cms-window" }),
-  frozen({ id: "submission-open", date: "2027-01-02", title: "2026 MIPS submission window opens", kind: "cms" }),
+  frozen({ id: "final-eligibility", date: "2026-12-16", title: "Final 2026 eligibility and initial 2027 status verified", kind: "internal" }),
+  frozen({ id: "submission-open", date: "2027-01-04", title: "2026 MIPS submission window opens", kind: "cms" }),
   frozen({ id: "submission-close", date: "2027-03-31", title: "2026 MIPS submission window closes", kind: "cms" }),
 ]);
 
@@ -132,9 +153,10 @@ export const BHW_M0005_MEASURES = frozen([
     direction: "higher",
     mvp: "M0005",
     sourceState: "verified-qpp-2026",
+    reportingRestriction: "2026 MIPS CQM and Part B claims specifications are MVP-only; validate any other collection type separately",
     dataMap: frozen({
-      denominator: "Women age 50–74 meeting the current measure specification",
-      numerator: "Eligible patients with qualifying mammography evidence in the measurement window",
+      denominator: "2026 MIPS CQM: women age 41–74 at the start of the period with a qualifying visit and no specified exclusions; this collection type is MVP-only",
+      numerator: "2026 MIPS CQM: qualifying mammography within 27 months before period end",
       likelySources: frozen(["Health Core preventive evidence", "CRISP Preventive Services", "claims"]),
       operationalActions: frozen(["outreach", "order", "appointment", "external-evidence", "documentation"]),
     }),
@@ -149,7 +171,7 @@ export const BHW_M0005_MEASURES = frozen([
     sourceState: "verified-qpp-2026",
     dataMap: frozen({
       denominator: "Patients age 12+ with qualifying encounters under the current measure specification",
-      numerator: "Standardized depression screening plus required follow-up documentation when positive",
+      numerator: "2026 MIPS CQM: standardized screening on encounter date or within prior 14 days; positive result requires a documented follow-up plan within 2 days after the encounter or on encounter date",
       likelySources: frozen(["Health Core encounters", "screening/questionnaire results", "care plan/follow-up documentation"]),
       operationalActions: frozen(["appointment", "provider-review", "documentation"]),
     }),
@@ -297,6 +319,9 @@ export function buildQualityCommandCenter(snapshot = {}) {
       mappedMeasures: BHW_M0005_MEASURES.length,
       measuresWithShadowRates: withRates,
       officialPoints: null,
+      traditionalMeasureMinimum: BHW_QPP_2026.requirements.traditionalQualityMeasureMinimum,
+      rateInputsAreNotCompleteness: true,
+      submissionReady: false,
     }),
     careGaps,
     improvementActivities: frozen({
@@ -318,7 +343,7 @@ export function buildQualityCommandCenter(snapshot = {}) {
       role: BHW_QPP_2026.primaryMvp.role,
     }),
     officialFinalScore: null,
-    canRegisterMvpNow: eligibility.status === "required-to-report",
+    canRegisterMvpNow: false, // PY2026 registration is closed; a forecast cannot reopen it.
     canSubmitToCms: false,
   });
 }

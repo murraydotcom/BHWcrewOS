@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BHW_QPP_2026,
+  BHW_QPP_2027_INITIAL,
+  BHW_QUALITY_DEADLINES_2026,
   BHW_M0005_MEASURES,
   evaluateLowVolumeFlags,
   evaluateLowVolumeThreshold,
@@ -17,13 +19,15 @@ test("2026 BHW configuration reflects current opt-in eligible small-practice sta
   assert.equal(BHW_QPP_2026.mode, "shadow");
   assert.equal(BHW_QPP_2026.participation.status, "opt-in-eligible");
   assert.deepEqual(BHW_QPP_2026.participation.options, ["individual", "group"]);
-  assert.equal(BHW_QPP_2026.participation.preliminary, true);
+  assert.equal(BHW_QPP_2026.participation.preliminary, false);
+  assert.equal(BHW_QPP_2026.participation.checkedOn, "2026-12-16");
+  assert.equal(BHW_QPP_2026.participation.submissionWindow.opens, "2027-01-04");
   assert.equal(BHW_QPP_2026.specialStatuses.smallPractice.individual, true);
   assert.equal(BHW_QPP_2026.specialStatuses.smallPractice.group, true);
   assert.equal(BHW_QPP_2026.specialStatuses.hpsa.group, true);
   assert.equal(BHW_QPP_2026.requirements.promotingInteroperability, "automatically-reweighted-small-practice");
   assert.equal(BHW_QPP_2026.primaryMvp.id, "M0005");
-  assert.equal(BHW_QPP_2026.primaryMvp.currentRegistrationState, "not-currently-available");
+  assert.equal(BHW_QPP_2026.primaryMvp.currentRegistrationState, "2026-registration-closed");
 });
 
 test("current low-volume threshold flags resolve to opt-in eligible", () => {
@@ -65,6 +69,7 @@ test("BHW primary-care measure identifiers are unique and staged for M0005 shado
   const ids = BHW_M0005_MEASURES.map((measure) => measure.id);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(ids, ["001", "112", "134", "236"]);
+  assert.match(BHW_M0005_MEASURES.find(m => m.id === "112").reportingRestriction, /MVP-only/);
   for (const measure of BHW_M0005_MEASURES) {
     assert.equal(measure.mvp, "M0005");
     assert.equal(measure.sourceState, "verified-qpp-2026");
@@ -115,6 +120,9 @@ test("command center blocks MVP registration under current status and never subm
     },
   });
   assert.equal(center.quality.measuresWithShadowRates, 4);
+  assert.equal(center.quality.traditionalMeasureMinimum, 6);
+  assert.equal(center.quality.submissionReady, false);
+  assert.equal(center.quality.rateInputsAreNotCompleteness, true);
   assert.equal(center.eligibility.status, "opt-in-eligible");
   assert.equal(center.canRegisterMvpNow, false);
   assert.equal(center.promotingInteroperability.status, "automatically-reweighted-small-practice");
@@ -124,7 +132,7 @@ test("command center blocks MVP registration under current status and never subm
   assert.ok(center.measures.every((measure) => measure.cmsPoints === null));
 });
 
-test("future required-to-report state may unlock the registration gate but not CMS submission", () => {
+test("a local threshold forecast cannot reopen closed MVP registration or unlock CMS submission", () => {
   const center = buildQualityCommandCenter({
     lowVolumeFlags: {
       beneficiaries: true,
@@ -133,7 +141,7 @@ test("future required-to-report state may unlock the registration gate but not C
     },
   });
   assert.equal(center.eligibility.status, "required-to-report");
-  assert.equal(center.canRegisterMvpNow, true);
+  assert.equal(center.canRegisterMvpNow, false);
   assert.equal(center.canSubmitToCms, false);
 });
 
@@ -141,4 +149,14 @@ test("registration deadline remains in the future as of the September 2026 statu
   const days = daysUntilRegistrationDeadline(new Date("2026-09-21T12:00:00-04:00"));
   assert.ok(days > 0);
   assert.ok(days < 90);
+});
+
+ test("PY2027 eligibility remains initial and separated from PY2026", () => {
+  assert.equal(BHW_QPP_2027_INITIAL.performanceYear, 2027);
+  assert.equal(BHW_QPP_2027_INITIAL.preliminary, true);
+  assert.equal(BHW_QPP_2027_INITIAL.participation, "opt-in-eligible");
+  assert.equal(BHW_QPP_2027_INITIAL.requiresYearSpecificMeasureAndBenchmarkReview, true);
+  assert.equal(BHW_QPP_2027_INITIAL.formalOptInVerified, false);
+  assert.equal(BHW_QUALITY_DEADLINES_2026.find(d => d.id === "submission-open").date, "2027-01-04");
+  assert.ok(daysUntilRegistrationDeadline(new Date("2026-12-16T12:00:00-05:00")) < 0);
 });
