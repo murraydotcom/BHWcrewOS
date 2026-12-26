@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Already Sick? Sick-Day Guide — BHW</title><link rel="stylesheet" href="/assets/bhw-checkin-launcher.css"></head>
+<body data-content-path="/bhw-already-sick.html"><header class="top"><div class="brand">BHW Medical Group · Sick-Day Guide</div></header><main class="wrap" id="app"><section class="card"><p>Opening your sick-day guide…</p></section></main>
+<script>
+(function launchSickDayGuide() {
+  "use strict";
+  const API = "https://bhw-medication-api-343692256275.us-east4.run.app";
+  const GUIDE = "https://bhw-already-sick-tracker.netlify.app/";
+  const app = document.getElementById("app");
+  const expectedPath = document.body.dataset.contentPath || "";
+  const params = new URLSearchParams(location.search);
+  const assignmentId = params.get("assignment") || "";
+  const token = params.get("token") || "";
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  function unavailable(message) {
+    app.innerHTML = `<section class="card"><p class="eyebrow">Private BHW link</p><h1>This link is unavailable.</h1><p>${esc(message)}</p><p>Call BHW at 443.762.5343 for a new link, or 240-936-8216 after hours. For an emergency, call 911.</p></section>`;
+  }
+
+  function render(assignment) {
+    const title = String(assignment.title || "Already Sick? Sick-Day Guide and Tracker").trim().slice(0, 200);
+    app.innerHTML = `<section class="card"><p class="eyebrow">Sent to you by BHW Medical Group</p><h1>${esc(title)}</h1><p>Your guide covers what to eat and drink, what each remedy does, and when to call us. The tracker is where you log your symptoms, temperature, fluids and every medicine or remedy you take.</p><div class="notice"><strong>Tap Send in the tracker so we can follow up.</strong> Your entries stay on your phone until you tap Send. We review them Monday to Friday, 9:30 AM to 4 PM.</div><a class="button" href="${esc(GUIDE + "#tracker")}">Open my symptom tracker</a><p><a href="${esc(GUIDE + "#guide")}">Read the sick-day guide</a></p><p class="fine">Urgent? Call 443.762.5343, or the BHW Urgent Line at 240-936-8216 after hours. For trouble breathing, chest pain or another emergency, call 911.</p></section>`;
+  }
+
+  async function load() {
+    if (!assignmentId || !token || !expectedPath) { unavailable("Please use the complete private link sent by BHW."); return; }
+    try {
+      const response = await fetch(`${API}/v1/public/content-assignments/${encodeURIComponent(assignmentId)}?token=${encodeURIComponent(token)}`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Link unavailable");
+      if (data.contentPath !== expectedPath) throw new Error("Wrong assignment");
+      render(data);
+    } catch {
+      unavailable("It may have expired or been revoked.");
+    }
+  }
+  load();
+}());
+</script></body></html>
