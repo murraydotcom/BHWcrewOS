@@ -791,7 +791,18 @@
             <label class="check-chip"><input type="checkbox" value="t2dm"> Type 2 Diabetes / Prediabetes</label>
             <label class="check-chip"><input type="checkbox" value="hf"> Heart Failure / Fluid Restriction</label>
             <label class="check-chip"><input type="checkbox" value="frailty"> Frailty / Sarcopenia Risk</label>
-            <label class="check-chip"><input type="checkbox" value="celiac_ibd"> Celiac / IBD / Bariatric History</label>
+            <label class="check-chip"><input type="checkbox" value="celiac_ibd"> IBD (Crohn's / Ulcerative Colitis)</label>
+            <label class="check-chip"><input type="checkbox" value="celiac"> Celiac Disease</label>
+            <label class="check-chip"><input type="checkbox" value="bariatric"> Bariatric Surgery</label>
+            <label class="check-chip"><input type="checkbox" value="ibs"> IBS</label>
+            <label class="check-chip"><input type="checkbox" value="gerd"> Reflux (GERD)</label>
+            <label class="check-chip"><input type="checkbox" value="htn"> High Blood Pressure</label>
+            <label class="check-chip"><input type="checkbox" value="lipids"> High Cholesterol / Triglycerides</label>
+            <label class="check-chip"><input type="checkbox" value="masld"> Fatty Liver (MASLD)</label>
+            <label class="check-chip"><input type="checkbox" value="thyroid_ai"> Autoimmune Thyroid</label>
+            <label class="check-chip"><input type="checkbox" value="osteopenia"> Low Bone Density</label>
+            <label class="check-chip"><input type="checkbox" value="dysautonomia"> Dysautonomia / POTS</label>
+            <label class="check-chip"><input type="checkbox" value="mcas"> Mast Cell Activation</label>
             <label class="check-chip"><input type="checkbox" value="ed_history"> Eating Disorder History (Blocks Deficit)</label>
           </div>
 
@@ -838,6 +849,22 @@
               <label for="lab-crp">hs-CRP (mg/L)</label>
               <input type="number" id="lab-crp" step="0.1" placeholder="e.g., 2.8" />
             </div>
+            <div>
+              <label for="lab-homocysteine">Homocysteine (umol/L)</label>
+              <input type="number" id="lab-homocysteine" step="0.1" placeholder="e.g., 11" />
+            </div>
+            <div>
+              <label for="lab-rbcmg">RBC Magnesium (mg/dL)</label>
+              <input type="number" id="lab-rbcmg" step="0.1" placeholder="e.g., 4.9" />
+            </div>
+            <div>
+              <label for="lab-zinc">Zinc (ug/dL)</label>
+              <input type="number" id="lab-zinc" placeholder="e.g., 72" />
+            </div>
+            <div>
+              <label for="lab-tg">Triglycerides (mg/dL)</label>
+              <input type="number" id="lab-tg" placeholder="e.g., 140" />
+            </div>
           </div>
           <label for="c-clinician-notes">Clinician Assessment, Exam &amp; Reconciliation Notes</label>
           <textarea id="c-clinician-notes" placeholder="Clinician observations, muscle mass exam, GI differential, or medication reconciliation decisions..."></textarea>
@@ -877,11 +904,30 @@
             <button class="btn btn-secondary" onclick="saveDraftOnly()">Save Draft</button>
             <button class="btn" onclick="finalizeAndSaveToChart()">Approve &amp; Save to Health Core Chart</button>
             <button class="btn btn-teal" onclick="printView('clinician')">Print / PDF Clinician Report</button>
-            <button class="btn btn-secondary" onclick="printView('patient')">Print / PDF Patient Plan</button>
+            <button class="btn btn-secondary" onclick="window.bhwPatientPlan?.print()">Print / PDF Patient Plan</button>
             <button class="btn btn-secondary" onclick="exportCharmHealthBundle()">Export CharmHealth Package</button>
           </div>
         </div>
         <div id="chart-save-feedback" style="margin-top:8px;"></div>
+      </div>
+
+      <div class="card kintsugi-accent no-print" id="patient-plan-card" hidden>
+        <h2><span>What the patient receives: Nutrition Plan + Food Serving Guide</span> <span id="patient-plan-status" class="tag"></span></h2>
+        <span class="hint">Built from this assessment, the labs and chart above, and the patient's Health Blueprint. Load the finished Blueprint so doses, daily targets and the eating pattern match it.</span>
+        <div class="btn-row" style="align-items:center;">
+          <label class="btn btn-secondary" style="margin:0; cursor:pointer;">Load the Health Blueprint file
+            <input type="file" id="patient-plan-blueprint" accept=".html,text/html" style="display:none;" />
+          </label>
+          <span id="patient-plan-blueprint-name" class="hint" style="margin:0;">No Blueprint loaded</span>
+        </div>
+        <div id="patient-plan-review"></div>
+        <div class="btn-row">
+          <button class="btn" id="patient-plan-open">Open the patient's plan</button>
+          <button class="btn btn-teal" id="patient-plan-print">Print / save as PDF</button>
+          <button class="btn btn-secondary" id="patient-plan-download">Download the file</button>
+          <button class="btn btn-secondary" id="patient-plan-sheet">Open the provider sheet</button>
+        </div>
+        <div id="patient-plan-message" class="hint" role="status" aria-live="polite"></div>
       </div>
 
       <div id="generated-plan-output">
@@ -1389,20 +1435,106 @@
         answers: {
           "goals.primary": ["Improve Energy", "Digestive Comfort"],
           "goals.top_priority": "Steady afternoon energy and less bloating after lunch",
+          "goals.context": "I've tried cutting things out before and just ended up eating less.",
           "goals.readiness": "8",
-          "goals.success_measure": "Have steady energy past 2 PM without bloating after lunch.",
-          "goals.desired_timeframe": "4–6 weeks",
-          "goals.confidence": "8",
-          "physiology.screen": ["Persistent fatigue / low energy", "Bloating, reflux, nausea, or bowel changes", "Hair shedding, brittle nails, mouth cracks, cramps, or tingling"],
+          "weight.change_6mo": "Stayed about the same",
+          "weight.intentional": "Not applicable (weight stable)",
+          "weight.preferred_direction": "Keep weight stable & feel better",
+          "appetite.two_weeks": "Fluctuates day to day",
           "appetite.meal_completion": "About half (50%)",
           "appetite.early_satiety": "Occasionally",
+          "appetite.eating_barriers": ["Bloating / Gas"],
+          "meals.eating_times": ["Lunch", "Dinner"],
+          "meals.count_per_day": "2 meals",
+          "meals.skip_frequency": "Almost daily",
+          "meals.skipped_which": ["Breakfast"],
+          "meals.first_food_time": "Coffee at 8:00 AM, first food around 1:00 PM",
+          "meals.last_food_time": "7:30 PM",
+          "meals.long_fasts_6h": "3–5 days/week",
+          "meals.timing_factors": ["Work / Shift schedule", "Forgetting / Busy"],
+          "meals.usual_breakfast": "Black coffee",
+          "meals.usual_lunch": "Salad with chicken breast",
+          "meals.usual_dinner": "Pasta with marinara",
+          "meals.usual_snacks": "Crackers, sometimes chocolate",
           "protein.meals_with_protein": "0–1 meals/day (Low)",
+          "protein.source_frequency": ["Poultry (Chicken/Turkey)", "Eggs", "Fish / Seafood"],
+          "protein.barriers": ["Prep time", "Digestive heaviness"],
+          "plants.veg_servings": "0–1 servings",
+          "plants.fruit_servings": "1–2 servings",
+          "plants.weekly_diversity": "10–19",
+          "plants.group_frequency": ["Leafy greens", "Berries / Citrus"],
+          "plants.barriers": ["Bloating / Gas", "Spoilage / Waste"],
+          "carbs.regular_foods": ["Rice (white/brown)", "Bread / Toast", "Pasta"],
+          "carbs.refined_frequency": "Daily",
+          "carbs.grain_profile": "Mostly refined / white grains",
+          "fats.regular_sources": ["Extra-virgin olive oil", "Nuts / Nut butters"],
+          "fats.fried_frequency": "Rarely / Never",
+          "fats.processed_meat_freq": "Rarely / Never",
+          "snacks.frequency": "1x/day",
+          "sweets.frequency": "1–3x/week",
+          "processed.packaged_fast_food": "1–2x/week",
+          "hydration.plain_water": "24–48 oz (3–6 cups)",
+          "hydration.other_beverages": "3 cups of black coffee, sometimes iced tea",
+          "hydration.last_caffeine": "3:00 PM",
+          "hydration.barriers": ["Forget to drink"],
+          "sensory.eating_environment": ["Rushed eating environment"],
+          "sensory.safe_foods": "Rice, eggs, and toast",
+          "sensory.disliked_exclusions": "Mushrooms, cottage cheese",
+          "interoception.signals": ["Don't notice hunger until shaky/irritable"],
+          "exec_func.barriers": ["Decision fatigue choosing meals", "Forget to eat when focused"],
+          "exec_func.helpful_supports": ["3–4 repeatable simple meal templates", "Phone/calendar meal reminders", "Pre-chopped / Frozen staples"],
+          "gi.diagnosed_allergies": "None",
+          "gi.intolerances": "Lactose",
+          "gi.trigger_foods": "Raw salads, onion",
           "gi.symptoms_list": ["Post-meal bloating", "Constipation"],
+          "gi.symptom_details": "Bloating starts about an hour after lunch.",
+          "gi.bowel_pattern": "Infrequent / Hard stools (Constipation)",
+          "gi.alarm_check": ["None of these"],
           "gi.dysphagia_screen": "No",
+          "culture.familiar_cuisines": "Mexican, Mediterranean",
+          "culture.heritage_keep": "My mom's chicken soup and tacos",
+          "culture.religious_ethical": "None",
+          "culture.household_influences": "My wife and two kids eat what I make",
+          "access.food_worry_12mo": "Never true",
+          "access.food_ran_out_12mo": "Never true",
+          "access.enough_48h": "Yes",
+          "access.food_sources": ["Supermarket / Grocery store"],
+          "access.grocery_ease": "Very easy",
+          "access.transportation": "Reliable personal car / transit",
+          "access.shopping_method": "Curbside pickup",
+          "access.budget_tier": "Moderate — mindful of cost",
+          "access.support_programs": "None",
+          "access.want_resource_help": "No",
+          "prep.who_cooks": "I cook most meals",
+          "prep.comfort_level": "Comfortable with simple recipes",
+          "prep.dinner_time_minutes": "15–30 minutes",
+          "prep.kitchen_equipment": ["Stove / Oven", "Microwave", "Refrigerator / Freezer", "Blender"],
+          "prep.who_helps": "No one",
+          "pattern.interested_styles": ["Balanced whole-food / Mediterranean", "Gentle GI / Low-FODMAP"],
+          "pattern.past_attempts": "Intermittent fasting for 3 months. It made the afternoons worse.",
+          "pattern.keto_interest": "Not interested",
+          "products.currently_using": ["Collagen peptides"],
+          "products.details": "One scoop in coffee",
+          "products.side_effects": "Whey shakes made me bloated",
+          "products.preferences": ["Dairy-free / Plant-based", "No artificial sweeteners / gums"],
+          "goals.success_measure": "Have steady energy past 2 PM without bloating after lunch.",
+          "goals.desired_timeframe": "4–6 weeks",
+          "goals.confidence": "7",
           "intake.recall24h": "Yesterday (typical workday): 8am black coffee; 1pm salad with chicken breast (ate half due to bloating); 7pm pasta with marinara. Skipped snacks.",
+          "physiology.screen": ["Persistent fatigue / low energy", "Bloating, reflux, nausea, or bowel changes", "Hair shedding, brittle nails, mouth cracks, cramps, or tingling"],
+          "energy.daily_pattern": "Morning okay, sharp afternoon crash (1–4 PM)",
+          "energy.exertion_recovery": "Normal tolerance",
+          "energy.rest_response": "Several hours (partial relief)",
           "nutrient.manifestations": ["Hair shedding", "Brittle nails"],
+          "assimilation.history": ["GERD / Gastritis"],
           "assimilation.support": ["PPI / Acid-suppressing drug"],
-          "medications.reconcile": "Taking Omeprazole 20 mg every morning before breakfast."
+          "rhythm.sleep_schedule": "11:00 PM to 6:30 AM",
+          "rhythm.sleep_quality": ["Unrefreshed on waking"],
+          "rhythm.reproductive": "Regular cycles, heavy the first two days",
+          "medications.reconcile": "Taking Omeprazole 20 mg every morning before breakfast.",
+          "supplements.other": "Collagen powder",
+          "function.activity": "Desk job, walks the dog 20 minutes a day",
+          "function.limitations": ["None"]
         },
         revisions: []
       },
@@ -1421,14 +1553,98 @@
         notes: "Unintentional 4 kg weight loss over 5 months; requests weight loss diet for midsection despite low BMI (20.9) and chair-rise weakness.",
         answers: {
           "goals.primary": ["Weight / Fat Loss", "Muscle Strength / Preservation"],
-          "goals.success_measure": "Lose belly fat while getting my leg strength back.",
+          "goals.top_priority": "Get my legs stronger",
+          "goals.readiness": "5",
           "weight.change_6mo": "Lost weight unintentionally",
           "weight.change_amount": "9 lbs (4 kg)",
+          "weight.change_duration": "5 months",
           "weight.intentional": "No — it happened without trying",
+          "weight.usual_stable": "About 150 lbs",
+          "weight.function_changes": ["Less physical strength", "Clothes fitting looser"],
+          "weight.preferred_direction": "Gradual, sustainable fat loss",
+          "appetite.two_weeks": "Reduced / Low appetite",
           "appetite.meal_completion": "About half (50%)",
+          "appetite.early_satiety": "Frequently (Early satiety)",
+          "appetite.eating_barriers": ["Low appetite", "Dental / Chewing discomfort"],
+          "meals.eating_times": ["Breakfast", "Lunch", "Dinner"],
+          "meals.count_per_day": "3 meals",
+          "meals.skip_frequency": "1–2 days/week",
+          "meals.skipped_which": ["Lunch"],
+          "meals.first_food_time": "9:00 AM",
+          "meals.last_food_time": "6:00 PM",
+          "meals.long_fasts_6h": "1–2 days/week",
+          "meals.timing_factors": ["Not feeling hungry earlier"],
+          "meals.usual_breakfast": "Toast and tea",
+          "meals.usual_lunch": "Half a bowl of soup",
+          "meals.usual_dinner": "A small piece of fish and rice",
+          "meals.usual_snacks": "Nothing most days",
           "protein.meals_with_protein": "0–1 meals/day (Low)",
-          "physiology.screen": ["Persistent fatigue / low energy", "Early fullness / reduced appetite", "Unintentional weight loss (>5% in 6 mo)"],
+          "protein.source_frequency": ["Fish / Seafood", "Eggs", "Beans / Lentils / Edamame"],
+          "protein.barriers": ["Low appetite / Fullness", "Cost / Budget"],
+          "plants.veg_servings": "0–1 servings",
+          "plants.fruit_servings": "0 servings",
+          "plants.weekly_diversity": "Fewer than 10",
+          "plants.group_frequency": ["Leafy greens"],
+          "plants.barriers": ["Cost", "Spoilage / Waste"],
+          "carbs.regular_foods": ["Rice (white/brown)", "Bread / Toast", "Potatoes / Sweet potatoes"],
+          "carbs.refined_frequency": "Daily",
+          "carbs.grain_profile": "Mostly refined / white grains",
+          "fats.regular_sources": ["Butter / Ghee"],
+          "fats.fried_frequency": "1–2x/week",
+          "fats.processed_meat_freq": "3+ times/week",
+          "snacks.frequency": "Rarely / Never",
+          "sweets.frequency": "1–3x/week",
+          "processed.packaged_fast_food": "1–2x/week",
+          "hydration.plain_water": "Less than 24 oz (<3 cups)",
+          "hydration.other_beverages": "Hot tea with sugar, ginger ale",
+          "hydration.last_caffeine": "10:00 AM",
+          "hydration.barriers": ["Frequent urination / Bathroom access"],
+          "sensory.eating_environment": ["None"],
+          "interoception.signals": ["Clear hunger & fullness cues"],
+          "exec_func.barriers": ["None"],
+          "exec_func.helpful_supports": ["10-minute assembly meals"],
+          "gi.diagnosed_allergies": "Shellfish (hives)",
+          "gi.intolerances": "None",
+          "gi.trigger_foods": "None",
+          "gi.symptoms_list": ["None"],
+          "gi.bowel_pattern": "1–2 formed stools daily (Bristol 3–4)",
+          "gi.alarm_check": ["Unintentional weight loss"],
+          "gi.dysphagia_screen": "No",
+          "culture.familiar_cuisines": "Southern, soul food",
+          "culture.heritage_keep": "Collard greens, grits, and sweet potato pie",
+          "culture.religious_ethical": "None",
+          "culture.household_influences": "My wife does the cooking",
+          "access.food_worry_12mo": "Sometimes true",
+          "access.food_ran_out_12mo": "Never true",
+          "access.enough_48h": "Yes",
+          "access.food_sources": ["Supermarket / Grocery store", "Food pantry / Community program"],
+          "access.grocery_ease": "Difficult",
+          "access.transportation": "Limited / Depends on others",
+          "access.shopping_method": "Family/caregiver shops",
+          "access.budget_tier": "Tight — need budget-friendly staples",
+          "access.support_programs": "None right now",
+          "access.want_resource_help": "Yes — please share resources",
+          "prep.who_cooks": "Partner/family/caregiver cooks",
+          "prep.comfort_level": "Beginner / Prefer minimal cooking",
+          "prep.dinner_time_minutes": "30–45+ minutes",
+          "prep.kitchen_equipment": ["Stove / Oven", "Microwave", "Refrigerator / Freezer"],
+          "prep.who_helps": "My wife",
+          "pattern.interested_styles": ["No specific diet label"],
+          "products.currently_using": ["None"],
+          "products.preferences": ["Budget-friendly"],
+          "goals.success_measure": "Lose belly fat while getting my leg strength back.",
+          "goals.desired_timeframe": "3 months",
+          "goals.confidence": "6",
           "intake.recall24h": "Yesterday: Toast and tea at 9am; half bowl soup at 2pm; small piece of fish and rice at 6pm.",
+          "physiology.screen": ["Persistent fatigue / low energy", "Early fullness / reduced appetite", "Unintentional weight loss (>5% in 6 mo)"],
+          "energy.daily_pattern": "Unrefreshed upon waking, low all day",
+          "energy.exertion_recovery": "Early breathlessness or muscle heaviness",
+          "energy.rest_response": "Minutes to 1–2 hours (full recovery)",
+          "nutrient.manifestations": ["Muscle weakness"],
+          "rhythm.sleep_schedule": "9:30 PM to 6:00 AM",
+          "rhythm.sleep_quality": ["Nighttime urination"],
+          "medications.reconcile": "No changes",
+          "function.activity": "Mostly sitting. Walks to the mailbox.",
           "function.limitations": ["Rising from a chair", "Carrying groceries"]
         },
         revisions: []
@@ -1448,11 +1664,100 @@
         notes: "CKD Stage 3b (eGFR 38) with borderline elevated potassium (5.1) and T2DM. Long-term metformin.",
         answers: {
           "goals.primary": ["Glucose Stability", "Improve Energy"],
+          "goals.top_priority": "Bring my A1c down",
+          "goals.readiness": "9",
+          "weight.change_6mo": "Stayed about the same",
+          "weight.intentional": "Not applicable (weight stable)",
+          "weight.preferred_direction": "Keep weight stable & feel better",
+          "appetite.two_weeks": "Normal / Typical",
+          "appetite.meal_completion": "Almost all (75–100%)",
+          "appetite.early_satiety": "No",
+          "appetite.eating_barriers": ["None of these"],
+          "meals.eating_times": ["Breakfast", "Lunch", "Dinner"],
+          "meals.count_per_day": "3 meals",
+          "meals.skip_frequency": "Rarely / Never",
+          "meals.skipped_which": ["None"],
+          "meals.first_food_time": "8:00 AM",
+          "meals.last_food_time": "8:30 PM",
+          "meals.long_fasts_6h": "3–5 days/week",
+          "meals.timing_factors": ["Work / Shift schedule"],
+          "meals.usual_breakfast": "Oatmeal with banana",
+          "meals.usual_lunch": "Lentil bowl with spinach",
+          "meals.usual_dinner": "Chapati, dal, and yogurt",
+          "meals.usual_snacks": "Fruit, tea biscuits",
+          "protein.meals_with_protein": "2 meals/day (Moderate)",
+          "protein.source_frequency": ["Beans / Lentils / Edamame", "Greek Yogurt / Cottage Cheese", "Tofu / Tempeh"],
+          "protein.barriers": ["Dietary restriction"],
+          "plants.veg_servings": "2–3 servings",
+          "plants.fruit_servings": "3+ servings",
+          "plants.weekly_diversity": "20–29",
+          "plants.group_frequency": ["Leafy greens", "Beans / Legumes", "Whole grains", "Herbs / Spices"],
+          "plants.barriers": ["None"],
+          "carbs.regular_foods": ["Oats", "Rice (white/brown)", "Tortillas / Flatbreads"],
+          "carbs.refined_frequency": "Daily",
+          "carbs.grain_profile": "About half whole, half refined",
+          "fats.regular_sources": ["Butter / Ghee", "Nuts / Nut butters"],
+          "fats.fried_frequency": "1–2x/week",
+          "fats.processed_meat_freq": "Rarely / Never",
+          "snacks.frequency": "1x/day",
+          "sweets.frequency": "4–6x/week",
+          "processed.packaged_fast_food": "Rarely / <1x/week",
+          "hydration.plain_water": "48–72 oz (6–9 cups)",
+          "hydration.other_beverages": "Two cups of chai with milk and sugar, orange juice",
+          "hydration.last_caffeine": "4:00 PM",
+          "hydration.barriers": ["Nothing — stay well hydrated"],
+          "sensory.eating_environment": ["None"],
+          "interoception.signals": ["Clear hunger & fullness cues"],
+          "exec_func.barriers": ["None"],
+          "exec_func.helpful_supports": ["Visual grocery list"],
+          "gi.diagnosed_allergies": "None",
+          "gi.intolerances": "None",
+          "gi.trigger_foods": "None",
+          "gi.symptoms_list": ["None"],
+          "gi.bowel_pattern": "1–2 formed stools daily (Bristol 3–4)",
+          "gi.alarm_check": ["None of these"],
+          "gi.dysphagia_screen": "No",
+          "culture.familiar_cuisines": "Indian (Gujarati)",
+          "culture.heritage_keep": "Dal, chapati, and vegetable curry",
+          "culture.religious_ethical": "Vegetarian. I eat eggs and dairy.",
+          "culture.household_influences": "My husband and his parents eat with us",
+          "access.food_worry_12mo": "Never true",
+          "access.food_ran_out_12mo": "Never true",
+          "access.enough_48h": "Yes",
+          "access.food_sources": ["Supermarket / Grocery store"],
+          "access.grocery_ease": "Very easy",
+          "access.transportation": "Reliable personal car / transit",
+          "access.shopping_method": "In-store shopping",
+          "access.budget_tier": "Flexible",
+          "access.support_programs": "None",
+          "access.want_resource_help": "No",
+          "prep.who_cooks": "I cook most meals",
+          "prep.comfort_level": "Very comfortable",
+          "prep.dinner_time_minutes": "30–45+ minutes",
+          "prep.kitchen_equipment": ["Stove / Oven", "Microwave", "Refrigerator / Freezer", "Blender"],
+          "prep.who_helps": "My mother-in-law helps",
+          "pattern.interested_styles": ["Plant-forward / Pescatarian"],
+          "pattern.keto_interest": "A friend suggested keto and I wondered about it",
+          "products.currently_using": ["None"],
+          "products.preferences": ["Food-first (prefer no powders)"],
           "goals.success_measure": "Lower my A1c safely without feeling wiped out.",
+          "goals.desired_timeframe": "3 months",
+          "goals.confidence": "8",
+          "intake.recall24h": "Yesterday: Oatmeal with banana at 8am; lentil bowl with spinach at 1pm; chapati, dal, and yogurt at 8pm.",
           "physiology.screen": ["Persistent fatigue / low energy", "Post-meal sleepiness or pre-meal shakiness"],
+          "energy.daily_pattern": "Post-meal slump",
+          "energy.exertion_recovery": "Normal tolerance",
           "glucose.symptoms": ["Shakiness", "Sleepiness", "Difficulty concentrating"],
           "glucose.timing": "2–4 hours after eating",
-          "intake.recall24h": "Yesterday: Oatmeal with banana at 8am; lentil bowl with spinach at 1pm; chapati, dal, and yogurt at 8pm."
+          "glucose.relief": "Juice or something sweet",
+          "glucose.measured": "I don't have a meter",
+          "nutrient.manifestations": ["None / Unsure"],
+          "rhythm.sleep_schedule": "11:30 PM to 6:30 AM",
+          "rhythm.sleep_quality": ["Middle-of-night awakenings"],
+          "rhythm.reproductive": "Periods stopped at 46",
+          "medications.reconcile": "Taking everything as listed",
+          "function.activity": "Walks 30 minutes, 4 days a week",
+          "function.limitations": ["None"]
         },
         revisions: []
       }
@@ -1491,7 +1796,7 @@
         intakeLow: (a["appetite.meal_completion"] || "").includes("half") || screen.includes("Early fullness / reduced appetite"),
         hasDiabetesOrMed: chartConds.includes("t2dm") || /metformin|insulin|glipizide|empagliflozin|ozempic|mounjaro/.test(chartMeds),
         hasAllergies: Boolean((a["gi.diagnosed_allergies"] || "").trim() && !/^none$/i.test(a["gi.diagnosed_allergies"].trim())),
-        hasGIHistory: giSyms.some(x => x !== "None") || chartConds.includes("celiac_ibd"),
+        hasGIHistory: giSyms.some(x => x !== "None") || chartConds.some(c => ["celiac_ibd", "celiac", "bariatric", "ibs", "gerd"].includes(c)),
         hasFrailty: chartConds.includes("frailty") || (a["weight.change_6mo"] || "").includes("unintentionally")
       };
     }
@@ -1800,6 +2105,7 @@
       document.getElementById("btn-send-invite").disabled = pt.id !== "BHW0000";
       document.getElementById("btn-send-invite").title = pt.id === "BHW0000" ? "" : "Invites from this card are limited to BHW0000. Use the name search for a real patient.";
 
+      window.bhwPatientPlan?.reset();
       clearClinicalInputs();
       prefillClinicalFromFixture(pt);
       renderFullQuestionnaire();
@@ -1839,12 +2145,14 @@
         if (pt.labs.k != null) document.getElementById("lab-k").value = pt.labs.k;
         if (pt.labs.albumin != null) document.getElementById("lab-albumin").value = pt.labs.albumin;
         if (pt.labs.crp != null) document.getElementById("lab-crp").value = pt.labs.crp;
+        ["homocysteine", "rbcmg", "zinc", "tg"].forEach(k => { if (pt.labs[k] != null) document.getElementById("lab-" + k).value = pt.labs[k]; });
       }
     }
 
     function resetWorkspace() {
       state.patient = null;
       state.answers = {};
+      window.bhwPatientPlan?.reset();
       document.getElementById("registry-select").value = "";
       const pill = document.getElementById("active-patient-pill");
       pill.className = "patient-pill unverified";
@@ -2126,14 +2434,23 @@
           egfr: numOrNull("lab-egfr"),
           k: numOrNull("lab-k"),
           albumin: numOrNull("lab-albumin"),
-          crp: numOrNull("lab-crp")
+          crp: numOrNull("lab-crp"),
+          homocysteine: numOrNull("lab-homocysteine"),
+          rbcmg: numOrNull("lab-rbcmg"),
+          zinc: numOrNull("lab-zinc"),
+          tg: numOrNull("lab-tg")
         }
       };
     }
 
     function processAssessment() {
       if (!state.patient) return;
+      if (!window.bhwPatientPlan) {
+        alert("The plan builder is still loading. Please try again in a moment.");
+        return;
+      }
       if (!state.intakeLocked) submitAndLockQuestionnaire();
+      const goalRanges = window.bhwPatientPlan.OPTIMAL;
 
       const d = collectNormalizedContext();
       const bmi = +(d.weight / Math.pow(d.height / 100, 2)).toFixed(1);
@@ -2152,13 +2469,13 @@
           domain: "Iron & Oxygen Delivery (Q98, Q110)",
           chart: `Ferritin: ${d.labs.ferritin ?? "Not drawn"} ng/mL | Hgb: ${d.labs.hgb ?? "Not drawn"} g/dL`,
           patient: d.screenRaw.includes("Persistent fatigue / low energy") || d.manRaw.includes("Hair shedding") ? "Fatigue / hair-nail changes reported" : "No fatigue/nail symptoms reported",
-          status: (d.labs.ferritin !== null && d.labs.ferritin < 30) ? "Confirmed Low Iron Stores (Evaluate Etiology)" : (d.labs.ferritin === null ? "Lab Unknown — Do Not Infer Deficiency from Symptoms" : "Reconciled")
+          status: (d.labs.ferritin !== null && d.labs.ferritin < 30) ? "Confirmed Low Iron Stores (Evaluate Etiology)" : (d.labs.ferritin !== null && d.labs.ferritin < goalRanges.ferritin.low) ? "Below BHW Goal (60–100 ng/mL)" : (d.labs.ferritin === null ? "Lab Unknown — Do Not Infer Deficiency from Symptoms" : "Reconciled")
         },
         {
           domain: "B12 & Methylation",
           chart: `B12: ${d.labs.b12 ?? "Not drawn"} pg/mL | Meds: ${/omeprazole|pantoprazole|metformin/i.test(d.chartMeds) ? "Acid/Ileal Absorption Risk Med" : "No high-risk med"}`,
           patient: d.manRaw.includes("Tingling") || d.manRaw.includes("Numbness") ? "Paresthesia reported" : "No paresthesia reported",
-          status: (d.labs.b12 !== null && d.labs.b12 < 300) ? "Borderline/Low B12 — Consider MMA/Homocysteine & Repletion" : "Reconciled"
+          status: (d.labs.b12 !== null && d.labs.b12 < 300) ? "Borderline/Low B12 — Consider MMA/Homocysteine & Repletion" : (d.labs.b12 !== null && d.labs.b12 < goalRanges.b12.low) ? "Below BHW Goal (over 600 pg/mL)" : "Reconciled"
         },
         {
           domain: "Renal & Electrolytes",
@@ -2259,20 +2576,23 @@
         activeCitations.add("BHW-LIB-035");
       }
 
-      const targetKcal = Math.round((d.weight * kcalFactor) / 50) * 50;
-      const targetProteinG = Math.round(d.weight * proteinPerKg);
-      const targetFatG = Math.round((targetKcal * 0.30) / 9);
-      const targetCarbG = Math.round((targetKcal - (targetProteinG * 4) - (targetFatG * 9)) / 4);
-      const targetFiberG = d.giRaw.includes("Post-meal bloating") ? 24 : 30;
+      // Daily targets use the Health Blueprint's own calculation (or its saved numbers when a Blueprint is loaded),
+      // so the clinician report, the patient plan and the Blueprint show the same goals.
+      const targets = window.bhwPatientPlan.targets(d);
+      const targetKcal = targets ? targets.kcal : Math.round((d.weight * kcalFactor) / 50) * 50;
+      const targetProteinG = targets ? targets.protein : Math.round(d.weight * proteinPerKg);
+      const targetFatG = targets ? targets.fat : Math.round((targetKcal * 0.30) / 9);
+      const targetCarbG = targets ? targets.carbs : Math.round((targetKcal - (targetProteinG * 4) - (targetFatG * 9)) / 4);
+      const targetFiberG = targets ? targets.fiber : (d.giRaw.includes("Post-meal bloating") ? 24 : 30);
       const potassiumCeilingMg = isHighK ? 2200 : (isCKD ? 2800 : null);
-      const targetFluidMl = d.conditions.includes("hf") ? "Per Cardiology fluid restriction order (do NOT auto-increase)" : `${Math.round(d.weight * 30)} mL (~${(d.weight * 0.03).toFixed(1)} L)`;
+      const targetFluidMl = d.conditions.includes("hf") ? "Per Cardiology fluid restriction order (do NOT auto-increase)" : (targets?.waterOz ? `${targets.waterOz} oz (~${(targets.waterOz * 0.02957).toFixed(1)} L)` : `${Math.round(d.weight * 30)} mL (~${(d.weight * 0.03).toFixed(1)} L)`);
 
       // 3. Mechanistic Patterns
       const patterns = [];
       const hasPPI = /omeprazole|pantoprazole|esomeprazole|famotidine/i.test(d.chartMeds);
       const hasMetformin = /metformin/i.test(d.chartMeds);
 
-      if ((d.labs.ferritin !== null && d.labs.ferritin < 35) || (d.labs.b12 !== null && d.labs.b12 < 350) || hasPPI || hasMetformin) {
+      if ((d.labs.ferritin !== null && d.labs.ferritin < goalRanges.ferritin.low) || (d.labs.b12 !== null && d.labs.b12 < goalRanges.b12.low) || hasPPI || hasMetformin) {
         firedRuleIds.add("NI-RULE-IRON-B12-PPI");
         activeCitations.add("BHW-LIB-001");
         activeCitations.add("BHW-LIB-021");
@@ -2292,7 +2612,7 @@
         });
       }
 
-      if (d.giRaw.some(x => x !== "None") || d.intakeLow || d.conditions.includes("celiac_ibd")) {
+      if (d.giRaw.some(x => x !== "None") || d.intakeLow || d.conditions.some(c => ["celiac_ibd", "celiac", "bariatric", "ibs", "gerd"].includes(c))) {
         firedRuleIds.add("NI-RULE-GI-5R");
         activeCitations.add("BHW-LIB-003");
         activeCitations.add("BHW-LIB-012");
@@ -2321,7 +2641,7 @@
         });
       }
 
-      if (d.screenRaw.includes("Frequent infections or slow wound healing") || (d.labs.vitd !== null && d.labs.vitd < 30)) {
+      if (d.screenRaw.includes("Frequent infections or slow wound healing") || (d.labs.vitd !== null && d.labs.vitd < goalRanges.vitd.low)) {
         firedRuleIds.add("NI-RULE-IMMUNE-HEALING");
         activeCitations.add("BHW-LIB-025");
         activeCitations.add("BHW-LIB-030");
@@ -2329,7 +2649,7 @@
           ruleId: "NI-RULE-IMMUNE-HEALING",
           title: "Mucosal Barrier, Wound Repair & Micronutrient Cofactor Support",
           findings: `25-OH Vitamin D: ${d.labs.vitd ?? "N/A"} ng/mL.`,
-          mechanism: "Suboptimal 25-OH Vitamin D (<30 ng/mL) and low protein/zinc/vitamin C intake impair epithelial barrier renewal and leukocyte effector function.",
+          mechanism: "25-OH Vitamin D below the BHW goal (50–80 ng/mL) and low protein/zinc/vitamin C intake impair epithelial barrier renewal and leukocyte effector function.",
           alternatives: "Evaluate glycemic control, iron status, and local vascular/dermatologic factors if wound healing is delayed.",
           citations: ["BHW-LIB-025", "BHW-LIB-030"]
         });
@@ -2370,11 +2690,13 @@
       state.latestAnalysis = {
         d, bmi, energyDirection, targetKcal, targetProteinG, targetCarbG, targetFatG,
         targetFiberG, potassiumCeilingMg, targetFluidMl, patterns, citationObjs,
-        safetyAlerts, goalConflictExplanation, firedRuleIds: Array.from(firedRuleIds)
+        safetyAlerts, goalConflictExplanation, firedRuleIds: Array.from(firedRuleIds),
+        targetsFromBlueprint: Boolean(targets?.fromBlueprint)
       };
 
-      renderAssessmentAndCalculator();
       state.currentDraftStatus = "draft";
+      renderAssessmentAndCalculator();
+      window.bhwPatientPlan.refresh();
       updateRevisionBadge("Assessment Processed • Draft Ready for Review");
       switchTab("tab-plan");
     }
@@ -2599,8 +2921,8 @@
             </thead>
             <tbody>
               <tr>
-                <td><strong>~${a.targetKcal} kcal/day</strong><br/><span class="hint">${a.d.weight} kg baseline</span></td>
-                <td><strong>~${a.targetProteinG} g/day</strong><br/><span class="hint">Distributed 25–35g/meal</span></td>
+                <td><strong>~${a.targetKcal} kcal/day</strong><br/><span class="hint">${a.targetsFromBlueprint ? "From the loaded Health Blueprint" : "Health Blueprint formula"}</span></td>
+                <td><strong>~${a.targetProteinG} g/day</strong><br/><span class="hint">Spread across meals</span></td>
                 <td><strong>~${a.targetCarbG} g/day</strong><br/><span class="hint">Whole-food, fiber-paired</span></td>
                 <td><strong>~${a.targetFatG} g/day</strong><br/><span class="hint">30% kcal (omega-3 focus)</span></td>
                 <td><strong>~${a.targetFiberG} g/day</strong></td>
@@ -2612,7 +2934,7 @@
 
         <div class="card kintsugi-accent">
           <h2>2. Interactive Food-First Meal &amp; Nutrient Adequacy Builder</h2>
-          <span class="hint">Adjust servings or swap foods below. Totals, potassium ceilings, allergen exclusions, and adequacy gaps recalculate live.</span>
+          <span class="hint">For the clinician report. The patient's plan has its own sample day, which you can change in the card above. Adjust servings or swap foods below. Totals, potassium ceilings, allergen exclusions, and adequacy gaps recalculate live.</span>
           <div id="meal-calculator-box"></div>
         </div>
 
@@ -2683,6 +3005,7 @@
       document.getElementById("plan-status-label").textContent = `FINALIZED (${readBack.revisionId})`;
       document.getElementById("plan-status-label").className = "tag tag-gold";
       updateRevisionBadge(`Saved & Verified: ${readBack.revisionId}`);
+      window.bhwPatientPlan?.refresh();
       renderRevisionHistory();
 
       document.getElementById("chart-save-feedback").innerHTML = `
@@ -2764,6 +3087,14 @@
       window.attachSelectedPatient?.();
       select.scrollIntoView({ behavior: "smooth", block: "center" });
     },
+  });
+</script>
+<script type="module">
+  import { mountPatientPlan } from "./nutrition-patient-plan-studio.mjs";
+  window.bhwPatientPlan = mountPatientPlan({
+    getState: () => state,
+    getContext: () => collectNormalizedContext(),
+    questions: Object.fromEntries(QUESTION_SECTIONS.flatMap((s) => s.questions.map((q) => [q.id, `Q${q.num}. ${q.prompt.replace(/ \*$/, "")}`]))),
   });
 </script>
 <script src="/staff-chat-launcher.js" defer></script>

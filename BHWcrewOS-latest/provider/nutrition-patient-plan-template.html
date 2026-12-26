@@ -1,0 +1,1683 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nutrition Plan · [[full_name: FIRST LAST]]</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Lora:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* =====================================================================
+   BHW Medical Group · Patient Design System — "Opal & Ironstone"
+   Light opal (default) / Black opal (dark). Semantic tokens only below.
+   ===================================================================== */
+:root{
+  --c-pearl-0:#FEFDFB; --c-pearl-50:#F8F6F1; --c-porcelain-50:#FBF9F4; --c-cream-100:#F7F3EA;
+  --c-linen-200:#F0EADD; --c-sand-300:#E5DAC6; --c-tan-400:#D3BF9F; --c-wheat-500:#B7A17E;
+  --c-taupe-600:#8A7E6C; --c-clay-700:#6A5C4A; --c-ironstone-800:#493A2C; --c-umber-900:#2C231B;
+  --c-clay-brand:#905B35;
+  --c-sage-50:#EEF3EE; --c-sage-100:#DDE7DD; --c-sage-200:#BCCFC0; --c-sage-300:#9CB5A2; --c-sage-400:#7D9B86;
+  --c-sage-500:#61896F; --c-sage-600:#4D7159; --c-sage-700:#3C5946; --c-sage-800:#2B4133; --c-sage-900:#1B2B22;
+  --c-blue-50:#EDF3F5; --c-blue-100:#DBE8ED; --c-blue-200:#BAD2DC; --c-blue-300:#97BACB; --c-blue-400:#6E9EB3;
+  --c-blue-500:#4E8798; --c-blue-600:#3D6E7E; --c-blue-700:#2F5663; --c-blue-800:#223E48; --c-blue-900:#15272E;
+  --c-gold-200:#F0DDAF; --c-gold-300:#E6C98A; --c-gold-400:#D6B25C; --c-gold-500:#C0A046; --c-gold-600:#9C8038;
+  --c-lavender-50:#F2EEF5; --c-lavender-100:#E6DDEC; --c-lavender-200:#D3C4DD; --c-lavender-300:#B9A6C9;
+  --c-lavender-400:#9C86B2; --c-lavender-500:#82699A; --c-lavender-600:#6A5480; --c-lavender-700:#533F66;
+  --c-lavender-800:#3B2C49; --c-lavender-900:#261D30;
+  --c-obsidian-950:#0A1822; --c-stone-900:#0F2230; --c-stone-850:#15293A; --c-stone-800:#1D3648; --c-boulder-900:#102232;
+  --c-terracotta-300:#E0A896; --c-terracotta-500:#B15540;
+
+  --font-display:'Playfair Display',Georgia,'Times New Roman',serif;
+  --font-sans:'Montserrat',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-serif:'Lora',Georgia,'Times New Roman',serif;
+  --font-script:'Caveat',ui-serif,cursive;
+  --text-2xs:.694rem; --text-xs:.833rem; --text-sm:.889rem; --text-base:1rem; --text-md:1.125rem;
+  --text-lg:1.35rem; --text-xl:1.62rem; --text-2xl:1.944rem; --text-3xl:2.488rem;
+  --leading-tight:1.15; --leading-normal:1.55; --leading-relaxed:1.7;
+  --tracking-tight:-.02em; --tracking-eyebrow:.16em;
+  --space-1:.25rem; --space-2:.5rem; --space-3:.75rem; --space-4:1rem; --space-5:1.25rem; --space-6:1.5rem;
+  --space-8:2rem; --space-10:2.5rem; --space-12:3rem; --space-16:4rem;
+  --radius-xs:4px; --radius-sm:8px; --radius-md:12px; --radius-lg:18px; --radius-xl:26px; --radius-2xl:36px; --radius-pill:999px;
+  --measure:66ch;
+  --shadow-xs:0 1px 2px rgba(44,35,27,.06); --shadow-sm:0 2px 6px rgba(44,35,27,.08);
+  --shadow-md:0 10px 24px -12px rgba(44,35,27,.20); --shadow-lg:0 24px 48px -20px rgba(44,35,27,.28);
+  --duration-base:220ms; --ease-out:cubic-bezier(.16,1,.30,1);
+}
+
+/* ---- Light opal (default) ---- */
+:root,:root[data-theme="light"]{
+  color-scheme:light;
+  --bg:var(--c-pearl-50); --bg-elevated:var(--c-pearl-0); --bg-sunken:var(--c-cream-100); --bg-muted:var(--c-linen-200);
+  --fg:#2A3A40; --fg-strong:#1B2A30; --fg-muted:#6E6B62; --fg-subtle:var(--c-wheat-500); --fg-on-accent:var(--c-pearl-0);
+  --accent:var(--c-sage-600); --accent-hover:var(--c-sage-700); --accent-fg:var(--fg-on-accent);
+  --accent-quiet:var(--c-sage-100); --accent-quiet-fg:var(--c-sage-700); --accent-tint:var(--c-sage-400);
+  --accent-2:var(--c-blue-600); --accent-2-quiet:var(--c-blue-100); --accent-2-quiet-fg:var(--c-blue-700);
+  --accent-3:var(--c-lavender-600); --accent-3-quiet:var(--c-lavender-100); --accent-3-quiet-fg:var(--c-lavender-700);
+  --brand-clay:var(--c-clay-brand);
+  --gold:var(--c-gold-500); --gold-quiet:var(--c-gold-200);
+  --border:rgba(43,58,64,.10); --border-strong:rgba(43,58,64,.18); --divider:rgba(43,58,64,.07);
+  --ring:var(--c-gold-500);
+  --link:var(--c-blue-600); --link-hover:var(--c-blue-700);
+  --success:var(--c-sage-600); --success-bg:var(--c-sage-100);
+  --info:var(--c-blue-600); --info-bg:var(--c-blue-100);
+  --warning:var(--c-gold-600); --warning-bg:#F5E8C8;
+  --danger:var(--c-terracotta-500); --danger-bg:#F3DED6;
+  --clay:#7A4A2A; --clay-bg:#F1E4D8;
+  --opal-stone:
+    radial-gradient(58% 78% at 18% 22%,rgba(110,158,179,.44),transparent 60%),
+    radial-gradient(54% 74% at 82% 18%,rgba(156,134,178,.40),transparent 60%),
+    radial-gradient(64% 82% at 74% 82%,rgba(125,155,134,.44),transparent 62%),
+    radial-gradient(48% 66% at 30% 88%,rgba(212,174,174,.32),transparent 60%),
+    radial-gradient(42% 58% at 52% 46%,rgba(230,201,138,.30),transparent 66%),
+    linear-gradient(135deg,var(--c-porcelain-50) 0%,#F0ECF3 50%,#E9F1EE 100%);
+  --opal-veil:
+    radial-gradient(120% 140% at 12% 0%,rgba(151,186,203,.20),transparent 55%),
+    radial-gradient(120% 140% at 92% 20%,rgba(185,166,201,.18),transparent 55%),
+    radial-gradient(130% 150% at 100% 100%,rgba(156,181,162,.22),transparent 55%);
+  --edge-gold:inset 0 0 0 1px rgba(192,160,70,.42);
+}
+
+/* ---- Black opal (dark) ---- */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:var(--c-obsidian-950); --bg-elevated:var(--c-stone-900); --bg-sunken:#071019; --bg-muted:var(--c-stone-800);
+  --fg:#E9E3D6; --fg-strong:var(--c-porcelain-50); --fg-muted:#9AA39B; --fg-subtle:#6C7269; --fg-on-accent:#0C120F;
+  --accent:var(--c-sage-300); --accent-hover:var(--c-sage-200); --accent-fg:var(--fg-on-accent);
+  --accent-quiet:var(--c-sage-800); --accent-quiet-fg:var(--c-sage-200); --accent-tint:var(--c-sage-400);
+  --accent-2:var(--c-blue-300); --accent-2-quiet:var(--c-blue-800); --accent-2-quiet-fg:var(--c-blue-200);
+  --accent-3:var(--c-lavender-300); --accent-3-quiet:var(--c-lavender-800); --accent-3-quiet-fg:var(--c-lavender-200);
+  --brand-clay:#C89A6B;
+  --gold:var(--c-gold-400); --gold-quiet:rgba(214,178,92,.16);
+  --border:rgba(233,227,214,.12); --border-strong:rgba(233,227,214,.22); --divider:rgba(233,227,214,.08);
+  --ring:var(--c-gold-400);
+  --link:var(--c-blue-300); --link-hover:#B0D2DF;
+  --success:var(--c-sage-300); --success-bg:rgba(97,137,111,.22);
+  --info:var(--c-blue-300); --info-bg:rgba(78,135,152,.22);
+  --warning:var(--c-gold-300); --warning-bg:rgba(214,178,92,.18);
+  --danger:var(--c-terracotta-300); --danger-bg:rgba(177,85,64,.24);
+  --clay:#D9AE83; --clay-bg:rgba(200,154,107,.18);
+  --opal-stone:
+    radial-gradient(58% 78% at 20% 24%,rgba(96,158,180,.42),transparent 62%),
+    radial-gradient(54% 74% at 82% 20%,rgba(142,114,168,.36),transparent 62%),
+    radial-gradient(64% 82% at 74% 82%,rgba(104,150,120,.36),transparent 62%),
+    radial-gradient(46% 62% at 46% 50%,rgba(214,178,92,.16),transparent 66%),
+    linear-gradient(135deg,#0A1822 0%,#11253A 52%,#0C1E2E 100%);
+  --opal-veil:
+    radial-gradient(120% 140% at 12% 0%,rgba(78,135,152,.26),transparent 55%),
+    radial-gradient(110% 130% at 88% 18%,rgba(130,105,154,.22),transparent 55%),
+    radial-gradient(130% 150% at 100% 100%,rgba(97,137,111,.24),transparent 55%);
+  --edge-gold:inset 0 0 0 1px rgba(214,178,92,.42);
+  --shadow-xs:0 1px 2px rgba(0,0,0,.40); --shadow-sm:0 2px 8px rgba(0,0,0,.45);
+  --shadow-md:0 14px 30px -14px rgba(0,0,0,.60); --shadow-lg:0 28px 56px -22px rgba(0,0,0,.68);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:var(--c-obsidian-950); --bg-elevated:var(--c-stone-900); --bg-sunken:#071019; --bg-muted:var(--c-stone-800);
+    --fg:#E9E3D6; --fg-strong:var(--c-porcelain-50); --fg-muted:#9AA39B; --fg-subtle:#6C7269; --fg-on-accent:#0C120F;
+    --accent:var(--c-sage-300); --accent-hover:var(--c-sage-200); --accent-fg:var(--fg-on-accent);
+    --accent-quiet:var(--c-sage-800); --accent-quiet-fg:var(--c-sage-200); --accent-tint:var(--c-sage-400);
+    --accent-2:var(--c-blue-300); --accent-2-quiet:var(--c-blue-800); --accent-2-quiet-fg:var(--c-blue-200);
+    --accent-3:var(--c-lavender-300); --accent-3-quiet:var(--c-lavender-800); --accent-3-quiet-fg:var(--c-lavender-200);
+    --brand-clay:#C89A6B;
+    --gold:var(--c-gold-400); --gold-quiet:rgba(214,178,92,.16);
+    --border:rgba(233,227,214,.12); --border-strong:rgba(233,227,214,.22); --divider:rgba(233,227,214,.08);
+    --ring:var(--c-gold-400);
+    --link:var(--c-blue-300); --link-hover:#B0D2DF;
+    --success:var(--c-sage-300); --success-bg:rgba(97,137,111,.22);
+    --info:var(--c-blue-300); --info-bg:rgba(78,135,152,.22);
+    --warning:var(--c-gold-300); --warning-bg:rgba(214,178,92,.18);
+    --danger:var(--c-terracotta-300); --danger-bg:rgba(177,85,64,.24);
+    --clay:#D9AE83; --clay-bg:rgba(200,154,107,.18);
+    --opal-stone:
+      radial-gradient(58% 78% at 20% 24%,rgba(96,158,180,.42),transparent 62%),
+      radial-gradient(54% 74% at 82% 20%,rgba(142,114,168,.36),transparent 62%),
+      radial-gradient(64% 82% at 74% 82%,rgba(104,150,120,.36),transparent 62%),
+      radial-gradient(46% 62% at 46% 50%,rgba(214,178,92,.16),transparent 66%),
+      linear-gradient(135deg,#0A1822 0%,#11253A 52%,#0C1E2E 100%);
+    --opal-veil:
+      radial-gradient(120% 140% at 12% 0%,rgba(78,135,152,.26),transparent 55%),
+      radial-gradient(110% 130% at 88% 18%,rgba(130,105,154,.22),transparent 55%),
+      radial-gradient(130% 150% at 100% 100%,rgba(97,137,111,.24),transparent 55%);
+    --edge-gold:inset 0 0 0 1px rgba(214,178,92,.42);
+    --shadow-xs:0 1px 2px rgba(0,0,0,.40); --shadow-sm:0 2px 8px rgba(0,0,0,.45);
+    --shadow-md:0 14px 30px -14px rgba(0,0,0,.60); --shadow-lg:0 28px 56px -22px rgba(0,0,0,.68);
+  }
+}
+
+/* =====================================================================
+   Page
+   ===================================================================== */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font-sans);font-size:var(--text-base);
+  line-height:var(--leading-normal);-webkit-font-smoothing:antialiased;
+  transition:background var(--duration-base) var(--ease-out),color var(--duration-base) var(--ease-out)}
+a{color:var(--link);text-underline-offset:.15em;text-decoration-thickness:1px}
+a:hover{color:var(--link-hover)}
+:where(a,button,input,summary,label):focus-visible{outline:2px solid var(--ring);outline-offset:2px;border-radius:var(--radius-xs)}
+.wrap{max-width:56rem;margin:0 auto;padding:0 16px}
+h1,h2,h3,h4{font-family:var(--font-display);color:var(--fg-strong);font-weight:500;line-height:var(--leading-tight);letter-spacing:var(--tracking-tight);margin:0 0 var(--space-3)}
+h2{font-size:clamp(1.6rem,4.4vw,var(--text-2xl))}
+h3{font-size:var(--text-lg);margin-top:var(--space-6)}
+p{margin:0 0 var(--space-4);max-width:var(--measure)}
+.lead{font-family:var(--font-serif);font-size:var(--text-md);line-height:var(--leading-relaxed)}
+.muted{color:var(--fg-muted)}
+.small{font-size:var(--text-sm)}
+.eyebrow{display:block;font-size:var(--text-xs);font-weight:600;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted);margin:0 0 var(--space-2)}
+
+/* Header */
+header.site{position:sticky;top:0;z-index:200;background:color-mix(in srgb,var(--bg) 86%,transparent);
+  backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--border)}
+header.site .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px;padding-bottom:10px}
+.brandmark{display:flex;align-items:center;gap:12px;min-width:0}
+.brandmark img{height:40px;width:auto;border-radius:var(--radius-sm);mix-blend-mode:multiply}
+.brandmark__txt{padding-left:12px;border-left:1px solid var(--border);min-width:0}
+.brandmark b{display:block;font-family:var(--font-display);font-weight:500;color:var(--fg-strong);font-size:1rem;white-space:nowrap}
+.brandmark small{display:block;font-size:var(--text-2xs);letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted);white-space:nowrap}
+.toggle{display:inline-flex;gap:2px;padding:4px;border-radius:var(--radius-pill);background:var(--bg-sunken);border:1px solid var(--border);flex:0 0 auto}
+.toggle button{font:inherit;font-size:var(--text-2xs);font-weight:600;color:var(--fg-muted);background:transparent;border:0;cursor:pointer;padding:8px 12px;border-radius:var(--radius-pill);min-height:36px}
+.toggle button[aria-pressed="true"]{background:var(--bg-elevated);color:var(--fg-strong);box-shadow:var(--shadow-xs)}
+.dark-logo .brandmark img{mix-blend-mode:normal;background:var(--c-pearl-50);padding:3px 6px}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;border-radius:var(--radius-2xl);margin-top:var(--space-6);
+  padding:var(--space-10) var(--space-8);background-color:var(--bg-elevated);background-image:var(--opal-stone);
+  border:1px solid var(--border);box-shadow:var(--shadow-lg),var(--edge-gold)}
+.hero h1{font-size:clamp(2.1rem,7vw,var(--text-3xl));margin:var(--space-2) 0 var(--space-4)}
+.hero .lead{max-width:54ch}
+.hero .sign{font-family:var(--font-script);font-size:var(--text-xl);color:var(--brand-clay);line-height:1.2;margin:var(--space-4) 0 0}
+.pills{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-6)}
+.pill{display:inline-flex;align-items:center;font-size:var(--text-xs);font-weight:600;padding:.4em .9em;border-radius:var(--radius-pill);
+  background:color-mix(in srgb,var(--bg-elevated) 70%,transparent);border:1px solid var(--border-strong);color:var(--fg-strong)}
+
+/* Quick nav */
+.nav{position:sticky;top:61px;z-index:150;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--divider);margin-top:var(--space-6)}
+.nav .wrap{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;padding-bottom:10px}
+.nav-label{display:none}
+.topics-btn{display:none}
+@media (max-width:640px){
+  /* Phones: the full topic list sits open under the hero (not sticky), and a "Topics" button appears once it scrolls away */
+  .nav{position:static;margin-top:var(--space-5);border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--bg-elevated);margin-left:16px;margin-right:16px;scroll-margin-top:72px}
+  .nav .wrap{padding:14px 14px 16px}
+  .nav-label{display:block;width:100%;font-family:var(--font-display);font-size:var(--text-lg);color:var(--fg-strong);margin:0 0 2px}
+  .nav-label small{display:block;font-family:var(--font-sans);font-size:var(--text-xs);color:var(--fg-muted);margin-top:2px}
+  .topics-btn{position:fixed;left:16px;bottom:16px;z-index:300;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:12px 18px;border:0;border-radius:var(--radius-pill);
+    background:var(--fg-strong);color:var(--bg);font:inherit;font-size:var(--text-sm);font-weight:700;box-shadow:var(--shadow-md);cursor:pointer;
+    opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .2s,transform .2s}
+  .topics-btn.show{opacity:1;transform:none;pointer-events:auto}
+  .topics-btn svg{width:18px;height:18px}
+}
+@media print{.topics-btn{display:none!important}}
+.nav a{flex:0 0 auto;text-decoration:none;color:var(--fg);background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-pill);
+  padding:8px 14px;font-size:var(--text-xs);font-weight:600;min-height:40px;display:inline-flex;align-items:center}
+.nav a:hover{background:var(--accent-quiet);color:var(--accent-quiet-fg);border-color:transparent}
+
+main{padding:var(--space-6) 0 110px}
+section.card{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);padding:var(--space-8) var(--space-6);
+  margin:0 0 var(--space-5);box-shadow:var(--shadow-sm);scroll-margin-top:var(--navh,124px)}
+.num{font-family:var(--font-display);font-size:var(--text-sm);color:var(--gold);letter-spacing:.08em;margin-right:6px}
+
+/* Status badges */
+.st{display:inline-flex;align-items:center;gap:6px;font-size:var(--text-2xs);font-weight:700;padding:.3em .75em;border-radius:var(--radius-pill);white-space:nowrap;letter-spacing:.02em;margin-top:4px}
+.st::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.st.good{background:var(--success-bg);color:var(--success)}
+.st.watch{background:var(--warning-bg);color:var(--warning)}
+.st.attn{background:var(--clay-bg);color:var(--clay)}
+.st.pri{background:var(--danger-bg);color:var(--danger)}
+.st.info{background:var(--info-bg);color:var(--info)}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:var(--space-3) 0}
+
+/* Tiles */
+.grid{display:grid;gap:10px}
+.g-auto{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.tile{background:var(--success-bg);border-radius:var(--radius-md);padding:14px 16px;font-size:var(--text-sm)}
+.tile strong{display:block;color:var(--accent-quiet-fg);font-size:var(--text-base);font-weight:600;margin-bottom:2px}
+:root[data-theme="dark"] .tile strong{color:var(--accent)}
+.sym{background:var(--bg-sunken);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px 14px;font-size:var(--text-sm)}
+.sym b{display:block;color:var(--fg-strong);font-weight:600;font-size:var(--text-base)}
+
+/* Priority list */
+.pri-list{display:grid;gap:10px;margin-top:var(--space-4)}
+.pri-card{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;padding:16px;border:1px solid var(--border);border-radius:var(--radius-md);background:var(--bg)}
+.pri-card .n{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-display);font-size:var(--text-md);background:var(--danger-bg);color:var(--danger)}
+.pri-card.attn .n{background:var(--clay-bg);color:var(--clay)}
+.pri-card.watch .n{background:var(--warning-bg);color:var(--warning)}
+.pri-card h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0 0 4px}
+.pri-card p{margin:0;font-size:var(--text-sm);color:var(--fg-muted)}
+.pri-card p b{color:var(--fg)}
+
+/* Systems meters */
+.systems{display:grid;gap:10px;margin-top:var(--space-4)}
+.sysrow{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:14px 16px;border-radius:var(--radius-md);background:var(--bg);border:1px solid var(--border)}
+.sysrow h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0}
+.sysrow p{grid-column:1/-1;margin:0;font-size:var(--text-sm);color:var(--fg-muted)}
+.meter{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:4px}
+.meter span{height:8px;border-radius:var(--radius-pill);background:var(--bg-muted)}
+.meter .on-f{background:var(--accent-3)}
+.meter .on-a{background:var(--gold)}
+.meter .on-o{background:var(--danger)}
+.meter-key{display:flex;justify-content:space-between;font-size:var(--text-2xs);color:var(--fg-muted);grid-column:1/-1;letter-spacing:.04em;text-transform:uppercase}
+.feature{margin-top:var(--space-5);border-radius:var(--radius-lg);padding:var(--space-6);background-color:var(--bg-elevated);background-image:var(--opal-veil);box-shadow:var(--shadow-md),var(--edge-gold)}
+.score{display:flex;align-items:baseline;gap:8px;margin:4px 0 8px}
+.score b{font-family:var(--font-display);font-size:var(--text-3xl);font-weight:500;color:var(--fg-strong);line-height:1}
+.score span{color:var(--fg-muted);font-size:var(--text-sm)}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px}
+.dots i{width:16px;height:16px;border-radius:50%;background:var(--bg-muted);border:1px solid var(--border)}
+.dots i.on{background:var(--accent);border-color:transparent}
+.provider-note{border-top:1px solid var(--divider);margin-top:var(--space-5);padding-top:var(--space-4)}
+.provider-note .sig{font-family:var(--font-script);font-size:var(--text-xl);color:var(--brand-clay);line-height:1.1;margin:0}
+
+/* Lab groups */
+details.labs{border:1px solid var(--border);border-radius:var(--radius-md);margin:10px 0;overflow:hidden;background:var(--bg)}
+details.labs>summary{cursor:pointer;list-style:none;padding:14px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:52px;color:var(--fg-strong)}
+details.labs>summary::-webkit-details-marker{display:none}
+details.labs>summary .sum-r{display:flex;align-items:center;gap:10px}
+details.labs>summary .sum-r::after{content:"+";font-family:var(--font-display);font-size:1.4rem;color:var(--gold);line-height:1}
+details.labs[open]>summary .sum-r::after{content:"–"}
+details.labs .inner{padding:0 16px 16px}
+table{width:100%;border-collapse:collapse;font-size:var(--text-sm)}
+th,td{text-align:left;vertical-align:top;padding:11px 8px;border-bottom:1px solid var(--divider)}
+th{font-size:var(--text-2xs);text-transform:uppercase;letter-spacing:.08em;color:var(--fg-muted);font-weight:600}
+td:first-child{font-weight:600;color:var(--fg-strong)}
+td .val{font-weight:700;display:block;color:var(--fg-strong)}
+td .lab{display:block;color:var(--fg-muted);font-size:var(--text-2xs);margin-top:2px}
+.group-note{font-size:var(--text-sm);background:var(--info-bg);border-radius:var(--radius-sm);padding:10px 12px;margin:12px 0 0;max-width:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{font-size:var(--text-xs);font-weight:600;padding:.35em .8em;border-radius:var(--radius-pill);background:var(--accent-3-quiet);color:var(--accent-3-quiet-fg)}
+.chip.ok{background:var(--success-bg);color:var(--success)}
+
+ul.plain{padding-left:1.2rem;margin:6px 0 12px}
+ul.plain li{margin-bottom:8px}
+ul.plain li b{color:var(--fg-strong)}
+
+/* Callouts (design-system alert) */
+.alert{display:flex;gap:12px;padding:14px 16px;border-radius:var(--radius-md);border:1px solid var(--border);margin:12px 0}
+.alert .bar{width:3px;border-radius:var(--radius-pill);flex:0 0 3px}
+.alert.info{background:var(--info-bg)} .alert.info .bar{background:var(--info)}
+.alert.success{background:var(--success-bg)} .alert.success .bar{background:var(--success)}
+.alert.warn{background:var(--warning-bg)} .alert.warn .bar{background:var(--warning)}
+.alert.danger{background:var(--danger-bg)} .alert.danger .bar{background:var(--danger)}
+.alert strong{display:block;color:var(--fg-strong);font-weight:600;margin-bottom:2px}
+.alert p{margin:0;font-size:var(--text-sm)}
+
+/* Plan steps */
+.step{border-radius:var(--radius-md);padding:18px 16px;margin:12px 0;border:1px solid var(--border);background:var(--bg)}
+.step h3{margin:2px 0 6px;font-size:var(--text-lg)}
+.step .when{display:inline-block;font-size:var(--text-2xs);font-weight:700;text-transform:uppercase;letter-spacing:var(--tracking-eyebrow);padding:.3em .8em;border-radius:var(--radius-pill)}
+.step.s1 .when{background:var(--success-bg);color:var(--success)}
+.step.s2 .when{background:var(--info-bg);color:var(--info)}
+.step.s3 .when{background:var(--clay-bg);color:var(--clay)}
+.step.s4 .when{background:var(--accent-3-quiet);color:var(--accent-3-quiet-fg)}
+.step.s5 .when{background:var(--warning-bg);color:var(--warning)}
+.check{list-style:none;padding:0;margin:10px 0 0}
+.check li{margin:0 0 6px}
+.check label{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:var(--radius-sm);background:var(--bg-elevated);border:1px solid var(--border);cursor:pointer;min-height:48px}
+.check input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--accent);flex:0 0 auto}
+.check input:checked+span{text-decoration:line-through;color:var(--fg-muted)}
+.check small{display:block;color:var(--fg-muted);font-size:var(--text-xs);margin-top:2px}
+
+/* Food */
+.food-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:var(--space-3)}
+.food{border-radius:var(--radius-md);padding:16px;border:1px solid var(--border);background:var(--bg)}
+.food h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0 0 6px}
+.food ul{margin:0;padding-left:1.1rem;font-size:var(--text-sm)}
+.food li{margin-bottom:5px}
+
+/* Supplement day */
+.day{display:grid;gap:12px;margin-top:var(--space-4)}
+.slot{display:grid;grid-template-columns:92px 1fr;gap:14px;align-items:start}
+.slot .time{font-size:var(--text-2xs);font-weight:700;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted);padding-top:16px}
+.slot .time b{display:block;font-family:var(--font-display);font-size:var(--text-md);letter-spacing:0;text-transform:none;color:var(--fg-strong);font-weight:500}
+.supp{border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;background:var(--bg);margin-bottom:8px}
+.supp h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0 0 4px}
+.supp .dose{display:inline-block;font-size:var(--text-xs);font-weight:600;color:var(--accent-quiet-fg);background:var(--accent-quiet);border-radius:var(--radius-pill);padding:.2em .7em;margin-bottom:6px}
+.supp p{margin:0;font-size:var(--text-sm);color:var(--fg-muted)}
+.supp p b{color:var(--fg)}
+
+/* Timeline */
+.timeline{position:relative;margin:var(--space-4) 0 0;padding-left:26px}
+.timeline::before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:linear-gradient(var(--accent-tint),var(--accent-2),var(--accent-3));border-radius:2px;opacity:.7}
+.tl{position:relative;margin-bottom:18px}
+.tl::before{content:"";position:absolute;left:-23px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--bg-elevated);border:2px solid var(--gold)}
+.tl .when{font-size:var(--text-2xs);font-weight:700;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted)}
+.tl h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:2px 0 2px}
+.tl p{margin:0;font-size:var(--text-sm);color:var(--fg-muted)}
+
+.dx{display:grid;gap:8px;margin-top:var(--space-3)}
+.dx div{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:var(--radius-sm);background:var(--bg-sunken);font-size:var(--text-sm)}
+.dx code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:var(--text-2xs);color:var(--fg-muted);white-space:nowrap;padding-top:2px}
+
+footer{font-size:var(--text-sm);color:var(--fg-muted);padding:6px 0 30px}
+footer .contact{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:12px;color:var(--fg);box-shadow:var(--shadow-xs)}
+footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(--text-md);color:var(--fg-strong)}
+.tagline{font-family:var(--font-script);font-size:var(--text-xl);color:var(--brand-clay);margin:10px 0 0}
+
+.print{position:fixed;right:16px;bottom:16px;z-index:300;border:0;border-radius:var(--radius-pill);background:var(--accent);color:var(--accent-fg);
+  font-family:inherit;font-weight:600;font-size:var(--text-sm);padding:12px 20px;box-shadow:var(--shadow-md);cursor:pointer;min-height:48px}
+.print:hover{background:var(--accent-hover)}
+
+/* B-vitamin explainer */
+.bx{border-top:1px solid var(--divider);margin-top:var(--space-4)}
+.bx p{max-width:none}
+.bx-h{font-family:var(--font-display);font-weight:500;font-size:var(--text-lg);color:var(--fg-strong);margin:var(--space-8) 0 var(--space-3)}
+.role{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;font-size:var(--text-sm);box-shadow:var(--shadow-xs);border-top:2px solid var(--gold)}
+.role > b:first-child{display:block;font-size:var(--text-base);color:var(--fg-strong);font-weight:600;margin-bottom:4px}
+.vits{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.vit{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;box-shadow:var(--shadow-xs)}
+.vit-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.vit-top .st{margin-top:0}
+.vit h5{font-family:var(--font-display);font-weight:500;font-size:var(--text-md);color:var(--fg-strong);margin:0;line-height:1.2}
+.vit h5 small{display:block;font-family:var(--font-sans);font-size:var(--text-2xs);letter-spacing:.06em;text-transform:uppercase;color:var(--fg-muted);margin-top:3px}
+.vit p{font-size:var(--text-sm);margin:0 0 8px}
+.vit ul{list-style:none;padding:0;margin:0}
+.vit li{font-size:var(--text-sm);padding:8px 0;border-top:1px solid var(--divider);color:var(--fg)}
+.vit li b{color:var(--fg-strong)}
+.enz{display:inline-block;font-size:var(--text-2xs);font-weight:700;letter-spacing:.02em;padding:.2em .6em;border-radius:var(--radius-xs);background:var(--accent-2-quiet);color:var(--accent-2-quiet-fg);margin:0 6px 2px 0;vertical-align:1px}
+.cycle{list-style:none;counter-reset:cy;padding:0;margin:0;display:grid;gap:8px}
+.cycle li{counter-increment:cy;position:relative;padding:12px 14px 12px 52px;border-radius:var(--radius-md);background:var(--bg-elevated);border:1px solid var(--border);font-size:var(--text-sm)}
+.cycle li::before{content:counter(cy);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-display);font-size:var(--text-sm);background:var(--accent-3-quiet);color:var(--accent-3-quiet-fg)}
+.cycle li:last-child::before{background:var(--accent-quiet);color:var(--accent-quiet-fg)}
+.cycle li b{color:var(--fg-strong)}
+
+/* Symptom map */
+.sx{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px}
+.sx h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0 0 6px;color:var(--fg-strong)}
+.sx .why{font-size:var(--text-sm);color:var(--fg-muted);margin:6px 0 0}
+.sx .helps{font-size:var(--text-xs);font-weight:600;margin:8px 0 0;color:var(--accent-quiet-fg)}
+:root[data-theme="dark"] .sx .helps{color:var(--accent)}
+.lc{display:inline-block;font-size:var(--text-2xs);font-weight:700;padding:.22em .6em;border-radius:var(--radius-xs);background:var(--clay-bg);color:var(--clay);margin:2px 4px 2px 0;white-space:nowrap}
+.lc.p{background:var(--danger-bg);color:var(--danger)}
+.lc.w{background:var(--warning-bg);color:var(--warning)}
+.lc.g{background:var(--success-bg);color:var(--success)}
+/* Homocysteine meter */
+.hcy{margin:44px 0 var(--space-2)}
+.hcy-bar{position:relative;display:flex;height:16px;border-radius:var(--radius-pill);overflow:visible}
+.hcy-bar span{height:100%}
+.hcy-bar span:first-child{border-radius:var(--radius-pill) 0 0 var(--radius-pill)}
+.hcy-bar span:nth-child(4){border-radius:0 var(--radius-pill) var(--radius-pill) 0}
+.hcy-mark{position:absolute;top:-8px;width:3px;height:32px;background:var(--fg-strong);border-radius:2px;transform:translateX(-50%)}
+.hcy-mark b{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:var(--text-xs);white-space:nowrap;color:var(--fg-strong)}
+.hcy-scale{display:grid;grid-template-columns:40% 10% 25% 25%;font-size:var(--text-2xs);color:var(--fg-muted);margin-top:6px;text-transform:uppercase;letter-spacing:.04em}
+/* 5R timeline */
+.gantt{display:grid;grid-template-columns:104px repeat(12,1fr);gap:4px 3px;align-items:center;margin:var(--space-4) 0;font-size:var(--text-2xs)}
+.gantt .wk{text-align:center;color:var(--fg-muted);font-weight:600}
+.gantt .lbl{font-weight:700;color:var(--fg-strong);font-size:var(--text-xs)}
+.gantt .bar{height:22px;border-radius:var(--radius-pill);display:flex;align-items:center;padding:0 8px;font-weight:700;color:var(--fg-strong);white-space:nowrap;overflow:hidden;font-size:var(--text-2xs)}
+.gantt .b1{background:var(--danger-bg)} .gantt .b2{background:var(--warning-bg)} .gantt .b3{background:var(--accent-2-quiet)}
+.gantt .b4{background:var(--success-bg)} .gantt .b5{background:var(--accent-3-quiet)} .gantt .b6{background:var(--clay-bg)}
+.rcard{border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;background:var(--bg);margin:10px 0}
+.rcard h3{margin:0 0 4px;font-size:var(--text-lg)}
+.rcard .when{display:inline-block;font-size:var(--text-2xs);font-weight:700;text-transform:uppercase;letter-spacing:var(--tracking-eyebrow);color:var(--fg-muted);margin-bottom:6px}
+.rcard ul{margin:6px 0 0;padding-left:1.1rem;font-size:var(--text-sm)}
+.rcard li{margin-bottom:5px}
+.rcard .ready{font-size:var(--text-sm);margin:8px 0 0;padding:8px 10px;border-radius:var(--radius-sm);background:var(--success-bg)}
+.tagx{display:inline-block;font-size:var(--text-2xs);font-weight:700;border-radius:var(--radius-xs);padding:1px 7px;margin-left:6px;vertical-align:1px;background:var(--bg-muted);color:var(--fg-muted)}
+.tagx.cov{background:var(--success-bg);color:var(--success)}
+/* Fat cards */
+.fat{border-radius:var(--radius-md);padding:16px;border:1px solid var(--border)}
+.fat.white{background:var(--bg-sunken)}
+.fat.brown{background:var(--clay-bg)}
+.fat.beige{background:var(--warning-bg)}
+.fat h4{font-family:var(--font-display);font-weight:500;font-size:var(--text-lg);margin:0 0 6px;letter-spacing:0}
+.fat p{font-size:var(--text-sm);margin:0}
+.chain{list-style:none;counter-reset:ch;padding:0;margin:var(--space-3) 0;display:grid;gap:6px}
+.chain li{counter-increment:ch;position:relative;padding:10px 12px 10px 46px;border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--border);font-size:var(--text-sm)}
+.chain li::before{content:counter(ch);position:absolute;left:12px;top:9px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-family:var(--font-display);font-size:var(--text-xs);background:var(--gold-quiet);color:var(--fg-strong)}
+/* Workout tables */
+.wo{border:1px solid var(--border);border-radius:var(--radius-md);padding:6px 14px 10px;margin:12px 0;background:var(--bg)}
+.wo h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:10px 0 2px}
+
+/* Supplement options + food */
+.supp .opt{font-size:var(--text-xs);margin:8px 0 0;color:var(--fg)}
+.supp .opt b{color:var(--fg-strong)}
+.supp .food{font-size:var(--text-xs);margin:6px 0 0;padding:6px 10px;border-radius:var(--radius-sm);background:var(--success-bg);color:var(--fg)}
+.supp .food b{color:var(--success)}
+/* CharmEd Minds */
+.cm{background:#0B1228;color:#E9ECF5;border-radius:var(--radius-lg);padding:var(--space-8) var(--space-6);margin:0 0 var(--space-5);box-shadow:var(--shadow-md);border-top:4px solid #2CA7A6;scroll-margin-top:var(--navh,124px)}
+.cm .eyebrow{color:#2CA7A6}
+.cm h2{color:#FFFFFF;font-family:'Lora',Georgia,serif;font-weight:600}
+.cm p{color:#D5DAE8}
+.cm ul{margin:8px 0 12px;padding-left:1.2rem;color:#E9ECF5}
+.cm li{margin-bottom:8px}
+.cm li b{color:#F2B134}
+.cm a{color:#7FD6D5}
+.cm .cm-pill{display:inline-flex;align-items:center;gap:8px;margin-top:var(--space-3);padding:.55em 1.1em;border-radius:var(--radius-pill);background:#F2B134;color:#0B1228;font-weight:700;font-size:var(--text-sm)}
+.cm .cm-box{background:rgba(44,167,166,.14);border:1px solid rgba(44,167,166,.45);border-radius:var(--radius-md);padding:14px 16px;margin-top:var(--space-4)}
+/* Water tracker */
+.cups{display:flex;flex-wrap:wrap;gap:8px;margin:var(--space-3) 0}
+.cup{width:44px;height:52px;border-radius:6px 6px 12px 12px;border:2px solid var(--accent-2);background:transparent;cursor:pointer;font:inherit;font-size:var(--text-2xs);font-weight:700;color:var(--fg-muted);display:grid;place-items:end center;padding-bottom:4px}
+.cup[aria-pressed="true"]{background:linear-gradient(to top,var(--accent-2-quiet) 80%,transparent 80%);color:var(--accent-2-quiet-fg)}
+.wcount{font-family:var(--font-display);font-size:var(--text-xl);color:var(--fg-strong)}
+
+.cm h3{color:#FFFFFF;font-family:'Lora',Georgia,serif;font-weight:600;font-size:var(--text-lg);margin:var(--space-6) 0 var(--space-2)}
+.cm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:var(--space-3)}
+.cm-item{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:var(--radius-md);padding:12px 14px}
+.cm-item h4{font-family:var(--font-sans);font-weight:700;font-size:var(--text-base);letter-spacing:0;margin:0 0 4px;color:#FFFFFF}
+.cm-item p{margin:6px 0 0;font-size:var(--text-sm);color:#D5DAE8}
+.cm-chip{display:inline-block;font-size:var(--text-2xs);font-weight:700;padding:.2em .6em;border-radius:var(--radius-xs);background:rgba(242,177,52,.18);color:#F2B134;margin:2px 4px 2px 0}
+.cm-chip.t{background:rgba(44,167,166,.2);color:#7FD6D5}
+
+@media (max-width:640px){
+  .gantt{grid-template-columns:74px repeat(12,1fr)}
+  .gantt .lbl{font-size:var(--text-2xs)}
+  .gantt .bar{padding:0 5px}
+  .vits{grid-template-columns:1fr}
+  .hero{padding:var(--space-8) var(--space-5);border-radius:var(--radius-xl)}
+  section.card{padding:var(--space-6) var(--space-4)}
+  .brandmark__txt{display:none}
+  table thead{display:none}
+  table,tbody,tr,td{display:block;width:100%}
+  tr{border-bottom:1px solid var(--divider);padding:10px 0}
+  td{border:0;padding:3px 0}
+  td[data-l]::before{content:attr(data-l);display:block;font-size:var(--text-2xs);font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--fg-muted)}
+  .slot{grid-template-columns:1fr;gap:4px}
+  .slot .time{padding-top:0}
+}
+@media print{
+  body{font-size:12px;background:#fff}
+  header.site,.nav,.print{display:none}
+  .hero{box-shadow:none;border-radius:14px}
+  section.card{break-inside:avoid;box-shadow:none}
+  details.labs>summary .sum-r::after{content:""}
+}
+/* Plan tables hold sentences, so their cells wrap; the food amount tables keep serving and amount on one line. */
+.wo.pl td,.wo.pl td:nth-child(2),.wo.pl td:nth-child(3){white-space:normal;overflow-wrap:break-word}
+.lc{white-space:normal;max-width:100%}
+.wo.pl{overflow:visible}
+@media (min-width:641px){.wo.pl td:first-child{width:19%}}
+</style>
+<style>
+.reach{display:grid;gap:14px;margin-top:var(--space-4)}
+.rrow{display:grid;grid-template-columns:170px 1fr 175px;gap:12px;align-items:center}
+.rrow b{color:var(--fg-strong);font-size:var(--text-sm)}
+.rrow small{display:block;color:var(--fg-muted);font-size:var(--text-2xs);font-weight:500}
+.rbar{height:12px;border-radius:999px;background:var(--bg-muted);overflow:hidden}
+.rbar i{display:block;height:100%;border-radius:999px}
+.rbar i.full{background:var(--success)} .rbar i.close{background:var(--accent-2)} .rbar i.part{background:var(--gold)} .rbar i.low{background:var(--danger)}
+.rrow .st{justify-self:start}
+.goal{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
+.match{margin:10px 0 0;padding:10px 14px;border-radius:var(--radius-sm);background:var(--success-bg);font-size:var(--text-sm)}
+.match b{color:var(--success)}
+.skip{margin:8px 0 0;font-size:var(--text-xs);color:var(--fg-muted)}
+.skip .chip{background:var(--danger-bg);color:var(--danger)}
+.wo td:nth-child(2),.wo td:nth-child(3){white-space:nowrap}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:var(--space-4)}
+.tot .tile b{display:block;font-family:var(--font-display);font-size:var(--text-xl);color:var(--fg-strong);font-weight:500}
+.fineprint{font-size:var(--text-2xs);color:var(--fg-muted);margin-top:var(--space-4)}
+@media (max-width:640px){
+  .rrow{grid-template-columns:1fr;gap:4px}
+  .wo td:nth-child(2),.wo td:nth-child(3){white-space:normal}
+}
+
+/* ===== Nutrition plan additions (same classes as the Health Blueprint) ===== */
+.goal-card{border-radius:var(--radius-lg);padding:var(--space-6);background-color:var(--bg-elevated);background-image:var(--opal-veil);box-shadow:var(--shadow-md),var(--edge-gold);margin-top:var(--space-4)}
+.goal-card h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:var(--space-4) 0 6px}
+.goal-name{font-family:var(--font-display);font-size:var(--text-2xl);color:var(--fg-strong);line-height:1.15}
+.fuel-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:var(--space-3)}
+.fuel-tile{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;border-top:3px solid var(--accent)}
+.fuel-tile b{display:block;font-family:var(--font-display);font-size:var(--text-xl);font-weight:500;color:var(--fg-strong);line-height:1.1}
+.fuel-tile span{display:block;font-size:var(--text-xs);font-weight:600;color:var(--fg-muted);margin-top:4px}
+.fuel-tile small{display:block;font-size:var(--text-2xs);color:var(--fg-muted);margin-top:2px}
+.fuel-tile.p{border-top-color:var(--accent-2)} .fuel-tile.c{border-top-color:var(--gold)} .fuel-tile.f{border-top-color:var(--accent-3)} .fuel-tile.w{border-top-color:var(--c-blue-400)}
+.plate{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:var(--space-3)}
+.plate div{border-radius:var(--radius-md);padding:14px 16px;font-size:var(--text-sm)}
+.plate div b{display:block;font-size:var(--text-base);color:var(--fg-strong);margin-bottom:2px}
+.plate .pp{background:var(--accent-2-quiet)} .plate .pv{background:var(--success-bg)} .plate .pc{background:var(--warning-bg)} .plate .pf{background:var(--accent-3-quiet)}
+.ts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ts{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.ts-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.ts h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:0;color:var(--fg-strong)}
+.ts-cat{font-size:var(--text-2xs);font-weight:700;padding:.25em .65em;border-radius:var(--radius-pill);white-space:nowrap}
+.ts-cat.ff{background:var(--success-bg);color:var(--success)} .ts-cat.hs{background:var(--warning-bg);color:var(--warning)}
+.ts-cat.vm{background:var(--accent-2-quiet);color:var(--accent-2-quiet-fg)} .ts-cat.sp{background:var(--accent-3-quiet);color:var(--accent-3-quiet-fg)}
+.ts-cat.pb{background:var(--clay-bg);color:var(--clay)}
+.ts p{margin:0;font-size:var(--text-sm)}
+.proc{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;border-left:3px solid var(--accent-3)}
+.proc h4{font-family:var(--font-sans);font-weight:600;font-size:var(--text-base);letter-spacing:0;margin:4px 0 6px}
+.proc p{font-size:var(--text-sm);margin:0 0 6px}
+.proc-tag{font-size:var(--text-2xs);font-weight:700;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--accent-3-quiet-fg)}
+.proc .helps{font-size:var(--text-xs);font-weight:600;color:var(--accent-quiet-fg);margin:6px 0 0}
+.for-you{font-size:var(--text-xs);margin:8px 0 0;color:var(--fg-muted)}
+.for-you b{color:var(--fg-strong)}
+.pattern{border-radius:var(--radius-lg);padding:var(--space-6);background:var(--bg);border:1px solid var(--border);border-top:3px solid var(--accent);margin-top:var(--space-4)}
+.part{display:flex;align-items:center;gap:14px;margin:var(--space-10) 0 var(--space-5)}
+.part::before,.part::after{content:"";flex:1;height:1px;background:var(--border-strong)}
+.part span{font-family:var(--font-display);font-size:var(--text-lg);color:var(--fg-strong);text-align:center}
+.part small{display:block;font-family:var(--font-sans);font-size:var(--text-xs);color:var(--fg-muted)}
+.navgrp{width:100%;font-size:var(--text-2xs);font-weight:700;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted);margin:2px 0 0}
+@media (min-width:641px){.nav{position:static}}
+.check.mini li{margin:0}
+.check.mini label{padding:6px 4px;min-height:36px;border:0;background:transparent;font-size:var(--text-sm)}
+.check.mini input{width:18px;height:18px}
+.food ul.check{padding-left:0}
+.draft{background:var(--warning-bg);color:var(--fg-strong);border:1px solid var(--border);border-radius:var(--radius-md);padding:10px 14px;font-size:var(--text-sm);font-weight:600;margin-top:var(--space-4)}
+.goal .lc,.why-line{white-space:normal}
+.why-line{font-size:var(--text-sm);padding:10px 12px;border-radius:var(--radius-sm);background:var(--accent-3-quiet);color:var(--fg);margin:8px 0 12px;max-width:none}
+.why-line b{color:var(--accent-3-quiet-fg)}
+.foods-line{font-size:var(--text-sm)}
+@page{size:letter;margin:.55in .5in .6in}
+@media print{
+  html{scroll-behavior:auto;font-size:12.5px}
+  body{-webkit-print-color-adjust:exact;print-color-adjust:exact;font-size:12.5px}
+  main{padding:0}
+  .wrap{max-width:none;padding:0}
+  .hero{padding:26px 28px;margin-top:0}
+  section.card{break-inside:auto;border:0;border-top:1px solid var(--border-strong);border-radius:0;padding:16px 0 6px;margin:0 0 8px;background:transparent}
+  h2,h3,h4,.eyebrow,h2+p,h3+p{break-after:avoid}
+  p{max-width:none}
+  h2{font-size:1.5rem} h3{margin-top:12px}
+  .proc,.sx,.ts,.tile,.fuel-tile,.alert,.pattern,.goal-card,.food,.tl,.check li,.chain li,.rrow,.match,.plate div{break-inside:avoid;box-shadow:none}
+  tr{break-inside:avoid} thead{display:table-header-group}
+  th,td{padding:6px 7px}
+  .part{margin:18px 0 12px;break-after:avoid}
+  .topics-btn,.toggle{display:none!important}
+  .ts-grid{grid-template-columns:repeat(2,1fr)} .grid.g-auto{grid-template-columns:repeat(2,1fr)}
+  footer{break-inside:avoid}
+  .match,.skip,.tl+p{break-before:avoid}
+  .why-line,.goal{break-after:avoid}
+  .fuel-tiles{grid-template-columns:repeat(6,1fr)} .fuel-tile{padding:10px}
+  a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<!-- =====================================================================
+  BHW NUTRITION PLAN + FOOD SERVING GUIDE · TEMPLATE · "Opal & Ironstone"
+  What the patient receives after the nutrition assessment. Companion to the Health Blueprint.
+  Part 1 is the plan (from the 124-question assessment, labs and chart). Part 2 is the Food Serving Guide, with its original modules kept.
+  The Nutrition Plan Studio (CrewHQ) fills this file. It can also be filled by hand or by Claude, the same way as the Blueprint.
+
+  How the marks work:
+   - [[name: hint]]  replace the whole thing, brackets included. The hint shows what goes there.
+   - MODULE: id ... END MODULE (hidden notes around a section)  keep only what the assessment, labs, conditions or Blueprint support. If you delete one,
+     delete its chip in the menu and its row in "At a glance". Renumber the .num badges in order.
+   - REPEAT: list ... END REPEAT  one example. Copy it once per item.
+   - IF: name ... END IF  delete the block when there is nothing to put in it.
+   - data-avoid on a food row lists what the food contains. Delete rows that clash with the patient's allergies, sensitivities, food
+     practices or conditions, and list those foods in "Skip for now". Delete the data- attributes too.
+
+  Rules:
+   1. Assessment and provider analysis first. Each item traces to an answer, a lab, a chart fact or the Blueprint. No finding, no item.
+   2. "You told us" is only for things the patient said on the assessment.
+   3. Sections marked MATCH THE BLUEPRINT carry the Blueprint's numbers, pattern, doses and red flags without changing them.
+      If the two disagree, the Blueprint wins and the care team is told.
+   4. Read labs against BHW optimal ranges. Physiology before blame. Never name the interpretation framework or the screening instrument.
+   5. No absolutes in the wording. Say "B vitamins" and list the ones that matter for this patient.
+   6. Past or current eating disorder: leave out calories, macros, gram amounts, bars and totals. Keep foods, rhythm and support.
+      Pregnancy or breastfeeding: no weight-loss goal. Under 18: use the pediatric plan instead of this file.
+   7. Food amounts are approximate (USDA). Keep the fine-print line.
+   8. Holds patient information once filled in: deliver as a file, not a public link. Save as blueprints/BHW_Nutrition_Plan_<First>_<Last>.html.
+   9. BEFORE DELIVERY delete the builder comments like this one. They are hidden on the page but readable in the page source.
+===================================================================== -->
+
+<header class="site">
+  <div class="wrap">
+    <div class="brandmark">
+      <img src="data:image/png;base64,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" alt="BHW Medical" width="62" height="40">
+      <div class="brandmark__txt">
+        <b>Nutrition Plan</b>
+        <small>Baltimore Healthcare and Wellness</small>
+      </div>
+    </div>
+    <div class="toggle" role="group" aria-label="Color theme">
+      <button type="button" data-set-theme="light" aria-pressed="true">Light</button>
+      <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <span class="eyebrow">Your nutrition plan</span>
+    <h1>Hey [[first_name: FIRST NAME]]!</h1>
+    <p class="lead">[[hero_lead: 2–3 warm sentences built from their goal and what they shared on the assessment. End with what this plan gives them.]]</p>
+    <div class="pills">
+      <span class="pill">Goes with your Health Blueprint</span>
+      <span class="pill">Prepared [[date: DATE]]</span>
+      <span class="pill">Dr. Amaris Murray, CRNP</span>
+      <!-- IF: sample --><span class="pill">Sample · made-up patient</span><!-- END IF -->
+    </div>
+    <p class="sign">With care, Amaris &amp; your BHW team</p>
+  </div>
+  <!-- IF: draft --><p class="draft">Draft for your care team to review. Please don't share this copy yet.</p><!-- END IF -->
+</div>
+
+<nav class="nav" aria-label="Jump to section">
+  <div class="wrap">
+    <p class="nav-label">What's inside<small>Tap a topic to jump straight to it.</small></p>
+    <p class="navgrp">Your plan</p>
+    <a href="#one">One page</a>
+    <a href="#you">Why this plan</a>
+    <a href="#first">Where to start</a>
+    <a href="#targets">Daily targets</a>
+    <a href="#pattern">Eating pattern</a>
+    <a href="#rhythm">Meal rhythm</a>
+    <a href="#usual">Your usual meals</a>
+    <a href="#meals">Meals that fit</a>
+    <a href="#easy">Low-energy days</a>
+    <a href="#pause">Skip or pause</a>
+    <a href="#heritage">Foods you love</a>
+    <a href="#gut">Calmer gut</a>
+    <a href="#sugar">Blood sugar</a>
+    <a href="#kidney">Kidneys</a>
+    <a href="#muscle">Strength</a>
+    <a href="#drinks">Drinks</a>
+    <a href="#meds">Medicines</a>
+    <a href="#powders">Shakes</a>
+    <a href="#shop">Shopping</a>
+    <p class="navgrp">How much food</p>
+    <a href="#glance">At a glance</a>
+    <a href="#fiber">Fiber</a>
+    <a href="#protein">Protein</a>
+    <a href="#iron">Iron</a>
+    <a href="#magnesium">Magnesium</a>
+    <a href="#zinc">Zinc</a>
+    <a href="#b12">Vitamin B12</a>
+    <a href="#folate">Folate</a>
+    <a href="#bvits">B1, B2, B3, B6</a>
+    <a href="#vitc">Vitamin C</a>
+    <a href="#vitd">Vitamin D</a>
+    <a href="#calcium">Calcium</a>
+    <a href="#potassium">Potassium</a>
+    <a href="#selenium">Selenium</a>
+    <a href="#copper">Copper</a>
+    <a href="#choline">Choline</a>
+    <a href="#omega">Omega-3</a>
+    <a href="#quercetin">Quercetin</a>
+    <a href="#ferment">Probiotic foods</a>
+    <a href="#foodlist">Foods that help</a>
+    <a href="#day">Sample day</a>
+    <a href="#tips">Tips</a>
+    <p class="navgrp">Follow-up</p>
+    <a href="#progress">What to watch for</a>
+    <a href="#call">When to call</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<div class="part"><span>Part 1 · Your plan<small>From your nutrition assessment, your labs, and your chart</small></span></div>
+
+<!-- MODULE: one -->
+<section class="card" id="one">
+  <span class="eyebrow"><span class="num">01</span>For your fridge</span>
+  <h2>Your plan on one page</h2>
+  <p>[[one_lead: One sentence that ties the plan to their own goal, e.g. "You want steady energy past 2 PM without bloating. Here's how food can help."]]</p>
+  <div class="tot">
+    <!-- REPEAT: one_tiles -->
+    <div class="tile"><b>[[value: ≈ 80 g]]</b>[[label: Protein a day]]</div>
+    <!-- END REPEAT -->
+  </div>
+  <h3>Start with these</h3>
+  <ol class="chain">
+    <!-- REPEAT: one_steps -->
+    <li><b>[[title: Eat within an hour of waking]]</b> [[text: One short line on how.]]</li>
+    <!-- END REPEAT -->
+  </ol>
+  <!-- IF: one_avoid -->
+  <p class="skip">[[one_avoid_label: Leave out:]] <!-- REPEAT: avoid_chips --><span class="chip">[[food: Shrimp]]</span> <!-- END REPEAT --></p>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: you -->
+<section class="card" id="you">
+  <span class="eyebrow"><span class="num">02</span>Why your plan looks like this</span>
+  <h2>What you told us, and what we saw</h2>
+  <!-- "You told us" is only for things the patient said on the assessment. Labs and chart facts are stated plainly. -->
+  <!-- IF: goal_words -->
+  <div class="goal-card"><span class="eyebrow">Your goal, in your words</span><div class="goal-name">“[[goal_words: their own words]]”</div>
+    <p class="small muted" style="margin:8px 0 0">[[goal_note: e.g. You hope to notice a change in 4–6 weeks.]]</p></div>
+  <!-- END IF -->
+  <!-- IF: goal_adjust -->
+  <div class="alert info"><span class="bar"></span><div><strong>[[goal_adjust_title: Strength comes first, for now]]</strong><p>[[goal_adjust: Why the plan starts somewhere other than what they asked for, physiology first, no blame.]]</p></div></div>
+  <!-- END IF -->
+  <h3>How it connects</h3>
+  <div class="grid g-auto">
+    <!-- REPEAT: why_cards -->
+    <div class="proc"><span class="proc-tag">[[tag: Iron]]</span><h4>[[title: Your iron stores are low]]</h4><p>[[text: Cause, then what happens in the body, then how it feels. Plain words.]]</p>
+      <div>[[chips_html: <span class="lc p">Ferritin 14 · BHW goal 60–100</span><span class="lc w">You told us: afternoon tiredness</span>]]</div>
+      <p class="helps">[[helps: What the plan does about it]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+  <p class="small muted" style="margin-top:14px">None of this is something you did wrong. These are things we can work on together.</p>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: first -->
+<section class="card" id="first">
+  <span class="eyebrow"><span class="num">03</span>[[first_eyebrow: Small steps count]]</span>
+  <h2>Where to start</h2>
+  <p>[[first_lead: Matched to how ready and how confident they feel, e.g. "You told us you're at 8 out of 10 for readiness, so we picked two starting steps."]]</p>
+  <ul class="check">
+    <!-- REPEAT: first_steps -->
+    <li><label><input type="checkbox"><span><b>[[title: the step]]</b><small>[[why: Why this one first.]]</small></span></label></li>
+    <!-- END REPEAT -->
+  </ul>
+  <!-- IF: later_steps -->
+  <h3>When those feel easy, add</h3>
+  <ul class="plain"><!-- REPEAT: later_steps --><li>[[text: next step]]</li><!-- END REPEAT --></ul>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: targets | MATCH THE BLUEPRINT: these numbers come from the Blueprint's fuel plan. Leave this section out with a past or current eating disorder. -->
+<section class="card" id="targets">
+  <span class="eyebrow"><span class="num">04</span>[[targets_eyebrow: The same numbers as your Health Blueprint]]</span>
+  <h2>Your daily targets</h2>
+  <p>[[targets_lead: Weight goal in one sentence, with the reason.]]</p>
+  <div class="fuel-tiles">
+    <!-- REPEAT: target_tiles -->
+    <div class="fuel-tile [[cls: p]]"><b>[[value: 85 g]]</b><span>[[label: Protein]]</span><small>[[note: about 25–30 g a meal]]</small></div>
+    <!-- END REPEAT -->
+  </div>
+  <!-- IF: limits -->
+  <h3>Your limits</h3>
+  <div class="wo pl"><table><thead><tr><th>Watch</th><th>Your limit</th><th>Why</th></tr></thead><tbody>
+    <!-- REPEAT: limits -->
+    <tr><td>[[name: Potassium]]</td><td data-l="Your limit">[[limit: about 2,200 mg a day]]</td><td data-l="Why">[[why: reason tied to a lab or condition]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <!-- END IF -->
+  <div class="alert info"><span class="bar"></span><div><strong>Aim for close, not perfect</strong><p>Your numbers are a starting point for an average day. Being near them most days is enough to help. Tell us if you feel dizzy, weak, or very hungry.</p></div></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: pattern | MATCH THE BLUEPRINT: same pattern name and same eat more / eat less list. -->
+<section class="card" id="pattern">
+  <span class="eyebrow"><span class="num">05</span>The big picture on your plate</span>
+  <h2>Your eating pattern</h2>
+  <div class="pattern">
+    <h3 style="margin-top:0">[[pattern_name: Mediterranean-style, iron-building]]</h3>
+    <div><!-- REPEAT: pattern_for --><span class="lc g">[[text: Chosen for: blood sugar]]</span><!-- END REPEAT --></div>
+    <p style="margin-top:8px">[[pattern_why: Why it fits, 1–2 sentences.]]</p>
+    <ul class="plain">
+      <li><b>Eat more:</b> [[eat_more: foods]]</li>
+      <li><b>Eat less:</b> [[eat_less: foods]]</li>
+    </ul>
+  </div>
+  <h3>Build your plate</h3>
+  <div class="plate">
+    <!-- REPEAT: plate -->
+    <div class="[[cls: pp]]"><b>[[title: Protein first]]</b>[[text: about a palm]]</div>
+    <!-- END REPEAT -->
+  </div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: rhythm -->
+<section class="card" id="rhythm">
+  <span class="eyebrow"><span class="num">06</span>When to eat</span>
+  <h2>Your meal rhythm</h2>
+  <p>[[rhythm_lead: What their usual timing looks like now, and the one shift that would help most.]]</p>
+  <div class="wo pl"><table><thead><tr><th>When</th><th>What</th><th>Why it helps you</th></tr></thead><tbody>
+    <!-- REPEAT: rhythm -->
+    <tr><td>[[when: By 9:00 AM]]</td><td data-l="What">[[what: Breakfast with 25 g protein]]</td><td data-l="Why it helps you">[[why: reason]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <!-- IF: reminders -->
+  <h3>Make it easier to remember</h3>
+  <ul class="plain"><!-- REPEAT: reminders --><li>[[text: Set a phone alarm at noon named "Lunch, even a small one."]]</li><!-- END REPEAT --></ul>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: usual -->
+<section class="card" id="usual">
+  <span class="eyebrow"><span class="num">07</span>Keep what you like</span>
+  <h2>Your usual meals, a little fuller</h2>
+  <p>We started from what you already eat. Each row keeps your meal and adds one or two things.</p>
+  <div class="wo pl"><table><thead><tr><th>Meal</th><th>You told us</th><th>Try this</th><th>What it adds</th></tr></thead><tbody>
+    <!-- REPEAT: usual -->
+    <tr><td>[[meal: Breakfast]]</td><td data-l="You told us">[[now: Black coffee]]</td><td data-l="Try this">[[try: Coffee after food, not instead of it.]]</td><td data-l="What it adds">[[adds: 14 g protein]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: meals -->
+<section class="card" id="meals">
+  <span class="eyebrow"><span class="num">08</span>Chosen for your body, your time, and your taste</span>
+  <h2>Meals that fit you</h2>
+  <p>[[meals_lead: What we matched: time to cook, budget, foods they like, foods they leave out.]]</p>
+  <!-- REPEAT: meal_groups -->
+  <h3>[[slot: Breakfast]]</h3>
+  <div class="ts-grid">[[cards_html: <div class="ts"><div class="ts-top"><h4>Meal name</h4><span class="ts-cat ff">10 min</span></div><p>What's in it, with portions.</p><p class="for-you"><b>Why it fits you:</b> reason</p></div>]]</div>
+  <!-- END REPEAT -->
+  <p class="small muted" style="margin-top:14px">Repeating the same few meals is fine. Pick two breakfasts, two lunches, and three dinners, and rotate them.</p>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: easy -->
+<section class="card" id="easy">
+  <span class="eyebrow"><span class="num">09</span>For the days that are a lot</span>
+  <h2>Low-energy days</h2>
+  <p>[[easy_lead: Tie to what they told us: decision fatigue, textures, forgetting to eat, being too tired to cook.]]</p>
+  <div class="grid g-auto">
+    <!-- REPEAT: easy_cards -->
+    <div class="sx"><h4>[[title: Your safe foods count]]</h4><span class="lc g">[[chip: Keep these around]]</span><p class="why">[[text: how to use it]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: pause -->
+<section class="card" id="pause">
+  <span class="eyebrow"><span class="num">10</span>What to leave out, and what to use instead</span>
+  <h2>Foods to skip or pause</h2>
+  <!-- An allergy is strict. An intolerance or trigger is a pause with a plan to retry. A dislike is a preference. Keep the three apart. -->
+  <div class="wo pl"><table><thead><tr><th>Food</th><th>Why</th><th>Use instead</th><th>Bring it back?</th></tr></thead><tbody>
+    <!-- REPEAT: pause -->
+    <tr><td>[[food: Milk]]<br>[[badge_html: <span class="st attn">Pause</span>]]</td><td data-l="Why">[[why: You told us it causes bloating]]</td><td data-l="Use instead">[[instead: lactose-free milk]]</td><td data-l="Bring it back?">[[back: Try a small amount after 4 weeks]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <!-- IF: hides -->
+  <p class="small"><b>Where it can hide:</b> [[hides: label words to look for]]</p>
+  <!-- END IF -->
+  <!-- IF: strict_note -->
+  <div class="alert danger"><span class="bar"></span><div><strong>If you have a reaction</strong><p>Hives, swelling, vomiting, or trouble breathing after eating is an emergency. Use your epinephrine if you have it, and call 911.</p></div></div>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: heritage -->
+<section class="card" id="heritage">
+  <span class="eyebrow"><span class="num">11</span>Your table, your traditions</span>
+  <h2>Foods you love, kept</h2>
+  <p>[[heritage_lead: Name the foods and traditions they asked to keep.]]</p>
+  <div class="wo pl"><table><thead><tr><th>Food</th><th>How it fits your plan</th></tr></thead><tbody>
+    <!-- REPEAT: heritage -->
+    <tr><td>[[food: Collard greens]]</td><td data-l="How it fits your plan">[[how: keep it, and how]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <!-- IF: practice_note --><p class="small">[[practice_note: Religious, ethical, or family practice we followed.]]</p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: gut | MATCH THE BLUEPRINT: the 5 R's timeline and gut supplements stay in the Blueprint. This page is the food side only. -->
+<section class="card" id="gut">
+  <span class="eyebrow"><span class="num">12</span>The food side of your gut plan</span>
+  <h2>Eating for a calmer gut</h2>
+  <p>[[gut_lead: The symptoms they named, in one sentence.]]</p>
+  <div class="grid g-auto">
+    <!-- REPEAT: gut_cards -->
+    <div class="proc"><span class="proc-tag">[[tag: Bloating]]</span><h4>[[title: what's likely going on]]</h4><p>[[text: plain words]]</p>
+      <ul class="plain small"><li>[[tip1: food step]]</li><li>[[tip2: food step]]</li></ul></div>
+    <!-- END REPEAT -->
+  </div>
+  <p class="small muted">[[gut_match: Your Blueprint has the full gut plan, week by week.]]</p>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: sugar -->
+<section class="card" id="sugar">
+  <span class="eyebrow"><span class="num">13</span>Fewer highs, fewer crashes</span>
+  <h2>Steady blood sugar</h2>
+  <p>[[sugar_lead: Their A1C or the symptom pattern they described.]]</p>
+  <div class="grid g-auto">
+    <!-- REPEAT: sugar_cards -->
+    <div class="sx"><h4>[[title: Protein and vegetables first]]</h4><span class="lc g">[[chip: Order matters]]</span><p class="why">[[text: how]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+  <div class="alert warn"><span class="bar"></span><div><strong>If you feel shaky, sweaty, or confused</strong><p>[[low_plan: What to do for a low, matched to their medicines and kidney numbers.]]</p></div></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: kidney -->
+<section class="card" id="kidney">
+  <span class="eyebrow"><span class="num">14</span>Easier work for your kidneys</span>
+  <h2>Kidney-friendly eating</h2>
+  <p>[[kidney_lead: Their eGFR and potassium in plain words.]]</p>
+  <div class="wo pl"><h4>Lower-potassium swaps</h4><table><thead><tr><th>Go easy on</th><th>Choose more often</th><th>Tip</th></tr></thead><tbody>
+    <!-- REPEAT: k_swaps -->
+    <tr><td>[[hi: Banana]]</td><td data-l="Choose more often">[[lo: ½ cup berries]]</td><td data-l="Tip">[[tip: portion or cooking tip]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <div class="grid g-auto">
+    <!-- REPEAT: kidney_cards -->
+    <div class="sx"><h4>[[title: Look for "phos" on labels]]</h4><span class="lc p">[[chip: Hidden phosphorus]]</span><p class="why">[[text: how]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: muscle -->
+<section class="card" id="muscle">
+  <span class="eyebrow"><span class="num">15</span>Eat to get stronger</span>
+  <h2>Muscle and strength</h2>
+  <p>[[muscle_lead: The everyday task they said has become harder, and how food supports it.]]</p>
+  <div class="grid g-auto">
+    <!-- REPEAT: muscle_cards -->
+    <div class="sx"><h4>[[title: Protein at each meal]]</h4><span class="lc g">[[chip: 25–30 g]]</span><p class="why">[[text: how]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+  <!-- IF: boosters -->
+  <div class="wo pl"><h4>Small add-ins when you can't eat much</h4><table><thead><tr><th>Add this</th><th>To this</th><th>It gives you</th></tr></thead><tbody>
+    <!-- REPEAT: boosters -->
+    <tr><td>[[add: 2 Tbsp dry milk]]</td><td data-l="To this">[[to: soup, grits, mashed potatoes]]</td><td data-l="It gives you">[[gives: ≈ 50 calories, 5 g protein]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: drinks | MATCH THE BLUEPRINT: same water goal. -->
+<section class="card" id="drinks">
+  <span class="eyebrow"><span class="num">16</span>What's in your cup</span>
+  <h2>Water and other drinks</h2>
+  <p>[[drinks_lead: What they told us they drink now, and the goal.]]</p>
+  <div class="grid g-auto">
+    <!-- REPEAT: drink_cards -->
+    <div class="sx"><h4>[[title: Your water goal]]</h4><span class="lc g">[[chip: 64 oz a day]]</span><p class="why">[[text: how]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: meds -->
+<section class="card" id="meds">
+  <span class="eyebrow"><span class="num">17</span>Timing that protects both</span>
+  <h2>Food and your medicines</h2>
+  <p>These notes come from the medicine list in your chart and what you told us. Keep taking your medicines as prescribed, and call us before you stop or change one.</p>
+  <div class="wo pl"><table><thead><tr><th>Medicine</th><th>What it does with food</th><th>What to do</th></tr></thead><tbody>
+    <!-- REPEAT: meds -->
+    <tr><td>[[name: Metformin]]</td><td data-l="What it does with food">[[effect: plain words]]</td><td data-l="What to do">[[todo: plain step]]</td></tr>
+    <!-- END REPEAT -->
+  </tbody></table></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: powders -->
+<section class="card" id="powders">
+  <span class="eyebrow"><span class="num">18</span>Food first, then backup</span>
+  <h2>Shakes, powders, and bars</h2>
+  <p>[[powders_lead: What they use now, and whether the plan still needs it.]]</p>
+  <ul class="plain"><!-- REPEAT: powders --><li>[[text_html: <b>Pick:</b> what to look for on the label]]</li><!-- END REPEAT --></ul>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: shop -->
+<section class="card" id="shop">
+  <span class="eyebrow"><span class="num">19</span>Built for your budget and your kitchen</span>
+  <h2>Your shopping list</h2>
+  <p>[[shop_lead: How they shop, their budget, and what the list covers.]]</p>
+  <div class="food-cols">
+    <!-- REPEAT: shop_groups -->
+    <div class="food"><h4>[[group: Protein]]</h4><ul class="check mini">[[items_html: <li><label><input type="checkbox"><span>Eggs</span></label></li>]]</ul></div>
+    <!-- END REPEAT -->
+  </div>
+  <!-- IF: shop_tips -->
+  <h3>Stretch it further</h3>
+  <ul class="plain"><!-- REPEAT: shop_tips --><li>[[text: tip]]</li><!-- END REPEAT --></ul>
+  <!-- END IF -->
+  <!-- IF: food_help -->
+  <div class="alert success"><span class="bar"></span><div><strong>Help with groceries</strong><p>Food costs are hard right now, and there is help. In Maryland, dial <b>2-1-1</b> to find free food near you. Maryland Hunger Solutions can help you sign up for SNAP at <b>1-866-821-5552</b>. [[food_help_note: WIC line if pregnant or a child is under 5; what BHW will do next.]]</p></div></div>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: part2 --><div class="part"><span>Part 2 · Your food serving guide<small>How much food matches your goals and doses</small></span></div><!-- END MODULE -->
+
+<!-- MODULE: glance -->
+<section class="card" id="glance">
+  <span class="eyebrow"><span class="num">20</span>How close can food get?</span>
+  <h2>Food vs. your dose, at a glance</h2>
+  <p>Each bar shows about how much of your goal the <a href="#day">sample day</a> in this plan gives you.</p>
+  <!-- One row per amount table you keep. Bar width = what the sample day gives, divided by the patient's dose or food goal.
+       Bar class: full (about 100%), close (70–99%), part (25–69%), low (under 25%).
+       Badges: st good "Food can cover it" or "Food gets you close" · st watch "About half" or "Supplement needed" · st attn "Supplement needed", "Not found in food" or "Depends on absorption". -->
+  <div class="reach">
+    <!-- REPEAT: glance -->
+    <div class="rrow"><div><b>[[name: Iron]]</b><small>[[goal: Dose: 25 mg]]</small></div><div class="rbar"><i class="[[bar: part]]" style="width:[[pct: 30]]%"></i></div><span class="st [[badge_class: watch]]">[[badge: Supplement needed]]</span></div>
+    <!-- END REPEAT -->
+  </div>
+  <div class="alert info"><span class="bar"></span><div><strong>Why food can't do it all</strong><p>[[food_limits: Patient-specific reason, e.g. After your sleeve, your stomach holds less and absorbs less.]] Food is still the foundation, and it brings fiber, protein, and plant compounds no pill has. Your supplements fill the gaps food can't reach.</p></div></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: fiber -->
+<section class="card" id="fiber">
+  <span class="eyebrow"><span class="num">21</span>For regularity and your gut lining</span>
+  <h2>Fiber</h2>
+  <div class="goal">[[fiber_goal_html: <span class="lc g">Goal: about 25 g a day</span><span class="lc">Fiber supplement + dose, e.g. PHGG 5–6 g</span><span class="lc w">Add slowly</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[fiber_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Fiber softens stool and feeds the good bacteria in your gut. Those bacteria turn fiber into <b>butyrate</b>, a fuel that helps heal your gut lining and calm your immune system. Some foods also have <b>resistant starch</b>, a fiber that forms when starchy foods are cooked and then cooled.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Fiber</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="legume" data-n="8"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 8 g</td><td data-l="Good to know">One of the richest sources. Also gives protein.</td></tr>
+      <tr data-avoid="legume highk" data-n="6"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 6 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="5.5"><td>Pear, with skin</td><td data-l="Serving">1 medium</td><td data-l="Fiber">≈ 5.5 g</td><td data-l="Good to know">Gentle and naturally loosening.</td></tr>
+      <tr data-avoid="seed" data-n="4"><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Soak 15 minutes first, and drink extra water.</td></tr>
+      <tr data-avoid="kiwi highk" data-n="4"><td>Green kiwi</td><td data-l="Serving">2 kiwis</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Studies show 2 a day works as well as fiber powder for constipation.</td></tr>
+      <tr data-avoid="" data-n="4"><td>Raspberries</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Highest-fiber berry.</td></tr>
+      <tr data-avoid="highk" data-n="3"><td>Prunes</td><td data-l="Serving">4 prunes</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Also has sorbitol, a natural sugar that pulls water into stool.</td></tr>
+      <tr data-avoid="nightshade highk" data-n="3"><td>Potato, cooked then chilled</td><td data-l="Serving">1 small, with skin</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Chilling adds resistant starch. Fine to rewarm.</td></tr>
+      <tr data-avoid="" data-n="3"><td>Jicama, raw</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Crunchy prebiotic snack.</td></tr>
+      <tr data-avoid="highk" data-n="2.5"><td>Banana, green-tipped</td><td data-l="Serving">1 small</td><td data-l="Fiber">≈ 2.5 g</td><td data-l="Good to know">Less ripe = more resistant starch.</td></tr>
+      <tr data-avoid="cruciferous" data-n="2.5"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 2.5 g</td><td data-l="Good to know">Also high in vitamin C.</td></tr>
+      <tr data-avoid="seed" data-n="2"><td>Ground flaxseed</td><td data-l="Serving">1 Tbsp</td><td data-l="Fiber">≈ 2 g</td><td data-l="Good to know">Grind it so your body can use it.</td></tr>
+      <tr data-avoid="onion garlic highk" data-n="1.75"><td>Asparagus, onions, garlic, leeks</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 1.5–2 g</td><td data-l="Good to know">Rich in prebiotics that feed good bacteria.</td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[fiber_match_html: <b>To match a 5–6 g fiber supplement:</b> 2 kiwis + 1 Tbsp chia ≈ 8 g. <b>To reach 25 g:</b> add ½ cup lentils, a pear, and a vegetable with your meals.]]</p>
+  <!-- IF: fiber_skip --><p class="skip">Skip for now: <!-- REPEAT: fiber_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: protein -->
+<section class="card" id="protein">
+  <span class="eyebrow"><span class="num">22</span>For muscle, healing, and steady blood sugar</span>
+  <h2>Protein</h2>
+  <div class="goal">[[protein_goal_html: <span class="lc g">Goal: 60–80 g a day</span><span class="lc">About 20–30 g per meal</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[protein_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Protein builds and repairs muscle, keeps you full, and slows the rise in blood sugar after meals. It also supplies <b>cysteine</b>, the building block your body uses to make glutathione, your main antioxidant.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Protein</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="poultry meat animal" data-n="26"><td>Chicken breast</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 26 g</td><td data-l="Good to know">Size of a deck of cards.</td></tr>
+      <tr data-avoid="poultry meat animal" data-n="22"><td>Ground turkey</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 22 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="22"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 22 g</td><td data-l="Good to know">Plus omega-3.</td></tr>
+      <tr data-avoid="shellfish animal" data-n="20"><td>Shrimp</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 20 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment" data-n="17"><td>Greek yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="Protein">≈ 17 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal" data-n="13"><td>Cottage cheese</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 12–14 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="egg animal" data-n="12"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Protein">≈ 12 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="soy" data-n="15"><td>Tofu</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 10–20 g</td><td data-l="Good to know">Firmer tofu has more.</td></tr>
+      <tr data-avoid="legume" data-n="9"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 9 g</td><td data-l="Good to know">Plus fiber.</td></tr>
+      <tr data-avoid="seed highk" data-n="8"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Protein">≈ 8 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="treenut" data-n="6"><td>Almonds</td><td data-l="Serving">1 oz</td><td data-l="Protein">≈ 6 g</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[protein_match_html: <b>To reach about 70 g:</b> 2 eggs at breakfast + 3 oz chicken at lunch + 3 oz salmon at dinner + 6 oz Greek yogurt ≈ 77 g.]]</p>
+  <!-- IF: nac -->
+  <div class="alert info"><span class="bar"></span><div><strong>NAC and your food</strong><p>NAC is a form of cysteine. Cysteine from food: 3 oz chicken or turkey ≈ 300 mg · 2 eggs ≈ 270 mg · 3 oz salmon ≈ 250 mg · ½ cup lentils ≈ 115 mg. Garlic, onion, broccoli, cauliflower, and cabbage help your body make glutathione too.</p></div></div>
+  <!-- END IF -->
+  <!-- IF: protein_skip --><p class="skip">Skip for now: <!-- REPEAT: protein_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: iron -->
+<section class="card" id="iron">
+  <span class="eyebrow"><span class="num">23</span>For energy, oxygen, and focus</span>
+  <h2>Iron</h2>
+  <div class="goal">[[iron_goal_html: <span class="lc g">Dose: dose</span><span class="lc">Food goal: 18 mg a day</span><span class="lc w">Pair with vitamin C</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[iron_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>There are two kinds of iron. <b>Heme iron</b> from animal foods is absorbed best. <b>Plant iron</b> from beans and greens is absorbed much less, but eating it with a vitamin C food (like strawberries, kiwi, or broccoli) can more than double what you take in.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Iron</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="shellfish animal" data-n="8"><td>Oysters, cooked</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 8 mg</td><td data-l="Good to know">Heme. Also very high in zinc and B12.</td></tr>
+      <tr data-avoid="beef redmeat meat animal liver" data-n="5"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 5 mg</td><td data-l="Good to know">Heme.</td></tr>
+      <tr data-avoid="legume highk" data-n="4"><td>White beans, canned</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 4 mg</td><td data-l="Good to know">Plant. Pair with vitamin C.</td></tr>
+      <tr data-avoid="legume" data-n="3"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="highk" data-n="3"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant. Absorbed less than meat iron.</td></tr>
+      <tr data-avoid="soy" data-n="3"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="beef redmeat meat animal" data-n="2.5"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 2.5 mg</td><td data-l="Good to know">Heme.</td></tr>
+      <tr data-avoid="seed highk" data-n="2.5"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Iron">≈ 2.5 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="caffeine" data-n="2.3"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Iron">≈ 2.3 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="fish animal" data-n="2"><td>Sardines, canned</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 2 mg</td><td data-l="Good to know">Heme.</td></tr>
+      <tr data-avoid="legume highk" data-n="2"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 2 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="poultry meat animal" data-n="1.2"><td>Chicken or turkey, dark meat</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 1–1.4 mg</td><td data-l="Good to know">Heme.</td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[iron_match_html: <b>A strong iron day:</b> 3 oz beef + ½ cup lentils + ½ cup cooked spinach ≈ 8.5 mg, eaten with strawberries or broccoli.]]</p>
+  <!-- IF: iron_space -->
+  <div class="alert warn"><span class="bar"></span><div><strong>Keep these 2 hours away from your iron</strong><p>Coffee, tea, calcium foods and supplements, and zinc supplements can block iron absorption.</p></div></div>
+  <!-- END IF -->
+  <!-- IF: iron_skip --><p class="skip">Skip for now: <!-- REPEAT: iron_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: magnesium -->
+<section class="card" id="magnesium">
+  <span class="eyebrow"><span class="num">24</span>For muscles, nerves, sleep, and regularity</span>
+  <h2>Magnesium</h2>
+  <div class="goal">[[magnesium_goal_html: <span class="lc g">Dose: 200–400 mg</span><span class="lc">Your lab: RBC magnesium ___</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[magnesium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Magnesium</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="seed highk" data-n="150"><td>Pumpkin seeds</td><td data-l="Serving">1 oz (about ¼ cup)</td><td data-l="Magnesium">≈ 150 mg</td><td data-l="Good to know">The best single source. Also has zinc.</td></tr>
+      <tr data-avoid="highk" data-n="80"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 80 mg</td><td data-l="Good to know">Cooking shrinks it, so you get more per bite.</td></tr>
+      <tr data-avoid="treenut" data-n="80"><td>Almonds</td><td data-l="Serving">1 oz (about 23)</td><td data-l="Magnesium">≈ 80 mg</td><td data-l="Good to know">Or 2 Tbsp almond butter.</td></tr>
+      <tr data-avoid="highk" data-n="75"><td>Swiss chard, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 75 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="caffeine" data-n="65"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Magnesium">≈ 65 mg</td><td data-l="Good to know">Has some caffeine, so earlier in the day.</td></tr>
+      <tr data-avoid="legume highk" data-n="60"><td>Black beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 60 mg</td><td data-l="Good to know">Also fiber.</td></tr>
+      <tr data-avoid="oat gluten wheat" data-n="45"><td>Buckwheat groats, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 45 mg</td><td data-l="Good to know">Gluten-free despite the name.</td></tr>
+      <tr data-avoid="seed" data-n="40"><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="Magnesium">≈ 40 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="avocado highk" data-n="30"><td>Avocado</td><td data-l="Serving">½ medium</td><td data-l="Magnesium">≈ 30 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="25"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Magnesium">≈ 25 mg</td><td data-l="Good to know">Plus omega-3.</td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[magnesium_match_html: <b>To match 300 mg:</b> 1 oz pumpkin seeds + ½ cup cooked spinach + 1 oz almonds ≈ 310 mg.]]</p>
+  <!-- IF: mag_citrate -->
+  <div class="alert warn"><span class="bar"></span><div><strong>Keep your bedtime magnesium citrate</strong><p>Food magnesium refills your stores. The <b>citrate</b> form at bedtime is what draws water into your bowel and softens stool, so keep taking it even on good food days.</p></div></div>
+  <!-- END IF -->
+  <!-- IF: magnesium_skip --><p class="skip">Skip for now: <!-- REPEAT: magnesium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: zinc -->
+<section class="card" id="zinc">
+  <span class="eyebrow"><span class="num">25</span>For healing, immunity, hormones, and taste</span>
+  <h2>Zinc</h2>
+  <div class="goal">[[zinc_goal_html: <span class="lc g">Dose: dose</span><span class="lc">Food goal: 8 mg a day</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[zinc_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Zinc</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="shellfish animal" data-n="30"><td>Oysters, cooked</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 30 mg</td><td data-l="Good to know">One serving covers several days.</td></tr>
+      <tr data-avoid="beef redmeat meat animal" data-n="4"><td>Beef</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 4 mg</td><td data-l="Good to know">Absorbed well.</td></tr>
+      <tr data-avoid="shellfish animal" data-n="3"><td>Crab</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 3 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="pork redmeat meat animal" data-n="3"><td>Pork chop</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 3 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="poultry meat animal" data-n="2.4"><td>Chicken, dark meat</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 2.4 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed highk" data-n="2.2"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Zinc">≈ 2.2 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment highk" data-n="1.7"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Zinc">≈ 1.7 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="treenut" data-n="1.6"><td>Cashews</td><td data-l="Serving">1 oz</td><td data-l="Zinc">≈ 1.6 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume" data-n="1.3"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Zinc">≈ 1.3 mg</td><td data-l="Good to know">Soaking and sprouting beans helps you absorb more.</td></tr>
+      <tr data-avoid="egg animal" data-n="0.6"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="Zinc">≈ 0.6 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[zinc_match_html: <b>To reach 8 mg:</b> 3 oz beef + 1 oz pumpkin seeds + 3 oz dark-meat chicken ≈ 8.6 mg.]]</p>
+  <!-- IF: zinc_copper -->
+  <div class="alert info"><span class="bar"></span><div><strong>Zinc and copper work as a pair</strong><p>Long-term high-dose zinc can lower copper, so we check both on your labs.</p></div></div>
+  <!-- END IF -->
+  <!-- IF: zinc_skip --><p class="skip">Skip for now: <!-- REPEAT: zinc_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: b12 -->
+<section class="card" id="b12">
+  <span class="eyebrow"><span class="num">26</span>For nerves, memory, and red blood cells</span>
+  <h2>Vitamin B12</h2>
+  <div class="goal">[[b12_goal_html: <span class="lc g">Dose: dose</span><span class="lc">Your level ___ · goal over 600</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[b12_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>B12 is found almost only in animal foods. Your stomach needs acid and a protein called intrinsic factor to absorb it, so bariatric surgery, acid blockers, metformin, and aging can all keep food B12 from getting in. When that happens, food alone can't raise your level, and a B12 that dissolves under the tongue or a shot works better.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>B12</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="shellfish animal" data-n="84"><td>Clams, cooked</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 84 mcg</td><td data-l="Good to know">The richest source.</td></tr>
+      <tr data-avoid="beef redmeat meat animal liver" data-n="70"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 70 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="7"><td>Sardines, canned</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 7 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="2.6"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.6 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="2.5"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.5 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="beef redmeat meat animal" data-n="2.4"><td>Ground beef</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.4 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal highk" data-n="1.2"><td>Milk</td><td data-l="Serving">1 cup</td><td data-l="B12">≈ 1.2 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment highk" data-n="1"><td>Yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="B12">≈ 1 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="egg animal" data-n="0.5"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="B12">≈ 0.5 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="yeast" data-n=""><td>Nutritional yeast, fortified</td><td data-l="Serving">1 Tbsp</td><td data-l="B12">Varies</td><td data-l="Good to know">Check the label. A vegan option.</td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[b12_match_html: <b>The daily need (2.4 mcg) is easy from food:</b> 3 oz salmon covers it. Raising a low level usually needs a supplement.]]</p>
+  <!-- IF: b12_skip --><p class="skip">Skip for now: <!-- REPEAT: b12_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: folate -->
+<section class="card" id="folate">
+  <span class="eyebrow"><span class="num">27</span>For brain chemicals, DNA, and lowering homocysteine</span>
+  <h2>Folate</h2>
+  <div class="goal">[[folate_goal_html: <span class="lc g">Food goal: 400 mcg a day</span><span class="lc">600 if pregnancy is possible</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[folate_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Folate comes from "foliage": leafy greens, beans, and other plants. It works with B6 and B12 to recycle homocysteine.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Folate</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="beef redmeat meat animal liver" data-n="215"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Folate">≈ 215 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume" data-n="180"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 180 mcg</td><td data-l="Good to know">The best plant source.</td></tr>
+      <tr data-avoid="highk" data-n="130"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 130 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume highk" data-n="105"><td>Black-eyed peas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 105 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="90"><td>Asparagus</td><td data-l="Serving">4 spears</td><td data-l="Folate">≈ 90 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous highk" data-n="78"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 78 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="64"><td>Romaine lettuce</td><td data-l="Serving">1 cup</td><td data-l="Folate">≈ 64 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="avocado highk" data-n="59"><td>Avocado</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 59 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous" data-n="52"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 52 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume highk" data-n="46"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 46 mcg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[folate_match_html: <b>To reach 400 mcg:</b> ½ cup lentils + ½ cup cooked spinach + 4 asparagus spears ≈ 400 mcg.]]</p>
+  <!-- IF: folate_skip --><p class="skip">Skip for now: <!-- REPEAT: folate_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: bvits -->
+<section class="card" id="bvits">
+  <span class="eyebrow"><span class="num">28</span>For turning food into energy</span>
+  <h2>B vitamins: B1, B2, B3, and B6</h2>
+  <div class="goal">[[bvits_goal_html: <span class="lc g">Goal: a mix of these foods most days</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[bvits_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>These B vitamins help your cells turn food into energy. <b>B6</b> also works with folate and B12 to keep homocysteine down. Your body stores very little of most of them, so small amounts often work better than a lot at once.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Rich in</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="pork redmeat meat animal" data-n=""><td>Pork tenderloin</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">About two thirds of a day of B1.</td></tr>
+      <tr data-avoid="beef redmeat meat animal liver" data-n=""><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B2, B3, B6</td><td data-l="Good to know">Very high in vitamin A, so once a week is enough. Skip it in pregnancy.</td></tr>
+      <tr data-avoid="fish animal" data-n=""><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">Plus omega-3.</td></tr>
+      <tr data-avoid="poultry meat animal" data-n=""><td>Chicken or turkey breast</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">Lean and easy to batch cook.</td></tr>
+      <tr data-avoid="fish animal" data-n=""><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">Quick, with no cooking.</td></tr>
+      <tr data-avoid="egg animal" data-n=""><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Rich in">B2</td><td data-l="Good to know">About half a day of B2, plus choline.</td></tr>
+      <tr data-avoid="plantok highk" data-n=""><td>Milk or fortified plant milk</td><td data-l="Serving">1 cup</td><td data-l="Rich in">B2</td><td data-l="Good to know">Check the label on plant milk.</td></tr>
+      <tr data-avoid="highk" data-n=""><td>Baked potato, with skin</td><td data-l="Serving">1 medium</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">The skin adds fiber.</td></tr>
+      <tr data-avoid="seed" data-n=""><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">Sprinkle on oatmeal or salad.</td></tr>
+      <tr data-avoid="legume highk" data-n=""><td>Black beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Also fiber and magnesium.</td></tr>
+      <tr data-avoid="legume" data-n=""><td>Green peas, frozen</td><td data-l="Serving">½ cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Cheap, and ready in 3 minutes.</td></tr>
+      <tr data-avoid="highk" data-n=""><td>Banana</td><td data-l="Serving">1 medium</td><td data-l="Rich in">B6</td><td data-l="Good to know">Easy when your appetite is low.</td></tr>
+      <tr data-avoid="treenut" data-n=""><td>Almonds</td><td data-l="Serving">1 oz</td><td data-l="Rich in">B2</td><td data-l="Good to know">About 23 nuts.</td></tr>
+      <tr data-avoid="" data-n=""><td>Oatmeal, cooked</td><td data-l="Serving">1 cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Pair it with protein.</td></tr>
+    </tbody></table>
+  </div>
+  <!-- IF: bvits_skip --><p class="skip">Skip for now: <!-- REPEAT: bvits_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: vitc -->
+<section class="card" id="vitc">
+  <span class="eyebrow"><span class="num">29</span>For allergies, iron absorption, and healing</span>
+  <h2>Vitamin C</h2>
+  <div class="goal">[[vitc_goal_html: <span class="lc g">Dose: 500 mg</span><span class="lc w">Pair with iron</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[vitc_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Vitamin C</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="highk" data-n="125"><td>Guava</td><td data-l="Serving">1 fruit</td><td data-l="Vitamin C">≈ 125 mg</td><td data-l="Good to know">The richest everyday fruit.</td></tr>
+      <tr data-avoid="strawberry" data-n="90"><td>Strawberries</td><td data-l="Serving">1 cup halves</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">A few with iron helps you absorb it.</td></tr>
+      <tr data-avoid="highk" data-n="90"><td>Papaya</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">Also gentle on digestion.</td></tr>
+      <tr data-avoid="citrus highk" data-n="70"><td>Orange</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 70 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kiwi highk" data-n="64"><td>Green kiwi</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 64 mg</td><td data-l="Good to know">Counts toward fiber too.</td></tr>
+      <tr data-avoid="highk" data-n="58"><td>Cantaloupe</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 58 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous" data-n="50"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Vitamin C">≈ 50 mg</td><td data-l="Good to know">Also helps your liver clear estrogen.</td></tr>
+      <tr data-avoid="cruciferous highk" data-n="48"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Vitamin C">≈ 48 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="citrus" data-n="40"><td>Grapefruit</td><td data-l="Serving">½ fruit</td><td data-l="Vitamin C">≈ 40 mg</td><td data-l="Good to know">Check with us first if you take prescriptions. It changes how some medicines work.</td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[vitc_match_html: <b>To reach about 300 mg:</b> 2 kiwis + 1 cup strawberries + ½ cup broccoli ≈ 270 mg.]]</p>
+  <!-- IF: vitc_skip --><p class="skip">Skip for now: <!-- REPEAT: vitc_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: vitd -->
+<section class="card" id="vitd">
+  <span class="eyebrow"><span class="num">30</span>For bones, immunity, and mood</span>
+  <h2>Vitamin D</h2>
+  <div class="goal">[[vitd_goal_html: <span class="lc g">Dose: dose</span><span class="lc">Your level ___ · goal 50–80</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[vitd_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Very few foods have much vitamin D. Your skin makes it from midday sun, but darker skin, sunscreen, and winter all cut that down. Food helps, and most people with a low level need a supplement too.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Vitamin D</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="beef redmeat meat animal fish liver" data-n="450"><td>Cod liver oil</td><td data-l="Serving">1 tsp</td><td data-l="Vitamin D">≈ 450 IU</td><td data-l="Good to know">Also has omega-3 and vitamin A.</td></tr>
+      <tr data-avoid="fish animal" data-n="645"><td>Rainbow trout, farmed</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 645 IU</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="570"><td>Salmon, sockeye</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 570 IU</td><td data-l="Good to know">Wild salmon has more than farmed.</td></tr>
+      <tr data-avoid="" data-n="366"><td>Mushrooms, UV-treated</td><td data-l="Serving">½ cup</td><td data-l="Vitamin D">≈ 366 IU</td><td data-l="Good to know">Look for "UV-treated" or "high in vitamin D" on the label.</td></tr>
+      <tr data-avoid="plantok highk" data-n="110"><td>Fortified milk or plant milk</td><td data-l="Serving">1 cup</td><td data-l="Vitamin D">≈ 100–120 IU</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="46"><td>Sardines, canned</td><td data-l="Serving">2 sardines</td><td data-l="Vitamin D">≈ 46 IU</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="egg animal" data-n="44"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="Vitamin D">≈ 44 IU</td><td data-l="Good to know">It's in the yolk.</td></tr>
+      <tr data-avoid="fish animal" data-n="40"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 40 IU</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[vitd_match_html: <b>A good food day</b> (3 oz salmon + 1 cup fortified milk + 2 eggs) gives about 780 IU. Your supplement covers the rest.]]</p>
+  <!-- IF: vitd_skip --><p class="skip">Skip for now: <!-- REPEAT: vitd_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: calcium -->
+<section class="card" id="calcium">
+  <span class="eyebrow"><span class="num">31</span>For bones, muscles, and heart rhythm</span>
+  <h2>Calcium</h2>
+  <div class="goal">[[calcium_goal_html: <span class="lc g">Food goal: 1,000–1,200 mg a day</span><span class="lc w">No more than 500 mg at a time</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[calcium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Calcium</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="dairy milk animal ferment highk" data-n="415"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Calcium">≈ 415 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="citrus highk" data-n="350"><td>Orange juice, calcium-fortified</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 350 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="325"><td>Sardines, canned with bones</td><td data-l="Serving">3 oz</td><td data-l="Calcium">≈ 325 mg</td><td data-l="Good to know">The soft bones are where the calcium is.</td></tr>
+      <tr data-avoid="plantok highk" data-n="300"><td>Milk or fortified plant milk</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 300 mg</td><td data-l="Good to know">Shake plant milk; the calcium settles.</td></tr>
+      <tr data-avoid="soy" data-n="250"><td>Tofu, made with calcium</td><td data-l="Serving">½ cup</td><td data-l="Calcium">≈ 250 mg</td><td data-l="Good to know">Check for "calcium sulfate" on the label.</td></tr>
+      <tr data-avoid="fish animal" data-n="180"><td>Salmon, canned with bones</td><td data-l="Serving">3 oz</td><td data-l="Calcium">≈ 180 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous" data-n="175"><td>Kale, cooked</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 175 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="135"><td>Collard greens, cooked</td><td data-l="Serving">½ cup</td><td data-l="Calcium">≈ 135 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed" data-n="75"><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="Calcium">≈ 75 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="treenut" data-n="75"><td>Almonds</td><td data-l="Serving">1 oz</td><td data-l="Calcium">≈ 75 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[calcium_match_html: <b>To reach 1,000 mg:</b> 8 oz yogurt + 3 oz sardines + 1 cup fortified plant milk ≈ 1,040 mg.]]</p>
+  <!-- IF: calcium_space -->
+  <div class="alert warn"><span class="bar"></span><div><strong>Spread it out</strong><p>Your body absorbs about 500 mg at a time, so spread calcium foods across the day. Keep them 2 hours away from iron.</p></div></div>
+  <!-- END IF -->
+  <!-- IF: calcium_skip --><p class="skip">Skip for now: <!-- REPEAT: calcium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: potassium -->
+<section class="card" id="potassium">
+  <span class="eyebrow"><span class="num">32</span>For blood pressure, muscles, and heart rhythm</span>
+  <h2>Potassium</h2>
+  <div class="goal">[[potassium_goal_html: <span class="lc g">Food goal: 2,600 mg a day (3,400 mg for men)</span><span class="lc w">From food, not pills</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[potassium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Potassium helps your body let go of extra sodium and helps blood vessels relax. Food is the safe way to get it. Potassium pills and salt substitutes can push your level too high, so check with us first.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Potassium</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="highk" data-n="925"><td>Baked potato, with skin</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 925 mg</td><td data-l="Good to know">Cool it first for more resistant starch.</td></tr>
+      <tr data-avoid="highk" data-n="580"><td>Butternut squash, cooked</td><td data-l="Serving">1 cup</td><td data-l="Potassium">≈ 580 mg</td><td data-l="Good to know">Freezes well.</td></tr>
+      <tr data-avoid="highk" data-n="540"><td>Sweet potato</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 540 mg</td><td data-l="Good to know">Leave the skin on.</td></tr>
+      <tr data-avoid="avocado highk" data-n="485"><td>Avocado</td><td data-l="Serving">½ medium</td><td data-l="Potassium">≈ 485 mg</td><td data-l="Good to know">Also fiber.</td></tr>
+      <tr data-avoid="dairy milk animal ferment highk" data-n="530"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Potassium">≈ 530 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="highk" data-n="425"><td>Cantaloupe</td><td data-l="Serving">1 cup</td><td data-l="Potassium">≈ 425 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="highk" data-n="420"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 420 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="highk" data-n="420"><td>Banana</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 420 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume highk" data-n="365"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 365 mg</td><td data-l="Good to know">Also fiber and iron.</td></tr>
+      <tr data-avoid="legume highk" data-n="360"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 360 mg</td><td data-l="Good to know">Rinse canned beans to cut sodium.</td></tr>
+      <tr data-avoid="fish animal" data-n="325"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Potassium">≈ 325 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="nightshade highk" data-n="230"><td>Tomatoes, canned, no salt</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 230 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[potassium_match_html: <b>To add about 1,500 mg:</b> 1 baked potato + ½ cup lentils + ½ cup spinach.]]</p>
+  <!-- IF: potassium_skip --><p class="skip">Skip for now: <!-- REPEAT: potassium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: selenium -->
+<section class="card" id="selenium">
+  <span class="eyebrow"><span class="num">33</span>For your thyroid and antioxidant defenses</span>
+  <h2>Selenium</h2>
+  <div class="goal">[[selenium_goal_html: <span class="lc g">Food goal: 55 mcg a day</span><span class="lc w">A little goes a long way</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[selenium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Your body uses selenium to turn thyroid hormone into its active form and to protect cells from damage. Food usually covers it.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Selenium</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="treenut" data-n="95"><td>Brazil nut</td><td data-l="Serving">1 nut</td><td data-l="Selenium">≈ 95 mcg</td><td data-l="Good to know">One is enough. Several a day can be too much.</td></tr>
+      <tr data-avoid="fish animal" data-n="68"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 68 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="45"><td>Sardines, canned</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 45 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="35"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 35 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="beef redmeat meat animal" data-n="33"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 33 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="egg animal" data-n="31"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Selenium">≈ 31 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="poultry meat animal" data-n="26"><td>Turkey breast</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 26 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="soy" data-n="22"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Selenium">≈ 22 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed" data-n="15"><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Selenium">≈ 15 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="13"><td>Oatmeal, cooked</td><td data-l="Serving">1 cup</td><td data-l="Selenium">≈ 13 mcg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[selenium_match_html: <b>To reach 55 mcg:</b> 3 oz salmon + 2 eggs.]]</p>
+  <!-- IF: selenium_skip --><p class="skip">Skip for now: <!-- REPEAT: selenium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: copper -->
+<section class="card" id="copper">
+  <span class="eyebrow"><span class="num">34</span>Zinc’s partner</span>
+  <h2>Copper</h2>
+  <div class="goal">[[copper_goal_html: <span class="lc g">Food goal: 0.9 mg a day</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[copper_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Copper helps your body move iron and make energy. Zinc and copper share the same doorway, so extra zinc over time can lower copper. That is why we look at the two together.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Copper</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="shellfish animal" data-n="3.8"><td>Oysters, cooked</td><td data-l="Serving">3 oz</td><td data-l="Copper">≈ 3.8 mg</td><td data-l="Good to know">More than a day in one serving.</td></tr>
+      <tr data-avoid="shellfish animal" data-n="0.7"><td>Crab</td><td data-l="Serving">3 oz</td><td data-l="Copper">≈ 0.7 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="treenut" data-n="0.6"><td>Cashews</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.6 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="caffeine" data-n="0.5"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.5 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed" data-n="0.5"><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.5 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="0.4"><td>Mushrooms, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="soy" data-n="0.4"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed highk" data-n="0.4"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know">Also zinc.</td></tr>
+      <tr data-avoid="legume" data-n="0.3"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.3 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume" data-n="0.25"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.25 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[copper_match_html: <b>To reach 0.9 mg:</b> 1 oz cashews + ½ cup chickpeas.]]</p>
+  <!-- IF: copper_skip --><p class="skip">Skip for now: <!-- REPEAT: copper_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: choline -->
+<section class="card" id="choline">
+  <span class="eyebrow"><span class="num">35</span>For your brain, liver, and cell walls</span>
+  <h2>Choline</h2>
+  <div class="goal">[[choline_goal_html: <span class="lc g">Food goal: 425 mg a day (550 mg for men)</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[choline_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Choline builds acetylcholine, a brain chemical for memory and focus. It also helps your liver move fat out.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Choline</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="beef redmeat meat animal liver" data-n="360"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 360 mg</td><td data-l="Good to know">Once a week is enough. Skip it in pregnancy.</td></tr>
+      <tr data-avoid="egg animal" data-n="295"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Choline">≈ 295 mg</td><td data-l="Good to know">It is in the yolk.</td></tr>
+      <tr data-avoid="beef redmeat meat animal" data-n="100"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 100 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="fish animal" data-n="77"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 77 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="pork redmeat meat animal" data-n="75"><td>Pork tenderloin</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 75 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="poultry meat animal" data-n="73"><td>Chicken breast</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 73 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="71"><td>Cod</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 71 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="soy" data-n="44"><td>Edamame</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 44 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="36"><td>Collard greens, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 36 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume" data-n="35"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 35 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous" data-n="31"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 31 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[choline_match_html: <b>To reach about 425 mg:</b> 2 eggs + 3 oz chicken + ½ cup edamame.]]</p>
+  <!-- IF: choline_skip --><p class="skip">Skip for now: <!-- REPEAT: choline_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: omega -->
+<section class="card" id="omega">
+  <span class="eyebrow"><span class="num">36</span>For inflammation, heart, and brain</span>
+  <h2>Omega-3 (EPA + DHA)</h2>
+  <div class="goal">[[omega_goal_html: <span class="lc g">Dose: 2–3 g a day</span><span class="lc">That's 14–21 g a week</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[omega_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>EPA + DHA</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="fish animal" data-n="1.7"><td>Salmon, Atlantic</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 1.6–1.8 g</td><td data-l="Good to know">Size of a deck of cards.</td></tr>
+      <tr data-avoid="fish animal" data-n="1.7"><td>Herring</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 1.7 g</td><td data-l="Good to know">Choose plain or in olive oil, not cream sauce.</td></tr>
+      <tr data-avoid="fish animal" data-n="1.2"><td>Sardines, canned</td><td data-l="Serving">3 oz (about 1 can)</td><td data-l="EPA + DHA">≈ 1.2 g</td><td data-l="Good to know">Bones in = bonus calcium.</td></tr>
+      <tr data-avoid="fish animal" data-n="1"><td>Mackerel, Atlantic</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 1.0 g</td><td data-l="Good to know">Not king mackerel, which is high in mercury.</td></tr>
+      <tr data-avoid="fish animal" data-n="0.9"><td>Rainbow trout</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 0.8–1.0 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="shellfish animal" data-n="0.2"><td>Shrimp</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 0.2 g</td><td data-l="Good to know">Great protein, but low in omega-3.</td></tr>
+      <tr data-avoid="fish animal" data-n="0.2"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="EPA + DHA">≈ 0.2 g</td><td data-l="Good to know">Low in omega-3.</td></tr>
+    </tbody></table>
+  </div>
+  <div class="wo"><h4>Plant omega-3 (ALA)</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>ALA</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="treenut" data-n=""><td>Walnuts</td><td data-l="Serving">1 oz (about 14 halves)</td><td data-l="ALA">≈ 2.5 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed" data-n=""><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="ALA">≈ 2 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed" data-n=""><td>Ground flaxseed</td><td data-l="Serving">1 Tbsp</td><td data-l="ALA">≈ 1.6 g</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="small muted">Good for you, but your body turns less than 10% of ALA into EPA and DHA. It doesn't take the place of fish or algae oil.</p>
+  <p class="match">[[omega_match_html: <b>To match 2 g from food alone,</b> you'd need about 3 oz of salmon every day. Eating fish 2–3 times a week gives about 0.5–0.8 g a day on average, so keep taking your fish oil.]]</p>
+  <!-- IF: omega_skip --><p class="skip">Skip for now: <!-- REPEAT: omega_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: quercetin -->
+<section class="card" id="quercetin">
+  <span class="eyebrow"><span class="num">37</span>For allergies and inflammation</span>
+  <h2>Quercetin</h2>
+  <div class="goal">[[quercetin_goal_html: <span class="lc g">Dose: 250–500 mg twice a day</span><span class="lc p">Keep 2 hours from iron</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[quercetin_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Quercetin is a plant compound that helps calm allergy cells. Food gives you some, but far less than a capsule.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>Quercetin</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="" data-n="15"><td>Capers</td><td data-l="Serving">1 Tbsp</td><td data-l="Quercetin">≈ 15 mg</td><td data-l="Good to know">The richest source by far.</td></tr>
+      <tr data-avoid="" data-n="13"><td>Asparagus, cooked</td><td data-l="Serving">½ cup</td><td data-l="Quercetin">≈ 13 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="onion" data-n="12"><td>Red onion, raw</td><td data-l="Serving">¼ cup</td><td data-l="Quercetin">≈ 12 mg</td><td data-l="Good to know">Red beats yellow or white.</td></tr>
+      <tr data-avoid="" data-n="10"><td>Blueberries</td><td data-l="Serving">1 cup</td><td data-l="Quercetin">≈ 10 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="" data-n="8"><td>Apple, with skin</td><td data-l="Serving">1 medium</td><td data-l="Quercetin">≈ 8 mg</td><td data-l="Good to know">Most of it is in the skin.</td></tr>
+      <tr data-avoid="cruciferous" data-n="5"><td>Kale, raw</td><td data-l="Serving">1 cup</td><td data-l="Quercetin">≈ 5 mg</td><td data-l="Good to know"></td></tr>
+    </tbody></table>
+  </div>
+  <p class="match">[[quercetin_match_html: <b>A quercetin-rich day</b> (capers, red onion, asparagus, blueberries) gives about 50 mg. That's a small fraction of one capsule.]]</p>
+  <p class="small muted">Black and green tea are high in quercetin, but they block iron. Keep tea at least 2 hours away from iron.</p>
+  <!-- IF: quercetin_skip --><p class="skip">Skip for now: <!-- REPEAT: quercetin_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: ferment -->
+<section class="card" id="ferment">
+  <span class="eyebrow"><span class="num">38</span>Friendly bacteria from food</span>
+  <h2>Probiotic foods</h2>
+  <div class="goal">[[ferment_goal_html: <span class="lc g">Goal: 1 small serving a day</span><span class="lc w">Start with 1 Tbsp</span>]]</div>
+  <p class="why-line"><b>Why this is in your plan:</b> [[ferment_why: the lab, answer, condition or Blueprint dose behind it]]</p>
+  <p>Fermented foods add a mix of helpful bacteria. They don't contain the <b>specific strains</b> in a probiotic capsule, so if one is in your plan, keep taking it.</p>
+  <div class="wo"><h4>Serving sizes</h4>
+    <table><thead><tr><th>Food</th><th>Serving</th><th>How to start</th><th>Good to know</th></tr></thead><tbody>
+      <tr data-avoid="cruciferous ferment" data-n=""><td>Sauerkraut, raw</td><td data-l="Serving">¼ cup</td><td data-l="How to start">1 Tbsp, then build up</td><td data-l="Good to know">Buy it from the refrigerated aisle. Shelf-stable jars are heated, and heat kills the bacteria.</td></tr>
+      <tr data-avoid="ferment" data-n=""><td>Brine pickles</td><td data-l="Serving">1 small spear</td><td data-l="How to start">½ spear</td><td data-l="Good to know">Look for "naturally fermented" or "live cultures," made with salt water, not vinegar.</td></tr>
+      <tr data-avoid="dairy milk animal ferment highk" data-n=""><td>Yogurt or kefir, plain</td><td data-l="Serving">½ cup</td><td data-l="How to start">¼ cup</td><td data-l="Good to know">Look for "live and active cultures." Coconut versions work if dairy is a problem.</td></tr>
+      <tr data-avoid="cruciferous ferment" data-n=""><td>Kimchi</td><td data-l="Serving">2 Tbsp</td><td data-l="How to start">1 Tbsp</td><td data-l="Good to know">Contains red pepper.</td></tr>
+      <tr data-avoid="soy ferment" data-n=""><td>Miso</td><td data-l="Serving">1 tsp in soup</td><td data-l="How to start">½ tsp</td><td data-l="Good to know">Add after cooking; boiling kills the bacteria. Often made with rice or barley.</td></tr>
+      <tr data-avoid="ferment" data-n=""><td>Kombucha</td><td data-l="Serving">4 oz</td><td data-l="How to start">2 oz</td><td data-l="Good to know">Contains yeast and some sugar.</td></tr>
+    </tbody></table>
+  </div>
+  <!-- IF: ferment_skip --><p class="skip">Skip for now: <!-- REPEAT: ferment_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: foodlist | Used in place of the amount tables when numbers are left out (past or current eating disorder). -->
+<section class="card" id="foodlist">
+  <span class="eyebrow"><span class="num">39</span>No measuring needed</span>
+  <h2>Foods that help</h2>
+  <p>[[foodlist_lead: What these foods support, in their words.]]</p>
+  <div class="food-cols"><!-- REPEAT: foodlist --><div class="food"><h4>[[title: Iron-rich foods]]</h4><p class="foods-line">[[foods: beef, lentils, spinach]]</p></div><!-- END REPEAT --></div>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: day -->
+<section class="card" id="day">
+  <span class="eyebrow"><span class="num">40</span>Putting it together</span>
+  <h2>A sample day</h2>
+  <p>[[day_lead: Framing, e.g. "Small portions, spread out, to fit your sleeve."]]</p>
+  <div class="wo pl">
+    <table><thead><tr><th>When</th><th>What to eat</th><th>What it gives you</th></tr></thead><tbody>
+      <!-- REPEAT: day_rows -->
+      <tr><td>[[when: Breakfast]]</td><td data-l="What to eat"><b>[[name: Meal]]</b><br>[[items: foods with portions]]</td><td data-l="What it gives you">[[gives: 25 g protein, 6 g fiber]]</td></tr>
+      <!-- END REPEAT -->
+    </tbody></table>
+  </div>
+  <!-- IF: day_totals -->
+  <div class="tot">
+    <!-- REPEAT: day_totals --><div class="tile"><b>[[value: ≈ 82 g]]</b>[[label: Protein]]</div><!-- END REPEAT -->
+  </div>
+  <!-- END IF -->
+  <!-- IF: swaps -->
+  <h3>Easy trades</h3>
+  <ul class="plain"><!-- REPEAT: swaps --><li>[[text: If you skip fish, use chicken or beans.]]</li><!-- END REPEAT --></ul>
+  <!-- END IF -->
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: tips -->
+<section class="card" id="tips">
+  <span class="eyebrow"><span class="num">41</span>Make it work for you</span>
+  <h2>Tips</h2>
+  <div class="grid g-auto">
+    <!-- IF: tip_fiber -->
+    <div class="sx"><h4>Go slow with fiber</h4><span class="lc w">Every 3–4 days</span><p class="why">Add one new fiber food at a time. Adding too much at once can cause gas and bloating, or make constipation worse.</p></div>
+    <!-- END IF -->
+    <!-- IF: tip_water -->
+    <div class="sx"><h4>Water goes up with fiber</h4><span class="lc g">[[water_goal: 64–80 oz a day]]</span><p class="why">Fiber needs water to soften stool. Chia and flax soak up a lot, so sip more on days you have them.</p></div>
+    <!-- END IF -->
+    <!-- IF: iron_space -->
+    <div class="sx"><h4>Protect your iron</h4><span class="lc p">2-hour gap</span><p class="why">Keep coffee, tea, calcium, zinc, and quercetin at least 2 hours away from your iron. Eat vitamin C foods <b>with</b> it.</p></div>
+    <!-- END IF -->
+    <!-- IF: tip_bariatric -->
+    <div class="sx"><h4>Protein first</h4><span class="lc">Bariatric rule</span><p class="why">Eat your protein before the fruit and vegetables so you don't fill up before you get it in. Keep drinks 30 minutes away from meals.</p></div>
+    <!-- END IF -->
+    <!-- IF: tip_fish -->
+    <div class="sx"><h4>Pick low-mercury fish</h4><span class="lc g">Best choices</span><p class="why">Salmon, sardines, herring, trout, and Atlantic mackerel are all low in mercury. Avoid king mackerel, swordfish, shark, and bigeye tuna.</p></div>
+    <!-- END IF -->
+    <!-- IF: hides -->
+    <div class="sx"><h4>Read labels</h4><span class="lc w">Hidden triggers</span><p class="why">[[hides: Where their trigger foods hide, e.g. granola, puddings, and gluten-free products often have oat, rice, or corn.]]</p></div>
+    <!-- END IF -->
+  </div>
+  <p class="fineprint">Amounts are approximate, based on USDA food data, and vary by brand, size, and how food is cooked. This plan goes with your Health Blueprint and doesn't replace your supplement plan or your medicines.</p>
+</section>
+<!-- END MODULE -->
+
+<div class="part"><span>Follow-up<small>What to watch for, and when to reach us</small></span></div>
+
+<!-- MODULE: progress | MATCH THE BLUEPRINT: same recheck timing. The weekly check-in log lives in the Blueprint. -->
+<section class="card" id="progress">
+  <span class="eyebrow"><span class="num">42</span>How we'll know it's working</span>
+  <h2>What to watch for</h2>
+  <!-- IF: success_words --><p>You told us you'd know it's working when: <b>“[[success_words: their own words]]”</b> We'll measure the plan by that too.</p><!-- END IF -->
+  <div class="timeline">
+    <!-- REPEAT: timeline -->
+    <div class="tl"><span class="when">[[when: Weeks 1–2]]</span><h4>[[title: milestone]]</h4><p>[[text: what may change, and what to tell us]]</p></div>
+    <!-- END REPEAT -->
+  </div>
+  <p class="small muted">[[progress_match: Log your week in the Track & report page of your Health Blueprint, so we see it in one place.]]</p>
+</section>
+<!-- END MODULE -->
+
+<!-- MODULE: call | MATCH THE BLUEPRINT: same red flags. -->
+<section class="card" id="call">
+  <span class="eyebrow"><span class="num">43</span>Keep this handy</span>
+  <h2>When to call us</h2>
+  <div class="alert danger"><span class="bar"></span><div><strong>Call 911 or go to the ER for</strong><p>[[call_911: Chest pain, trouble breathing, fainting, throat swelling, black or bloody stools, vomiting blood, trouble swallowing liquids.]]</p></div></div>
+  <div class="alert warn"><span class="bar"></span><div><strong>Call the office the same day for</strong><p>[[call_day: Same-day concerns.]]</p></div></div>
+  <div class="alert info"><span class="bar"></span><div><strong>Call within a week if</strong><p>[[call_week: Follow-up concerns.]]</p></div></div>
+</section>
+<!-- END MODULE -->
+
+
+<footer>
+  <div class="contact">
+    <b>BHW Medical Group</b><br>
+    Baltimore Healthcare and Wellness<br>
+    2131 Maryland Ave, Baltimore, MD 21218<br>
+    Phone <a href="tel:4437625343">443.762.5343</a> · Fax 833.258.3941
+    <p class="tagline">Healthcare Excellence, together</p>
+  </div>
+  <p>[[reviewed: Reviewed by Amaris Murray, CRNP.]] Please call us with any questions, or before making big changes to your diet or supplements.</p>
+</footer>
+
+</main>
+
+<button class="print" type="button" onclick="window.print()">Print / Save PDF</button>
+
+<script>
+(function(){
+  var root=document.documentElement;
+  var btns=document.querySelectorAll('[data-set-theme]');
+  function isDark(){
+    var t=root.getAttribute('data-theme');
+    if(t) return t==='dark';
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+  function sync(){
+    var d=isDark();
+    btns.forEach(function(b){b.setAttribute('aria-pressed',String((b.dataset.setTheme==='dark')===d));});
+    document.body.classList.toggle('dark-logo',d);
+  }
+  btns.forEach(function(b){b.addEventListener('click',function(){root.setAttribute('data-theme',b.dataset.setTheme);sync();});});
+  if(window.matchMedia){var mq=window.matchMedia('(prefers-color-scheme: dark)');if(mq.addEventListener)mq.addEventListener('change',sync);}
+  sync();
+  // Water cups (in-memory for this visit)
+  var cups=document.getElementById('cups'), wc=document.getElementById('wcount');
+  if(cups){
+    for(var c=1;c<=10;c++){
+      var b=document.createElement('button');
+      b.type='button'; b.className='cup'; b.setAttribute('aria-pressed','false'); b.setAttribute('aria-label','Cup '+c+', 8 ounces'); b.textContent=c;
+      b.addEventListener('click',function(){
+        this.setAttribute('aria-pressed',this.getAttribute('aria-pressed')==='true'?'false':'true');
+        var n=cups.querySelectorAll('[aria-pressed="true"]').length; wc.textContent=(n*8)+' oz';
+      });
+      cups.appendChild(b);
+    }
+  }
+  // Print: light theme, every lab group open
+  var prev=null;
+  window.addEventListener('beforeprint',function(){
+    prev=root.getAttribute('data-theme');root.setAttribute('data-theme','light');document.body.classList.remove('dark-logo');
+    document.querySelectorAll('details.labs').forEach(function(d){d.open=true;});
+  });
+  window.addEventListener('afterprint',function(){
+    if(prev)root.setAttribute('data-theme',prev);else root.removeAttribute('data-theme');sync();
+  });
+})();
+</script>
+<button type="button" class="topics-btn" aria-label="Show all topics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Topics</button>
+<script>
+(function(){
+  var nav=document.querySelector('.nav'); if(!nav) return;
+  var root=document.documentElement, btn=document.querySelector('.topics-btn'), head=document.querySelector('header.site');
+  var phone=window.matchMedia('(max-width:640px)');
+  function setOffset(){var h=head?head.offsetHeight:61;root.style.setProperty('--navh',(phone.matches?h+12:h+nav.offsetHeight+12)+'px');}
+  function onScroll(){if(!btn)return;var r=nav.getBoundingClientRect();btn.classList.toggle('show',phone.matches&&r.bottom<0);}
+  if(btn)btn.addEventListener('click',function(){nav.scrollIntoView({behavior:'smooth',block:'start'});});
+  window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',function(){setOffset();onScroll();});
+  setOffset();onScroll();
+})();
+</script>
+</body>
+</html>
