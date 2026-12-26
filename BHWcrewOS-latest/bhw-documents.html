@@ -234,7 +234,7 @@
   .body-p a,.info-box a,.bullet-list a{color:#2f6174;font-weight:700;text-underline-offset:2px;overflow-wrap:anywhere;}
   @media print{
     body{background:#fff;}
-    .topbar,.editor,.education-workflow,.builder-overlay{display:none !important;}
+    .topbar,.editor,.education-workflow,.builder-overlay,#bhw-phone-dock{display:none !important;}
     .preview-pane{padding:0;display:block;background:#fff;}
     .page{box-shadow:none;margin:0;width:auto;min-height:auto;}
     @page{size:letter;margin:0;}
@@ -321,10 +321,10 @@
   .aidraft-panel .sub{color:#6b7a80;font-size:.82rem;margin:0 0 16px}
   .aidraft-panel label{display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:#6b7a80;font-weight:700;margin:0 0 5px}
   .aidraft-field{margin-bottom:14px}
-  .aidraft-panel input[type=text],.aidraft-panel textarea{width:100%;font:inherit;font-size:.92rem;padding:10px 12px;border:1.5px solid #dfe6e9;border-radius:9px;box-sizing:border-box;background:#fbfdfd}
+  .aidraft-panel input[type=text],.aidraft-panel input[type=password],.aidraft-panel select,.aidraft-panel textarea{width:100%;font:inherit;font-size:.92rem;padding:10px 12px;border:1.5px solid #dfe6e9;border-radius:9px;box-sizing:border-box;background:#fbfdfd}
   .aidraft-panel textarea{min-height:96px;resize:vertical}
   .aidraft-row{display:flex;gap:8px}
-  .aidraft-row input{flex:1}
+  .aidraft-row input,.aidraft-row select{flex:1;min-width:0}
   .aidraft-btn{appearance:none;border:0;border-radius:9px;font:inherit;font-weight:700;font-size:.9rem;padding:10px 16px;cursor:pointer;background:var(--teal-dark,#5d8a9e);color:#fff}
   .aidraft-btn.ghost{background:#eef3f4;color:#3d5a66}
   .aidraft-btn:disabled{opacity:.6;cursor:default}
@@ -373,6 +373,15 @@
   <div class="aidraft-panel">
     <h2>✨ Draft with AI</h2>
     <p class="sub">Describe the document in plain English. AI writes a first draft in the <b id="aidraftDocLabel">document</b> — you review and edit it before printing.</p>
+
+    <div class="aidraft-field" id="aidraftSignin" hidden>
+      <label for="aidraftStaff">Sign in with your crewOS PIN</label>
+      <div class="aidraft-row">
+        <select id="aidraftStaff"></select>
+        <input type="password" id="aidraftPin" inputmode="numeric" autocomplete="off" placeholder="PIN" aria-label="PIN">
+        <button class="aidraft-btn sm" id="aidraftSigninBtn" type="button">Sign in</button>
+      </div>
+    </div>
 
     <div class="aidraft-field">
       <label>Patient (optional — tailors the draft)</label>
@@ -2044,16 +2053,49 @@ function initBuilderSupport(){
 
 /* ---------------- Draft with AI ---------------- */
 function initAiDraft(){
-  const API='/.netlify/functions', DASH_KEY='02142022';
+  const API='/.netlify/functions';
   const $=id=>document.getElementById(id);
   const overlay=$('aidraftOverlay');
   let chosen=null;
   const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
+  const crewToken=()=>{ try{ return sessionStorage.getItem('crewos_token')||''; }catch{ return ''; } };
+  function fail(message){ const st=$('aidraftStatus'); st.className='aidraft-status err'; st.textContent=String(message).slice(0,160); }
+  // The patient search and the draft both need a signed-in crewOS session.
+  async function call(path,options={}){
+    const r=await fetch(`${API}/${path}`,{...options,cache:'no-store',headers:{...options.headers,Authorization:`Bearer ${crewToken()}`}});
+    const d=await r.json().catch(()=>({}));
+    if(r.status===401){ try{ sessionStorage.removeItem('crewos_token'); }catch{} await showSignin(); throw Error('Sign in with your crewOS PIN, then try again.'); }
+    if(!r.ok) throw Error(d.error||'That did not work. Try again.');
+    return d;
+  }
+  async function auth(body){
+    const r=await fetch(`${API}/auth`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok) throw Error(d.error||'Sign-in failed.');
+    return d;
+  }
+  async function showSignin(){
+    $('aidraftSignin').hidden=false; $('aidraftPin').value='';
+    if($('aidraftStaff').options.length) return;
+    try{ const {staff=[]}=await auth({action:'roster'}); $('aidraftStaff').innerHTML=staff.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''); }
+    catch(e){ fail(e.message); }
+  }
+  async function signIn(){
+    const staffId=$('aidraftStaff').value, pin=$('aidraftPin').value.trim(); if(!staffId||!pin) return;
+    try{
+      const {token}=await auth({action:'login',staffId,pin});
+      sessionStorage.setItem('crewos_token',token); $('aidraftSignin').hidden=true;
+      const st=$('aidraftStatus'); st.className='aidraft-status'; st.textContent='Signed in.';
+    }catch(e){ fail(e.message); }
+    $('aidraftPin').value='';
+  }
+
   function open(){
     $('aidraftDocLabel').textContent=(DOC_CONFIG[state.docType]?.label||'document').toLowerCase();
     const st=$('aidraftStatus'); st.textContent=''; st.className='aidraft-status';
     overlay.classList.add('show'); setTimeout(()=>$('aidraftRequest').focus(),50);
+    if(crewToken()) $('aidraftSignin').hidden=true; else showSignin();
   }
   function close(){ overlay.classList.remove('show'); }
   function setChosen(p){
@@ -2065,21 +2107,19 @@ function initAiDraft(){
     const q=$('aidraftPatientQ').value.trim(); if(!q) return;
     const st=$('aidraftStatus'); st.className='aidraft-status'; st.textContent='Searching…';
     try{
-      const r=await fetch(`${API}/frontdesk-data?q=${encodeURIComponent(q)}&key=${encodeURIComponent(DASH_KEY)}`);
-      const d=await r.json(); st.textContent='';
+      const d=await call(`frontdesk-data?q=${encodeURIComponent(q)}`); st.textContent='';
       if(d.patient){ setChosen(d.patient); return; }
       const matches=d.matches||[];
       if(!matches.length){ st.textContent='No match.'; return; }
       $('aidraftResults').innerHTML = matches.slice(0,8).map(m=>`<div class="aidraft-hit" data-id="${esc(m.id)}">${esc(m.name)}${m.ctl?' · '+esc(m.ctl):''}${m.dob?' · DOB '+esc(m.dob):''}${m.status&&m.status!=='active'?' · '+esc(m.status):''}</div>`).join('');
-    }catch(e){ st.className='aidraft-status err'; st.textContent='Search failed.'; }
+    }catch(e){ fail(e.message); }
   }
   async function pickById(id,name){
     const st=$('aidraftStatus'); st.textContent='Loading patient…';
     try{
-      const r=await fetch(`${API}/frontdesk-data?pid=${encodeURIComponent(id)}&key=${encodeURIComponent(DASH_KEY)}`);
-      const d=await r.json(); st.textContent='';
+      const d=await call(`frontdesk-data?pid=${encodeURIComponent(id)}`); st.textContent='';
       setChosen(d.patient || {name});
-    }catch(e){ st.textContent=''; setChosen({name}); }
+    }catch(e){ fail(e.message); }
   }
 
   async function draft(){
@@ -2089,11 +2129,10 @@ function initAiDraft(){
     if(!request){ st.textContent='Describe what you need first.'; return; }
     const go=$('aidraftGoBtn'); go.disabled=true; const lbl=go.textContent; go.textContent='Drafting…'; st.textContent='Writing your draft…';
     try{
-      const r=await fetch(`${API}/doc-draft?key=${encodeURIComponent(DASH_KEY)}`,{
+      const d=await call('doc-draft',{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({docType:state.docType,request,patient:chosen||undefined})});
-      const d=await r.json().catch(()=>({}));
-      if(!r.ok||!d.rawText){ st.className='aidraft-status err'; st.textContent=String(d.error||'Draft failed — try again.').slice(0,160); go.disabled=false; go.textContent=lbl; return; }
+      if(!d.rawText) throw Error('Draft failed. Try again.');
       state.rawText=d.rawText; state.mode='paste';
       if(chosen){
         state.meta=state.meta||{};
@@ -2102,13 +2141,16 @@ function initAiDraft(){
         if(mf.includes('dob')&&chosen.dob) state.meta.dob=chosen.dob;
       }
       setModeButtons(); render();
-      go.disabled=false; go.textContent=lbl; close();
-    }catch(e){ st.className='aidraft-status err'; st.textContent='Network error.'; go.disabled=false; go.textContent=lbl; }
+      close();
+    }catch(e){ fail(e.message); }
+    finally{ go.disabled=false; go.textContent=lbl; }
   }
 
   $('aiDraftBtn').addEventListener('click',open);
   $('aidraftCancelBtn').addEventListener('click',close);
   overlay.addEventListener('click',e=>{ if(e.target===overlay) close(); });
+  $('aidraftSigninBtn').addEventListener('click',signIn);
+  $('aidraftPin').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); signIn(); }});
   $('aidraftFindBtn').addEventListener('click',findPatient);
   $('aidraftPatientQ').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); findPatient(); }});
   $('aidraftResults').addEventListener('click',e=>{ const h=e.target.closest('.aidraft-hit'); if(h) pickById(h.dataset.id, h.textContent.split(' · ')[0]); });
@@ -2123,5 +2165,6 @@ initBuilderSupport();
 initAiDraft();
 render();
 </script>
+<script src="/staff-chat-launcher.js" defer></script>
 </body>
 </html>

@@ -110,7 +110,7 @@ test("Capture keeps non-PHI caching separate from reauthenticated protected Clin
   assert.doesNotMatch(html, /id="keepAudio"[^>]*checked/);
   assert.match(html, /id="authGate"/);
   assert.match(html, /Sign in with CrewOS/);
-  assert.match(html, /type="module" src="\/bhw-capture\.js\?v=20260902-1"/);
+  assert.match(html, /type="module" src="\/bhw-capture\.js\?v=20261225-1"/);
   assert.match(app, /bhw_capture_pin_v1/);
   assert.match(app, /validateCrewSession/);
   assert.match(app, /reauthenticateClinical/);

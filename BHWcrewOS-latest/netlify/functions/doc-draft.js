@@ -1,22 +1,32 @@
 // netlify/functions/doc-draft.js — "Draft with AI" for the Document Builder.
 // A staff member describes the document they need in plain English; this sends
-// the request (plus optional patient context) to OpenAI and returns the
+// the request (plus optional patient context) to the AI writer and returns the
 // document body in the Builder's paste-mode markup, which the page renders live
 // for the clinician to review, edit, and print/save.
 //
-//   POST { docType, request, patient? }  (+ ?key=DASH_KEY)
+//   POST { docType, request, patient? }  (signed-in CrewOS staff)
 //        -> { rawText }
 //
-// PHI handling: the request + patient context are held only in memory for the
-// request and are NEVER logged. They travel browser -> this function -> OpenAI.
-// Real-patient use requires a BAA covering the OpenAI *API* (zero retention) and
-// a Netlify BAA for compute. The output is a DRAFT for a licensed clinician to
-// review before use.
+// USE_GOOGLE_DOC_DRAFT (Netlify env) picks the writer:
+//   true           → Google, through the RCM Cloud API (/v1/documents/draft)
+//   test           → Google when BHW0000 is the chosen patient, or no patient is
+//                    chosen and the request mentions BHW0000; OpenAI for the rest
+//   anything else  → OpenAI
+// When Google is picked and fails, staff see the error. The request never falls
+// back to OpenAI. Google needs RCM_CLOUD_API_URL and CREWHQ_CLOUD_TOKEN_SECRET.
 //
-// Config (Netlify env): OPENAI_API_KEY (required), OPENAI_MODEL_DOCS (optional,
-// default "gpt-4o"), DASH_KEY (optional gate, matches the rest of the app).
+// PHI handling: the request + patient context are held only in memory for the
+// request and are NEVER logged. They travel browser -> this function -> the AI
+// writer. Real-patient use of the OpenAI path requires a BAA covering the OpenAI
+// *API* (zero retention) and a Netlify BAA for compute. The output is a DRAFT for
+// a licensed clinician to review before use.
+//
+// OpenAI config (Netlify env): OPENAI_API_KEY (required for that path),
+// OPENAI_MODEL_DOCS (optional, default "gpt-4o").
 
 const https = require("https");
+const { getSession, json } = require("./_lib");
+const { googleIsOn, askGoogle } = require("./lib/google-reader");
 
 function openai(path, payload, apiKey) {
   return new Promise((resolve, reject) => {
@@ -92,13 +102,42 @@ function patientBlock(p) {
   return `\n\nPatient context (use only what's relevant; do not restate insurance in a patient-facing document):\n${bits.join("\n")}`;
 }
 
+function ageFrom(dob) {
+  const born = new Date(dob || "");
+  const months = (Date.now() - born.getTime()) / (365.25 / 12 * 86400000);
+  if (!(months >= 0 && months < 1560)) return "";
+  return months < 24 ? `${Math.floor(months)} months` : `${Math.floor(months / 12)} years`;
+}
+
+// Google gets only what a draft uses: age, allergies and medications, plus the
+// name in a letter. The page prints the name and birth date itself, and no
+// document needs the insurance, status or contact details.
+function detailsForGoogle(docType, p) {
+  if (!p || typeof p !== "object") return null;
+  const details = {
+    name: ["patient_letter", "specialist_letter"].includes(docType) ? p.name : "",
+    age: ageFrom(p.dob),
+    allergies: p.allergies,
+    medications: p.meds,
+  };
+  return Object.fromEntries(Object.entries(details).map(([key, value]) => [key, String(value || "").trim()]).filter(([, value]) => value));
+}
+
+async function draftWithGoogle(docType, request, patient, session) {
+  const reassurance = "Your document has not changed.";
+  const { data, failed } = await askGoogle("/v1/documents/draft", {
+    actor: session, body: { docType, request, patient: detailsForGoogle(docType, patient) }, reassurance,
+    tooLong: "The draft took too long. Try again, or ask for a shorter document.",
+  });
+  if (failed) return failed;
+  if (typeof data.rawText !== "string" || !data.rawText.trim()) return json(502, { error: `The Google AI writer sent back an empty draft. Try again. ${reassurance}` });
+  return json(200, { rawText: data.rawText });
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return { statusCode: 405, body: JSON.stringify({ error: "POST only" }) };
-  if (process.env.DASH_KEY && (event.queryStringParameters?.key !== process.env.DASH_KEY))
-    return { statusCode: 401, body: JSON.stringify({ error: "unauthorized" }) };
-
-  const apiKey = (process.env.OPENAI_API_KEY || "").trim();
-  if (!apiKey) return { statusCode: 503, body: JSON.stringify({ error: "AI drafting isn't configured yet — set OPENAI_API_KEY in Netlify (under a BAA that covers the API)." }) };
+  const session = getSession(event);
+  if (!session) return json(401, { error: "Sign in to draft with AI." });
 
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return { statusCode: 400, body: JSON.stringify({ error: "Bad JSON" }) }; }
@@ -106,6 +145,11 @@ exports.handler = async (event) => {
   const request = String(body.request || "").slice(0, 4000).trim();
   if (!request) return { statusCode: 400, body: JSON.stringify({ error: "Describe the document you want." }) };
 
+  const isMadeUp = body.patient ? body.patient.bhwPatientId === "BHW0000" : /\bBHW0000\b/i.test(request);
+  if (googleIsOn("USE_GOOGLE_DOC_DRAFT", isMadeUp)) return draftWithGoogle(docType, request, body.patient, session);
+
+  const apiKey = (process.env.OPENAI_API_KEY || "").trim();
+  if (!apiKey) return { statusCode: 503, body: JSON.stringify({ error: "AI drafting isn't configured yet — set OPENAI_API_KEY in Netlify (under a BAA that covers the API)." }) };
   const userMsg = `Please draft this document.\n\nRequest: ${request}${patientBlock(body.patient)}`;
 
   try {
