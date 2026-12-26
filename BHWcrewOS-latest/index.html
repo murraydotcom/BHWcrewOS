@@ -236,6 +236,7 @@ body.embed-open{overflow:hidden}
   <div class="wordmark">BHW<b>crew</b><span class="os">OS</span></div>
   <div class="whoami" id="whoami"></div>
   <a class="btn sm" style="margin-left:10px;background:rgba(244,247,247,.12);color:#f4f7f7;border:1.5px solid var(--sand);text-decoration:none" href="/provider/patient-registry.html">Patient Registry</a>
+  <a class="btn sm" style="background:rgba(244,247,247,.12);color:#f4f7f7;border:1.5px solid var(--sand);text-decoration:none" href="/provider/nutrition-plan-studio.html">Send questionnaire</a>
   <button class="btn sm" style="background:rgba(244,247,247,.12);color:#f4f7f7;border:1.5px solid var(--sand)" onclick="openContextPatient()">＋ Patient</button>
   <div class="top-right">
     <a class="btn-ghost" href="/hq.html" style="text-decoration:none">← BHW HQ</a>
@@ -485,6 +486,7 @@ function buildRail(){
  html += `<button class="tab" data-view="myspace" style="--spine:var(--clay)">My Space</button>`;
   html += `<button class="tab" data-view="front-desk" style="--spine:var(--blue)">Front Desk OS</button>`;
   html += `<div class="rail-label">Pages</div>`;
+  html += `<button class="tab" data-view="pg-nutrition-send" style="--spine:var(--sage)">Nutrition Questionnaire</button>`;
   html += `<button class="tab" data-view="pg-guide" style="--spine:var(--clay)">Staff Guide</button>`;
   html += `<button class="tab" data-view="pg-care-sop" style="--spine:var(--sage)">Care Program SOP</button>`;
   html += `<button class="tab" data-view="pg-panel" style="--spine:var(--teal)">Population Health</button>`;
@@ -915,6 +917,7 @@ function frontDeskView(){
 
 const PAGE_EMBEDS = [
   {id:"pg-patient-messages", title:"Patient Messages", src:"/bhw-portal-messages.html", blurb:"Authenticated Care Connect conversations — BHW0000 synthetic inbox, assignment, escalation, and provider review."},
+  {id:"pg-nutrition-send", title:"Nutrition Questionnaire", src:"/provider/nutrition-plan-studio.html", sameTab:true, blurb:"Pick a patient by name and email them the nutrition questionnaire. Sending also turns on their mybhw.com access."},
   {id:"pg-guide",    title:"Staff Guide",         src:"/bhw-staff-guide.html",              blurb:"Where everything is and how to use it — searchable, printable."},
   {id:"pg-care-sop", title:"Care Program SOP",    src:"/bhw-care-program-sop.html", sameTab:true,          blurb:"Intake, enrollment, care plans, documentation, billing readiness, risk scoring, and 2026 Baltimore Medicare fee references."},
   {id:"pg-panel",    title:"Population Health",    src:"/bhw-panel-performance.html",        blurb:"One Registry-connected view of utilization, CRISP/TCM follow-up, care programs, and quality evidence."},
