@@ -145,7 +145,8 @@ tr:hover td{background:rgba(220,200,177,.1)}
 .needs{display:flex;gap:7px;flex-wrap:wrap;margin-top:2px}
 .chip{border:1.5px solid var(--sand);border-radius:999px;padding:7px 15px;font-size:12px;font-weight:600;background:#fff;transition:background .15s ease}
 .chip.on{background:var(--deep);color:#fff;border-color:var(--deep)}
-#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--deep);color:#fff;padding:13px 24px;border-radius:999px;font-weight:600;font-size:13px;letter-spacing:.03em;display:none;z-index:95;max-width:92vw;box-shadow:0 16px 40px -14px rgba(20,32,38,.6)}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--deep);color:#fff;padding:13px 24px;border-radius:999px;font-weight:600;font-size:13px;letter-spacing:.03em;display:none;z-index:2147483600;max-width:92vw;cursor:pointer;box-shadow:0 16px 40px -14px rgba(20,32,38,.6)}
+@media (max-width:640px){ #toast{bottom:70px;width:max-content;border-radius:16px;line-height:1.5} }
 .res-cat{font-size:10px;font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:var(--clay-deep);margin:16px 0 9px;padding-bottom:5px;border-bottom:1px solid var(--sand)}
 .res-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
 a.res{display:block;border:1px solid var(--line);border-radius:12px;padding:13px 15px;text-decoration:none;color:var(--ink);font-weight:600;font-size:13px;line-height:1.4;background:linear-gradient(180deg,#fffdf9,#fdfaf4);transition:border-color .15s ease, transform .15s ease;position:relative}
@@ -301,7 +302,8 @@ let D = null; // data payload
 
 /* ---------- helpers ---------- */
 const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function toast(msg){ const t=document.getElementById("toast"); t.textContent=msg; t.style.display="block"; setTimeout(()=>t.style.display="none", 2600); }
+let toastTimer;
+function toast(msg){ const t=document.getElementById("toast"); const hide=()=>{ clearTimeout(toastTimer); t.style.display="none"; }; t.textContent=msg; t.style.display="block"; t.onclick=hide; clearTimeout(toastTimer); toastTimer=setTimeout(hide, Math.min(30000, Math.max(5000, String(msg||"").length*120))); }
 function savedStamp(result){
   const when=result?.savedAt?new Date(result.savedAt):null;
   return `Saved to BHW Cloud${when&&!Number.isNaN(when.getTime())?` · ${when.toLocaleString()}`:""}`;

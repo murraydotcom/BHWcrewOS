@@ -5,6 +5,7 @@ import {
   SEGMENT_SECONDS,
 } from "./transcription-segments.mjs";
 import { createScreenWakeLockController } from "./transcription-wake-lock.mjs";
+import { showCrewToast } from "../shared/crew-toast.mjs";
 
 const SYNTHETIC_PATIENT_ID = "BHW0000";
 const SYNTHETIC_CONSENT = "synthetic-role-play";
@@ -31,7 +32,6 @@ let maxAudioBytes = DEFAULT_MAX_AUDIO_BYTES;
 let maxVisitSeconds = MAX_VISIT_SECONDS;
 let segmentSeconds = SEGMENT_SECONDS;
 let timerHandle = null;
-let toastTimer = null;
 let sessionVersion = 0;
 let verifiedConsent = null;
 let consentLookupVersion = 0;
@@ -42,10 +42,7 @@ let activeTelehealthSession = null;
 let telehealthCreationKey = "";
 
 function showToast(message) {
-  $("toast").textContent = message;
-  $("toast").classList.add("on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").classList.remove("on"), 5500);
+  showCrewToast($("toast"), message);
 }
 
 function formatTime(seconds) {

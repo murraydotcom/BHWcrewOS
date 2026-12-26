@@ -12,6 +12,8 @@
   function toggle(value) {
     opened = value;
     frame.hidden = !opened;
+    host.toggleAttribute("data-open", opened);
+    if (opened) host.removeAttribute("data-unread");
     button.setAttribute("aria-expanded", String(opened));
     button.textContent = opened ? "Close chat" : "Staff Chat";
     try { sessionStorage.setItem("bhw-staff-chat-open", String(opened)); } catch { /* optional UI preference */ }
@@ -24,6 +26,7 @@
     if (event.data?.type === "bhw-chat-close") toggle(false);
     if (event.data?.type === "bhw-chat-badge" && !opened) {
       const count = Math.min(100, Math.max(0, Number(event.data.count) || 0));
+      host.toggleAttribute("data-unread", Boolean(count && event.data.enabled === true));
       button.textContent = count && event.data.enabled === true ? `Staff Chat · ${count} new` : "Staff Chat";
     }
   }
@@ -45,6 +48,9 @@
     window.addEventListener("message", receive);
     document.addEventListener("visibilitychange", postState);
     document.body.append(host);
+    if (localCrew && !document.querySelector('script[src="/crew-phone-dock.js"]')) {
+      const dock = document.createElement("script"); dock.src = "/crew-phone-dock.js"; document.head.append(dock);
+    }
     try { if (sessionStorage.getItem("bhw-staff-chat-open") === "true") toggle(true); } catch { /* optional UI preference */ }
   }
   function unmount() {
