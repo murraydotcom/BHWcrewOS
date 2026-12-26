@@ -22,7 +22,7 @@
 
 const https = require("https");
 const { getSession, json } = require("./_lib");
-const { cloudRequest } = require("./lib/cloud-patients");
+const { googleIsOn, askGoogle } = require("./lib/google-reader");
 
 function openai(path, payload, apiKey) {
   return new Promise((resolve, reject) => {
@@ -61,31 +61,15 @@ const SYSTEM = `You extract structured data from a clinical note or medical-reco
 - Use "" for any string not found and [] for icd10 when none are found.
 - Normalize all dates to YYYY-MM-DD. Keep ICD-10 codes in standard format (e.g. E11.9).`;
 
-function usesGoogle(note) {
-  const setting = String(process.env.USE_GOOGLE_PAPERWORK_EXTRACT || "").trim().toLowerCase();
-  return setting === "true" || (setting === "test" && /\bBHW0000\b/i.test(note));
-}
-
 async function readWithGoogle(note, formType, session) {
-  if (!String(process.env.RCM_CLOUD_API_URL || "").trim() || !process.env.CREWHQ_CLOUD_TOKEN_SECRET) {
-    return json(503, { error: "The Google AI reader isn't set up yet. Local scan still works." });
-  }
-  try {
-    const data = await cloudRequest("/v1/paperwork/extract", {
-      actor: session,
-      method: "POST",
-      body: { note, ...(formType ? { formType } : {}) },
-      signal: AbortSignal.timeout(55000), // Netlify stops this function at 60 seconds.
-    });
-    const { fields, icds, qa, needsInput } = data;
-    if (!fields || !Array.isArray(icds)) return json(502, { error: "The Google AI reader sent back an unreadable answer. Try again." });
-    return json(200, { fields, icds, ...(formType ? { formType, qa, needsInput } : {}) });
-  } catch (err) {
-    if (err?.name === "TimeoutError") return json(504, { error: "The AI reading took too long. Try again, or paste a shorter part of the record." });
-    // A 401 or 403 here is about the server connection, not the staff sign-in.
-    if ([400, 413, 422, 429, 502, 503, 504].includes(err?.status) && err.details?.error) return json(err.status, { error: err.details.error });
-    return json(502, { error: "The Google AI reader is unavailable. Try again later. Local scan still works." });
-  }
+  const reassurance = "Local scan still works.";
+  const { data, failed } = await askGoogle("/v1/paperwork/extract", {
+    actor: session, body: { note, ...(formType ? { formType } : {}) }, reassurance,
+  });
+  if (failed) return failed;
+  const { fields, icds, qa, needsInput } = data;
+  if (!fields || !Array.isArray(icds)) return json(502, { error: `The Google AI reader sent back an unreadable answer. Try again. ${reassurance}` });
+  return json(200, { fields, icds, ...(formType ? { formType, qa, needsInput } : {}) });
 }
 
 exports.handler = async (event) => {
@@ -96,7 +80,7 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Bad JSON" }); }
   const fullNote = String(body?.note || "").trim();
-  if (usesGoogle(fullNote)) {
+  if (googleIsOn("USE_GOOGLE_PAPERWORK_EXTRACT", /\bBHW0000\b/i.test(fullNote))) {
     if (!fullNote) return json(400, { error: "Paste a note first." });
     return readWithGoogle(fullNote, body.formType, session);
   }
