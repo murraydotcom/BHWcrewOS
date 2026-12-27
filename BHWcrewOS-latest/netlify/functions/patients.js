@@ -1,8 +1,10 @@
 // netlify/functions/patients.js — Master Patient List lookup for the
 // Paperwork / Care Plan Studio patient picker. Read-only, session-gated.
 //
-//   POST { action:"list" }  → [{ id, name, bhwId, dob, chart, insurance,
-//                                memberId, icds:[{code,label}] }]
+//   POST { action:"list" }  → [{ id, bhwPatientId, bhwId, name, dob, chart,
+//                                insurance, memberId, status, selectable,
+//                                snapshot, allergies, meds,
+//                                icds:[{code,label}] }]
 //
 // Source of truth: the Google Cloud patient registry. The server-side adapter
 // preserves the legacy picker field names while the browser never receives the
@@ -71,6 +73,15 @@ async function masterSearch(q, session) {
   }));
 }
 
+// The pickers get only the fields they read. Sending each patient's whole record
+// makes the reply too large for a Netlify function (6 MB), and the list fails.
+const PICKER_FIELDS = ["id", "bhwPatientId", "bhwId", "name", "dob", "chart", "insurance", "memberId", "status", "selectable", "snapshot", "allergies", "meds"];
+function pickerPatient(p) {
+  const row = Object.fromEntries(PICKER_FIELDS.map((key) => [key, p[key]]));
+  row.icds = (Array.isArray(p.icds) ? p.icds : []).map(({ code, label } = {}) => ({ code, label }));
+  return row;
+}
+
 exports.handler = async (event) => {
   if (event.httpMethod !== "POST") return json(405, { error: "POST only" });
   const session = getSession(event);
@@ -89,7 +100,8 @@ exports.handler = async (event) => {
     if (body.action === "list") {
       const patients = (await listCloudPatients(session))
         .filter((p) => p.name)
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(pickerPatient);
       return json(200, { patients });
     }
     return json(400, { error: "Unknown action" });
