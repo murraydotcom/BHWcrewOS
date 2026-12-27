@@ -42,6 +42,7 @@ import {
   structuredEncounterAfterNoteEdit,
   structuredLines,
 } from "../engine/structured-encounter.mjs";
+import { visitSafetyStrip } from "../engine/visit-safety-strip.mjs";
 import { buildMedicationAuthorizationReadiness, validateMedicationAuthorizationHandoff } from "../engine/medication-prior-auth.mjs";
 import {
   BENEFIT_ADMINISTRATORS,
@@ -124,6 +125,9 @@ let cloudClient = null;
 let cloudState = "connecting";
 let cloudSaveTimer;
 let activeTab = "clinical";
+// Sections a person opened or closed, by visit, so a redraw does not undo it.
+const sectionChoices = new Map();
+let shownDetailId = "";
 let analyzingId = "";
 let structuringId = "";
 let approvalPendingId = "";
@@ -583,6 +587,32 @@ function renderModuleBuilderFields(input = {}) {
   <details style="margin-top:10px"><summary>CharmEd Minds</summary><div class="formgrid" style="margin-top:10px">${noteField("nbCharmedConcern", "Functional concern and context", input.charmedMinds?.functionalConcern)}${noteField("nbCharmedScreening", "Standardized screening and cognitive profile", input.charmedMinds?.screeningProfile)}${noteField("nbCharmedGoals", "Goals, transfer, and support plan", input.charmedMinds?.goalsPlan)}</div></details>`;
 }
 
+function hasNote(row) {
+  return Boolean(String(row.note || "").trim());
+}
+
+// A newly generated draft starts from the defaults again, so its warnings are seen.
+function sectionKey(row, name) {
+  return `${row.id}:${name}:${row.noteDraftMeta?.extractedAt || ""}`;
+}
+
+function sectionOpen(row, name, openByDefault) {
+  return sectionChoices.get(sectionKey(row, name)) ?? openByDefault;
+}
+
+// Used when an action needs a section that may be closed.
+function openSection(row, name) {
+  sectionChoices.set(sectionKey(row, name), true);
+  const section = document.querySelector(`#detail [data-section="${name}"]`);
+  if (section) section.open = true;
+}
+
+function renderSafetyStrip(row) {
+  const renewals = (medicationApprovalReminders(rows).get(row.id) || []).length;
+  const strip = visitSafetyStrip(row, { auditRunning: analyzingId === row.id, renewals });
+  return `<div class="safety-strip" role="group" aria-label="What still needs attention on this visit">${strip.items.map((item) => `<span class="badge ${item.level}">${esc(item.label)}</span>`).join("")}${strip.message ? `<span class="safety-message">${esc(strip.message)}</span>` : ""}</div>`;
+}
+
 function renderNoteBuilder(row) {
   const notePlan = normalizeNotePlan(row.notePlan);
   const input = row.noteBuilderInput || {};
@@ -591,7 +621,9 @@ function renderNoteBuilder(row) {
   const sourceEvidence = row.noteDraftMeta?.sourceEvidence || [];
   const warningsResolved = Boolean(row.noteDraftMeta?.warningsResolved);
   const structuring = structuringId === row.id || analyzingId === row.id;
-  return `<details open><summary><b>Encounter Note Builder</b> — one primary template plus applicable modules</summary>
+  // Closed once a note exists, unless warnings inside it still need the provider.
+  const openByDefault = !hasNote(row) || structuring || (warnings.length > 0 && !warningsResolved);
+  return `<details class="detail-section" data-section="builder" ${sectionOpen(row, "builder", openByDefault) ? "open" : ""}><summary><b>Encounter Note Builder</b> — one primary template plus applicable modules${missing.length ? ` · ${missing.length} required element${missing.length === 1 ? "" : "s"} missing` : ""}</summary>
     <div class="formgrid" style="margin-top:12px"><div class="field"><label>Primary note template</label><select id="dPrimaryTemplate">${templateOptions(notePlan.primaryTemplate)}</select></div><div class="field"><label>AWV type, when applicable</label><select id="dAwvType"><option value="">Not applicable / select</option><option value="initial" ${notePlan.awvType === "initial" ? "selected" : ""}>Initial AWV</option><option value="subsequent" ${notePlan.awvType === "subsequent" ? "selected" : ""}>Subsequent AWV</option></select></div><div class="field"><label>Chief concern / reason</label><input id="nbChiefConcern" value="${esc(input.chiefConcern || "")}" placeholder="Patient-stated reason for visit"></div></div>
     <div class="field"><label>Additional modules</label><div class="module-grid" id="dModuleGrid">${moduleOptions(notePlan.modules)}</div><div class="privacy">Condition Management covers clinical condition follow-up. Medication content appears only when addressed. CCM is excluded.</div></div>
     <div class="formgrid" style="margin-top:12px"><div class="field"><label>Problem list / status</label><textarea id="nbProblemList" rows="6">${esc(input.problemList || "")}</textarea></div><div class="field"><label>Assessment (one line per condition, most complex first)</label><textarea id="nbAssessment" rows="6">${esc(input.assessment || "")}</textarea></div><div class="field"><label>Plan (by condition)</label><textarea id="nbPlan" rows="8">${esc(input.plan || "")}</textarea></div><div class="field"><label>Follow-up</label><textarea id="nbFollowUp" rows="4">${esc(input.followUp || "")}</textarea></div><div class="field"><label>CPT codes, rationale, and ICD-10 pairings</label><textarea id="nbCodingSummary" rows="6">${esc(input.codingSummary || "")}</textarea></div></div>
@@ -631,16 +663,22 @@ function renderDetail() {
   const auditSummary = clinicalAuditSummary(row.clinicalAudit);
   const pendingCoding = row.codingRecommendations.filter((item) => item.status === "pending").length;
   const openTasks = row.tasks.filter((task) => task.status !== "complete").length;
+  const railPlace = { id: shownDetailId, top: $("detailRail")?.scrollTop || 0 };
+  shownDetailId = row.id;
   $("detail").innerHTML = `
     <div class="card-head"><div><h3>${esc(row.id)} · Encounter packet</h3><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.provider)} · ${esc(row.payer)} · completed ${ago(urgency.hours)} ago</div></div><span class="badge ${urgency.level}">${esc(urgency.label)}</span></div>
     <div class="detail-body"><div class="notice"><b>Operational pilot:</b> ${cloudState === "connected" ? "this packet is encrypted and synchronized through the protected BHW Google Cloud project." : "this packet is temporarily using browser storage until Google Cloud connects."} Freed and CharmHealth remain the designated medical records.</div>
+    <div class="detail-split"><div class="detail-main">
+    <details class="detail-section detail-drawer" data-section="status" ${sectionOpen(row, "status", !hasNote(row)) ? "open" : ""}><summary><b>Status, owner and approved codes</b> — ${esc(STATUS_LABELS[row.status])}${row.codes.length ? ` · ${esc(row.codes.join(", "))}` : ""}</summary>
     <div class="formgrid"><div class="field"><label>Status</label><select id="dStatus">${statusOptions(row.status)}</select></div><div class="field"><label>Owner — full name, credentials/title</label><input id="dOwner" value="${esc(normalizeEncounterOwner(row.owner, currentOwnerIdentity))}" placeholder="First Last, credentials — title"></div><div class="field"><label>Approved CPT/HCPCS — after note audit</label><input id="dCodes" value="${esc(row.codes.join(", "))}" placeholder="Review and apply the post-note recommendations"></div></div>
-    <div class="field"><label>Approved ICD-10-CM diagnoses — after note audit</label><input id="dDiagnoses" value="${esc(row.diagnoses.join(", "))}" placeholder="Review and apply the post-note recommendations"></div>
+    <div class="field"><label>Approved ICD-10-CM diagnoses — after note audit</label><input id="dDiagnoses" value="${esc(row.diagnoses.join(", "))}" placeholder="Review and apply the post-note recommendations"></div></details>
     <div style="margin-top:12px">${renderNoteBuilder(row)}</div>
-    <div class="field" style="margin-top:12px"><label>Source transcription or imported clinical draft</label><textarea id="dTranscript" rows="7">${esc(row.sourceTranscript || "")}</textarea><div class="privacy">Source material remains separate from the structured note. Provider review is required before generation.</div></div>
-    <div class="field" style="margin-top:12px"><label>Structured clinical note — editable provider draft</label><textarea id="dNote" rows="15">${esc(row.note)}</textarea><div class="actions" style="margin-top:7px"><span id="noteSaveState" class="badge warning">Not saved</span><span class="privacy" style="margin:0">Autosaves after you pause. Cloud saves are read back and verified.</span></div></div>
+    <details class="detail-section" data-section="source" style="margin-top:12px" ${sectionOpen(row, "source", !hasNote(row)) ? "open" : ""}><summary><b>Source transcription or imported clinical draft</b>${row.sourceTranscript ? " — ready" : ""}</summary><div class="field" style="margin-top:8px"><textarea id="dTranscript" rows="7" aria-label="Source transcription or imported clinical draft">${esc(row.sourceTranscript || "")}</textarea><div class="privacy">Source material remains separate from the structured note. Provider review is required before generation.</div></div></details>
+    <div class="field" style="margin-top:12px"><label>Structured clinical note — editable provider draft</label><textarea id="dNote" rows="18">${esc(row.note)}</textarea><div class="actions" style="margin-top:7px"><span id="noteSaveState" class="badge warning">Not saved</span><span class="privacy" style="margin:0">Autosaves after you pause. Cloud saves are read back and verified.</span></div></div>
     <details class="audit-raw"><summary>Structured encounter packet — auto-extracted, reviewable</summary><div class="formgrid" style="margin-top:12px"><div class="field"><label>Medications — one per line</label><textarea id="dMedications" rows="5">${esc(medicationLines(row))}</textarea></div><div class="field"><label>Orders — one per line</label><textarea id="dOrders" rows="5">${esc(structuredLines(row.orders))}</textarea></div><div class="field"><label>Referrals — one per line</label><textarea id="dReferrals" rows="5">${esc(structuredLines(row.referrals))}</textarea></div><div class="field"><label>Follow-up</label><textarea id="dFollowUp" rows="5">${esc(structuredLines(row.followUp))}</textarea></div><div class="field"><label>Patient instructions</label><textarea id="dInstructions" rows="5">${esc(structuredLines(row.patientInstructions))}</textarea></div><div class="field"><label>Pending results</label><textarea id="dPendingResults" rows="5">${esc(structuredLines(row.pendingResults))}</textarea></div><div class="field"><label>Return precautions</label><textarea id="dReturnPrecautions" rows="5">${esc(structuredLines(row.returnPrecautions))}</textarea></div></div></details>
     <div class="actions"><button class="btn" id="pasteFreed">Paste source transcript / draft</button><button class="btn primary" id="analyze" ${analyzingId === row.id ? "disabled" : ""}>${analyzingId === row.id ? "Running full clinical audit…" : "Run documentation + coding + clinical audit"}</button><button class="btn" id="savePacket">Update packet</button><button class="btn danger" id="deleteEncounter">Remove encounter</button></div>
+    </div><div class="detail-rail" id="detailRail">
+    ${renderSafetyStrip(row)}
     ${renderCorrectionBundle(row)}
     <div class="tabs"><button class="tab ${activeTab === "clinical" ? "on" : ""}" data-tab="clinical">Required Changes${auditSummary.pending ? ` (${auditSummary.pending})` : ""}</button><button class="tab ${activeTab === "audit" ? "on" : ""}" data-tab="audit">Documentation</button><button class="tab ${activeTab === "coding" ? "on" : ""}" data-tab="coding">Coding clarification & opportunities${pendingCoding ? ` (${pendingCoding})` : ""}</button><button class="tab ${activeTab === "actions" ? "on" : ""}" data-tab="actions">Tasks, AVS & drafts${openTasks ? ` (${openTasks})` : ""}</button><button class="tab ${activeTab === "charm" ? "on" : ""}" data-tab="charm">Charm entry</button><button class="tab ${activeTab === "history" ? "on" : ""}" data-tab="history">Audit trail</button></div>
     <div class="panel ${activeTab === "clinical" ? "on" : ""}" id="p-clinical">${renderClinicalAudit(row)}</div>
@@ -648,8 +686,14 @@ function renderDetail() {
     <div class="panel ${activeTab === "coding" ? "on" : ""}" id="p-coding">${renderCoding(row)}</div>
     <div class="panel ${activeTab === "actions" ? "on" : ""}" id="p-actions">${renderOutputs(row)}</div>
     <div class="panel ${activeTab === "charm" ? "on" : ""}" id="p-charm">${renderCharm(row)}</div>
-    <div class="panel ${activeTab === "history" ? "on" : ""}" id="p-history">${renderHistory(row)}</div></div>`;
+    <div class="panel ${activeTab === "history" ? "on" : ""}" id="p-history">${renderHistory(row)}</div></div></div></div>`;
   wireDetail(row);
+  document.querySelectorAll("#detail .detail-section > summary").forEach((summary) => {
+    const section = summary.parentElement;
+    summary.addEventListener("click", () => sectionChoices.set(sectionKey(row, section.dataset.section), !section.open));
+  });
+  // The right column scrolls by itself, so a redraw keeps the person's place in it.
+  if (railPlace.id === row.id && $("detailRail")) $("detailRail").scrollTop = railPlace.top;
   if (!documentationProvider) {
     document.querySelectorAll("#providerApproved, #nbWarningsResolved, .audit-decision, .coding-decision, #applyConfirmedCorrections, .audit-response, .audit-addendum, .coding-response, .coding-addendum").forEach((control) => { control.disabled = true; });
     const notice = document.createElement("div");
@@ -1154,6 +1198,7 @@ function wireDetail(row) {
     row.sourceTranscript = $("dTranscript").value.trim();
     if (!row.sourceTranscript) {
       showToast("Paste or enter the source transcription before generating the structured note.");
+      openSection(row, "source");
       $("dTranscript").focus();
       return;
     }
@@ -1233,6 +1278,9 @@ function wireDetail(row) {
   };
 
   $("pasteFreed").onclick = async () => {
+    // The pasted source, and the Generate button that comes next, are in these two.
+    openSection(row, "source");
+    openSection(row, "builder");
     try {
       const note = await navigator.clipboard.readText();
       if (!note.trim()) throw new Error("The clipboard is empty.");
