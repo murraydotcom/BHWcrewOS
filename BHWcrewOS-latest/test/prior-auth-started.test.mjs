@@ -8,7 +8,7 @@ import {
   addProviderQuestion, findActivePriorAuth, insuranceGap, priorAuthEntries, priorAuthTotals, serviceSuggestion, serviceSuggestionCase, startPriorAuthForVisit,
 } from "../engine/prior-auth-cases.mjs";
 import {
-  dismissPriorAuth, isPriorAuthDismissed, isPriorAuthStarted, priorAuthMark, restorePriorAuth, startPriorAuth, startedPriorAuths, suggestedPriorAuths,
+  canTakeBackPriorAuth, dismissPriorAuth, isPriorAuthDismissed, isPriorAuthStarted, priorAuthMark, restorePriorAuth, startPriorAuth, startedPriorAuths, suggestedPriorAuths, takeBackPriorAuth,
 } from "../engine/prior-auth-state.mjs";
 import { visitSafetyStrip } from "../engine/visit-safety-strip.mjs";
 
@@ -156,6 +156,40 @@ test("starting a drug the note suggests uses that suggestion", () => {
   assert.equal(result.cases.length, 1);
   assert.equal(result.caseItem.id, row.medicationEpaCases[0].id);
   assert.equal(startPriorAuthForVisit(row, { name: " " }, STAFF, NOW).ok, false);
+});
+
+test("a case started by mistake comes off the list and keeps what was entered", () => {
+  const row = visit();
+  const started = addProviderQuestion(startPriorAuth(row.medicationEpaCases[0], STAFF, NOW), "Was bupropion tried?", STAFF, NOW);
+  row.medicationEpaCases = [takeBackPriorAuth(started, STAFF, NOW)];
+  refreshEncounterIntelligence(row, NOW);
+  assert.equal(startedPriorAuths(row.medicationEpaCases).length, 0);
+  assert.equal(suggestedPriorAuths(row.medicationEpaCases).length, 0);
+  assert.equal(priorAuthEntries([row], NOW).length, 0);
+  assert.equal(paWork(row).length, 0);
+  assert.equal(findActivePriorAuth([row], { bhwPatientId: row.bhwPatientId, name: "fluoxetine" }, NOW), null);
+  const [back] = [restorePriorAuth(row.medicationEpaCases[0], STAFF, NOW)];
+  assert.equal(isPriorAuthStarted(back), true, "work entered before comes back with it");
+  assert.equal(back.questions.at(-1).label, "Was bupropion tried?");
+  const again = startPriorAuthForVisit(row, { kind: "medication", name: "fluoxetine" }, STAFF, NOW);
+  assert.equal(again.cases.length, 1);
+  assert.equal(isPriorAuthStarted(again.caseItem), true);
+});
+
+test("a signed or submitted case can't be taken back", () => {
+  const started = startPriorAuth(visit().medicationEpaCases[0], STAFF, NOW);
+  assert.equal(canTakeBackPriorAuth(started), true);
+  for (const change of [
+    { status: "ready_for_staff" }, { status: "pending" }, { status: "approved" }, { status: "closed" },
+    { providerReview: { ...started.providerReview, attested: true } },
+    { submission: { ...started.submission, submittedAt: NOW.toISOString() } },
+    { submission: { ...started.submission, method: "fax" } },
+    { submission: { ...started.submission, expirationAt: "2027-10-01T12:00:00.000Z" } },
+  ]) {
+    const item = { ...started, ...change };
+    assert.equal(canTakeBackPriorAuth(item), false, JSON.stringify(change));
+    assert.equal(takeBackPriorAuth(item, STAFF, NOW), item);
+  }
 });
 
 test("a question for the provider stays on the case and counts as unanswered", () => {
