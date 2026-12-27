@@ -51,6 +51,9 @@ import {
   EPA_SUBMISSION_METHODS,
   PAYER_CATALOG,
   isMedicationEpaCaseComplete,
+  APPROVAL_REMINDER_DAYS,
+  medicationApprovalExpiry,
+  medicationApprovalReminders,
   medicationEpaCaseUrgency,
   medicationEpaSummary,
   providerQuestionSummary,
@@ -487,15 +490,22 @@ function sync(row, { invalidateApproval = true } = {}) {
   return clinicalChanged;
 }
 
-function filteredRows() {
+// Overdue PA follow-ups plus approvals that expired or expire within a week.
+function paAttention(row, reminders) {
+  const renewals = (reminders.get(row.id) || []).filter((item) => ["critical", "overdue"].includes(item.level));
+  return medicationEpaSummary(row.medicationEpaCases || []).overdue + renewals.length;
+}
+
+function filteredRows(reminders = medicationApprovalReminders(rows)) {
   return rows.filter((row) => {
+    const renewals = reminders.get(row.id) || [];
     const urgency = urgencyFor(row);
-    const medicationPa = medicationEpaSummary(row.medicationEpaCases || []);
     if (filter === "all") return true;
-    if (filter === "urgent") return ["critical", "overdue"].includes(urgency.level) || medicationPa.overdue > 0;
+    if (filter === "urgent") return ["critical", "overdue"].includes(urgency.level) || paAttention(row, reminders) > 0;
     if (filter === "provider") return isProviderReviewStatus(row.status);
-    return row.status !== WORKFLOW_STATUS.CLOSED;
-  }).sort((left, right) => medicationEpaSummary(right.medicationEpaCases || []).overdue - medicationEpaSummary(left.medicationEpaCases || []).overdue || urgencyFor(right).hours - urgencyFor(left).hours);
+    // The visit is usually closed long before its approval runs out.
+    return row.status !== WORKFLOW_STATUS.CLOSED || renewals.length > 0;
+  }).sort((left, right) => paAttention(right, reminders) - paAttention(left, reminders) || urgencyFor(right).hours - urgencyFor(left).hours);
 }
 
 function renderKpis() {
@@ -506,6 +516,7 @@ function renderKpis() {
     combined.overdue += item.overdue;
     return combined;
   }, { open: 0, overdue: 0 });
+  const renewals = [...medicationApprovalReminders(rows).values()].flat().length;
   const data = [
     [summary.total, "Queue encounters", ""],
     [summary.ready, "Provider review", ""],
@@ -513,17 +524,21 @@ function renderKpis() {
     [summary.dueSoon, "Due within 4h", summary.dueSoon ? "alert" : ""],
     [summary.overdue, "Over 24h", summary.overdue ? "alert" : ""],
     [summary.charmSaved, "Charm drafts saved", ""],
+    [renewals, "PA approvals to renew", renewals ? "alert" : ""],
     [medicationPa.overdue, `PA follow-ups overdue (${medicationPa.open} open)`, medicationPa.overdue ? "alert" : ""],
   ];
   $("kpis").innerHTML = data.map(([value, label, className]) => `<div class="kpi ${className}"><div class="v">${value}</div><div class="l">${label}</div></div>`).join("");
 }
 
 function renderQueue() {
-  const list = filteredRows();
+  const reminders = medicationApprovalReminders(rows);
+  const list = filteredRows(reminders);
   $("queue").innerHTML = list.length ? list.map((row) => {
     const urgency = urgencyFor(row);
     const medicationPa = medicationEpaSummary(row.medicationEpaCases || []);
-    return `<div class="enc ${row.id === selected ? "on" : ""}" data-id="${esc(row.id)}"><div><div class="enc-title">${esc(row.id)} · ${esc(row.provider)}</div><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.visitType)} · ${esc(row.payer)} · ${ago(urgency.hours)} since visit</div><div class="status">${esc(STATUS_LABELS[row.status])} · Owner: ${esc(row.owner)}${row.note ? '<span class="session-flag">note loaded</span>' : ""}</div></div><div class="queue-badges"><span class="badge ${urgency.level}">${esc(urgency.label)}</span>${medicationPa.total ? `<span class="badge ${medicationPa.overdue ? "overdue" : medicationPa.open ? "ontrack" : "complete"}">PA ${medicationPa.complete}/${medicationPa.total}${medicationPa.overdue ? ` · ${medicationPa.overdue} overdue` : ""}</span>` : ""}</div></div>`;
+    const renewals = reminders.get(row.id) || [];
+    const renewalBadge = renewals.length ? `<span class="badge ${esc(renewals[0].level)}">${esc(renewals[0].medicationName)}: ${esc(renewals[0].label)}${renewals.length > 1 ? ` · ${renewals.length - 1} more` : ""}</span>` : "";
+    return `<div class="enc ${row.id === selected ? "on" : ""}" data-id="${esc(row.id)}"><div><div class="enc-title">${esc(row.id)} · ${esc(row.provider)}</div><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.visitType)} · ${esc(row.payer)} · ${ago(urgency.hours)} since visit</div><div class="status">${esc(STATUS_LABELS[row.status])} · Owner: ${esc(row.owner)}${row.note ? '<span class="session-flag">note loaded</span>' : ""}</div></div><div class="queue-badges"><span class="badge ${urgency.level}">${esc(urgency.label)}</span>${medicationPa.total ? `<span class="badge ${medicationPa.overdue ? "overdue" : medicationPa.open ? "ontrack" : "complete"}">PA ${medicationPa.complete}/${medicationPa.total}${medicationPa.overdue ? ` · ${medicationPa.overdue} overdue` : ""}</span>` : ""}${renewalBadge}</div></div>`;
   }).join("") : `<div class="empty"><b>No encounters in this view.</b><br>Add the first real encounter using its encounter ID—not the patient name.<br><button class="btn primary" id="emptyAdd">+ Add encounter</button></div>`;
   document.querySelectorAll(".enc").forEach((element) => {
     element.onclick = () => {
@@ -732,6 +747,10 @@ function localDateTime(value) {
   return local.toISOString().slice(0, 16);
 }
 
+function shortDate(value) {
+  return new Date(value).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 function renderEpaQuestion(question, kind) {
   const suggested = question.source === "encounter_suggestion";
   return `<div class="epa-question" data-question-kind="${esc(kind)}" data-question-id="${esc(question.id)}">
@@ -753,11 +772,13 @@ function renderMedicationEpaWorkbench(row) {
       const questionnaire = caseItem.payerQuestionnaire || {};
       const submission = caseItem.submission || {};
       const urgency = medicationEpaCaseUrgency(caseItem);
+      const expiry = medicationApprovalExpiry(caseItem);
+      const caseLevel = ["warning", "critical", "overdue"].includes(expiry.level) ? expiry.level : urgency.level;
       const questions = providerQuestionSummary(caseItem);
       const events = [].concat(caseItem.events || []).slice().reverse();
       const payerResource = PAYER_CATALOG.find((item) => item.id === profile.payerProfileId) || PAYER_CATALOG[0];
-      return `<article class="epa-case urgency-${esc(urgency.level)}" data-epa-case-id="${esc(caseItem.id)}">
-        <div class="output-head"><div><span class="code-chip">${esc(caseItem.action || "medication")}</span> <b>${esc(caseItem.medicationName)}</b><p>${esc(caseItem.sourceText)}</p></div><div class="epa-badges"><span class="badge ${urgency.level === "complete" ? "complete" : urgency.overdue ? "warning" : "ontrack"}">${esc(urgency.label)}</span><span class="badge ${questions.missing ? "warning" : "complete"}">${questions.complete}/${questions.total} answers</span></div></div>
+      return `<article class="epa-case urgency-${esc(caseLevel)}" data-epa-case-id="${esc(caseItem.id)}">
+        <div class="output-head"><div><span class="code-chip">${esc(caseItem.action || "medication")}</span> <b>${esc(caseItem.medicationName)}</b><p>${esc(caseItem.sourceText)}</p></div><div class="epa-badges"><span class="badge ${urgency.level === "complete" ? "complete" : urgency.overdue ? "warning" : "ontrack"}">${esc(urgency.label)}${urgency.dueAt ? ` · ${esc(shortDate(urgency.dueAt))}` : ""}</span>${expiry.label ? `<span class="badge ${esc(expiry.level)}">${esc(expiry.label)}${submission.expirationAt ? ` · ${esc(shortDate(submission.expirationAt))}` : ""}</span>` : ""}<span class="badge ${questions.missing ? "warning" : "complete"}">${questions.complete}/${questions.total} answers</span></div></div>
 
         <details open><summary>Payer and prescription benefit identity</summary><div class="epa-grid">
           <div class="field"><label>Payer / line of business</label><select data-epa-field="payerProfileId">${optionList(PAYER_CATALOG, profile.payerProfileId)}</select></div>
@@ -800,7 +821,7 @@ function renderMedicationEpaWorkbench(row) {
           <div class="field epa-span"><label>Restrictions / evidence notes</label><textarea data-epa-field="evidenceNotes" rows="3">${esc(evidence.notes)}</textarea></div>
         </div></details>
 
-        <details><summary>External submission, decision, and follow-up</summary><div class="epa-grid">
+        <details><summary>External submission, decision, and follow-up</summary><p class="privacy">The follow-up date sets the overdue badge. If you also type a next action date, the earlier one counts. For an approval, enter its expiration date and the queue shows a renewal reminder ${APPROVAL_REMINDER_DAYS} days before. The reminder ends when you enter the renewed date, or when you close the case because the medication was stopped.</p><div class="epa-grid">
           <div class="field"><label>Submission method</label><select data-epa-field="submissionMethod">${optionList(EPA_SUBMISSION_METHODS, submission.method)}</select></div>
           <div class="field"><label>Confirmation / PA reference</label><input data-epa-field="submissionReference" value="${esc(submission.reference)}"></div>
           <div class="field"><label>Submitted</label><input type="datetime-local" data-epa-field="submittedAt" value="${esc(localDateTime(submission.submittedAt))}"></div>
@@ -1417,7 +1438,9 @@ function wireDetail(row) {
       log(row, `${result.caseItem.medicationName} PA workbench saved as ${EPA_CASE_STATUSES[result.caseItem.status]}`);
       persist();
       render();
-      showToast(result.caseItem.status === "ready_for_staff" ? "Provider answers are ready for the MA/front desk benefit check." : "Medication PA workbench saved.");
+      showToast(result.caseItem.status === "ready_for_staff" ? "Provider answers are ready for the MA/front desk benefit check."
+        : medicationApprovalExpiry(result.caseItem).state === "date_needed" ? "Saved as approved. Add the expiration date so the queue can remind staff to renew it."
+          : "Medication PA workbench saved.");
     };
   });
 

@@ -373,16 +373,83 @@ export function updateMedicationEpaCase(caseItem = {}, patch = {}, now = new Dat
   return { ok: true, reasons: [], caseItem: updated };
 }
 
+// A new case is due 24 hours after the visit until someone types a date. A typed
+// follow-up date replaces that automatic date. If the next-action date was typed
+// too, the earlier of the two counts, so neither one is missed.
+export function medicationEpaDueAt(caseItem = {}) {
+  const followUpAt = iso(caseItem.submission?.followUpAt);
+  const nextActionAt = iso(caseItem.nextActionAt);
+  if (!followUpAt || !nextActionAt) return followUpAt || nextActionAt;
+  const minute = (value) => Math.floor(new Date(value).getTime() / 6e4); // The form drops the seconds.
+  const automatic = iso(caseItem.createdAt) && minute(nextActionAt) === minute(plusHours(caseItem.createdAt, 24));
+  return automatic || followUpAt < nextActionAt ? followUpAt : nextActionAt;
+}
+
 export function medicationEpaCaseUrgency(caseItem = {}, now = new Date()) {
-  if (TERMINAL_CASE_STATUSES.has(caseItem.status)) return { level: "complete", label: "Complete", overdue: false };
-  const due = new Date(caseItem.nextActionAt).getTime();
+  if (TERMINAL_CASE_STATUSES.has(caseItem.status)) return { level: "complete", label: "Complete", overdue: false, dueAt: "" };
+  const dueAt = medicationEpaDueAt(caseItem);
+  const due = new Date(dueAt).getTime();
   const current = new Date(now).getTime();
-  if (!Number.isFinite(due)) return { level: "warning", label: "Follow-up date needed", overdue: false };
-  if (due <= current) return { level: "overdue", label: "PA follow-up overdue", overdue: true };
+  if (!Number.isFinite(due)) return { level: "warning", label: "Follow-up date needed", overdue: false, dueAt: "" };
+  if (due <= current) return { level: "overdue", label: "PA follow-up overdue", overdue: true, dueAt };
   const hours = (due - current) / 36e5;
-  if (hours <= 4) return { level: "critical", label: "PA follow-up due soon", overdue: false };
-  if (hours <= 24) return { level: "warning", label: "PA follow-up due today", overdue: false };
-  return { level: "ontrack", label: "PA follow-up scheduled", overdue: false };
+  if (hours <= 4) return { level: "critical", label: "PA follow-up due soon", overdue: false, dueAt };
+  if (hours <= 24) return { level: "warning", label: "PA follow-up due within 24 hours", overdue: false, dueAt };
+  return { level: "ontrack", label: "PA follow-up scheduled", overdue: false, dueAt };
+}
+
+// The first and last of the 30/14/7-day tiers in auth-span.mjs.
+export const APPROVAL_REMINDER_DAYS = 30;
+export const APPROVAL_URGENT_DAYS = 7;
+
+function calendarDaysBetween(from, to) {
+  const day = (value) => {
+    const date = new Date(value);
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  };
+  return Math.round((day(to) - day(from)) / 864e5);
+}
+
+// Only an approved case has an expiration to watch. Entering the renewed date, or
+// closing the case because the drug was stopped, ends the reminder.
+export function medicationApprovalExpiry(caseItem = {}, now = new Date()) {
+  const none = { state: "none", level: "", label: "", needsRenewal: false, days: null };
+  if (caseItem.status !== "approved") return none;
+  const expirationAt = iso(caseItem.submission?.expirationAt);
+  if (!expirationAt) return { ...none, state: "date_needed", level: "warning", label: "Add the approval's expiration date" };
+  const days = calendarDaysBetween(now, expirationAt);
+  if (days < 0) return { state: "expired", level: "overdue", label: "Approval expired", needsRenewal: true, days };
+  const label = days === 0 ? "Approval expires today" : `Approval expires in ${days} day${days === 1 ? "" : "s"}`;
+  if (days <= APPROVAL_URGENT_DAYS) return { state: "expiring", level: "critical", label, needsRenewal: true, days };
+  if (days <= APPROVAL_REMINDER_DAYS) return { state: "expiring", level: "warning", label, needsRenewal: true, days };
+  return { state: "active", level: "complete", label: "Approval active", needsRenewal: false, days };
+}
+
+// Approvals to renew across visits, by visit id. A renewal saved under a later visit
+// for the same patient and drug ends the reminder on the earlier one.
+export function medicationApprovalReminders(encounters = [], now = new Date()) {
+  const approvals = [].concat(encounters || []).flatMap((encounter) => (
+    [].concat(encounter?.medicationEpaCases || []).filter((item) => item?.status === "approved").map((caseItem) => ({
+      encounterId: encounter.id,
+      patientId: clean(encounter.bhwPatientId, 80).toUpperCase(),
+      drug: medicationIdentity(caseItem.medicationName || caseItem.sourceText),
+      expirationAt: iso(caseItem.submission?.expirationAt),
+      caseItem,
+    }))
+  ));
+  const reminders = new Map();
+  for (const approval of approvals) {
+    const expiry = medicationApprovalExpiry(approval.caseItem, now);
+    if (!expiry.needsRenewal) continue;
+    const renewed = approval.patientId && approvals.some((other) => (
+      other.patientId === approval.patientId && other.drug === approval.drug && other.expirationAt > approval.expirationAt
+    ));
+    if (renewed) continue;
+    const list = reminders.get(approval.encounterId) || [];
+    list.push({ ...expiry, caseId: approval.caseItem.id, medicationName: approval.caseItem.medicationName });
+    reminders.set(approval.encounterId, list.sort((left, right) => left.days - right.days));
+  }
+  return reminders;
 }
 
 export function medicationEpaSummary(cases = [], now = new Date()) {
