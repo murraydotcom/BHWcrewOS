@@ -489,6 +489,8 @@ $("prefillBtn").addEventListener("click", localScan);
 /* ---------- connect to crewOS (session) + patient pull + AI extract ---------- */
 let TOKEN = sessionStorage.getItem("crewos_token") || "";
 let PATIENTS = [];
+// The made-up practice record. It loads only by its exact ID and stays out of the patient list, as on Front Desk.
+const PRACTICE_PATIENT = Object.freeze({ id:"BHW0000", bhwPatientId:"BHW0000", bhwId:"BHW0000", name:"Synthetic QA", dob:"1980-01-01", status:"synthetic-test", selectable:true, icds:[] });
 let requestedLeavePatient=new URLSearchParams(location.search).get("patient") || "";
 let marylandStudio=null;
 const marylandReady=import("/assets/maryland-medication-studio.mjs").then(({createMarylandStudio})=>{marylandStudio=createMarylandStudio({root:$("marylandStudio"),session:()=>TOKEN,loadPdfLib});return marylandStudio;});
@@ -559,7 +561,7 @@ $("patientPickBtn").addEventListener("click", ()=>{
   const id=(raw.match(/\bBHW\d{4}\b/i)||[])[0]?.toUpperCase();
   const q=raw.split(" — ")[0].split(" (")[0].toLowerCase();
   const exactMatches=PATIENTS.filter(x=>patientChoice(x)===raw || x.name.toLowerCase()===q);
-  const p = id ? PATIENTS.find(x=>(x.bhwId||x.bhwPatientId)===id) : exactMatches.length===1 ? exactMatches[0] : null;
+  const p = id===PRACTICE_PATIENT.bhwId ? PRACTICE_PATIENT : id ? PATIENTS.find(x=>(x.bhwId||x.bhwPatientId)===id) : exactMatches.length===1 ? exactMatches[0] : null;
   if(!p){ marylandReady.then(studio=>studio.disconnect()); fmlaReady.then(studio=>studio.disconnect()); disabilityReady.then(studio=>studio.disconnect()); $("patientHint").textContent="No unique Registry match — select the exact patient."; return; }
   if(p.selectable===false){ marylandReady.then(studio=>studio.disconnect()); fmlaReady.then(studio=>studio.disconnect()); disabilityReady.then(studio=>studio.disconnect()); $("patientHint").textContent=`${p.name} (${p.bhwId}) is ${p.status}; new paperwork cannot be started from this list.`; return; }
   state.fields={patient:p.name}; state.icds=[]; state.bodyOverride=""; state.checks={}; clearMtaAnswers();
