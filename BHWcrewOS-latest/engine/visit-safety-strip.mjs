@@ -1,6 +1,7 @@
 import { clinicalAuditSummary } from "./clinical-audit.mjs";
 import { requiresProviderCodingResolution } from "./coding-opportunities.mjs";
 import { medicationEpaSummary } from "./medication-epa-workbench.mjs";
+import { startedPriorAuths, suggestedPriorAuths } from "./prior-auth-state.mjs";
 
 const count = (total, one, many = `${one}s`) => `${total} ${total === 1 ? one : many}`;
 
@@ -11,7 +12,9 @@ export function visitSafetyStrip(encounter = {}, { auditRunning = false, renewal
   const audit = clinicalAuditSummary(encounter.clinicalAudit);
   const auditRan = !auditRunning && audit.status !== "not_run";
   const coding = [].concat(encounter.codingRecommendations || []).filter(requiresProviderCodingResolution).length;
-  const pa = medicationEpaSummary(encounter.medicationEpaCases || []);
+  // Only cases a person started count. A suggestion gets a quiet mention and no alarm.
+  const pa = medicationEpaSummary(startedPriorAuths(encounter.medicationEpaCases));
+  const suggested = suggestedPriorAuths(encounter.medicationEpaCases).length;
   const openWarnings = [].concat(encounter.noteDraftMeta?.warnings || []).length > 0 && !encounter.noteDraftMeta?.warningsResolved;
 
   const items = [
@@ -34,6 +37,7 @@ export function visitSafetyStrip(encounter = {}, { auditRunning = false, renewal
       ].filter(Boolean).join(" · "),
     },
   ];
+  if (suggested) items.push({ id: "pa-suggested", level: "quiet", label: `${count(suggested, "possible PA", "possible PAs")} to look at` });
   if (openWarnings) items.push({ id: "warnings", level: "overdue", label: "Source warnings to review" });
 
   const hasNote = Boolean(String(encounter.note || "").trim());

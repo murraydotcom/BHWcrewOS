@@ -33,8 +33,11 @@ test("changing the drug in the note changes the medication list, the case and th
   edit(row, NOTE("bupropion XL 150 mg"));
   assert.ok(texts(row).some((text) => /bupropion/.test(text)));
   assert.ok(!texts(row).some((text) => /fluoxetine/.test(text)));
-  assert.equal(row.medicationEpaCases.length, 1);
+  // The new drug is a fresh suggestion. The case staff worked on stays until they finish it.
+  assert.equal(row.medicationEpaCases.length, 2);
   assert.match(row.medicationEpaCases[0].medicationName, /bupropion/);
+  assert.match(row.medicationEpaCases[1].medicationName, /fluoxetine/);
+  assert.equal(row.medicationEpaCases[1].submission.reference, "TEST-REF-0000");
   assert.equal(row.medicationEpaCases[0].submission.reference, "");
   const avs = row.documents.find((item) => item.type === "instructions").content;
   assert.match(avs, /bupropion/);
