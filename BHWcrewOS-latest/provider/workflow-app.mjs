@@ -39,6 +39,7 @@ import {
   controlledMedicationReviews,
   normalizeMedication,
   normalizeStructuredEncounter,
+  structuredEncounterAfterNoteEdit,
   structuredLines,
 } from "../engine/structured-encounter.mjs";
 import { buildMedicationAuthorizationReadiness, validateMedicationAuthorizationHandoff } from "../engine/medication-prior-auth.mjs";
@@ -133,6 +134,8 @@ const cloudPendingIds = new Set();
 const cloudSaveChains = new Map();
 const noteEditingIds = new Set();
 const noteAutosaveTimers = new Map();
+// The note as it stood before the current edit, so the structured lists can follow it.
+const noteBeforeEdit = new Map();
 
 function signedInStaffIdentity() {
   try {
@@ -420,6 +423,21 @@ function builderInputFromDetail(row) {
   };
 }
 
+const medicationLines = (row) => structuredLines(row.medications.map((item) => item.sourceText || [item.name, item.doseFrequency].filter(Boolean).join(" — ")));
+
+function showStructuredLists(row) {
+  const lists = {
+    dMedications: medicationLines(row),
+    dOrders: structuredLines(row.orders),
+    dReferrals: structuredLines(row.referrals),
+    dFollowUp: structuredLines(row.followUp),
+    dInstructions: structuredLines(row.patientInstructions),
+    dPendingResults: structuredLines(row.pendingResults),
+    dReturnPrecautions: structuredLines(row.returnPrecautions),
+  };
+  Object.entries(lists).forEach(([id, value]) => { if ($(id) && $(id).value !== value) $(id).value = value; });
+}
+
 function sync(row, { invalidateApproval = true } = {}) {
   const nextNote = $("dNote").value;
   const nextSourceTranscript = $("dTranscript") ? $("dTranscript").value : row.sourceTranscript;
@@ -435,7 +453,9 @@ function sync(row, { invalidateApproval = true } = {}) {
     || JSON.stringify(row.noteBuilderInput || {}) !== JSON.stringify(nextBuilderInput)
     || row.codes.join("|") !== nextCodes.join("|")
     || row.diagnoses.join("|") !== nextDiagnoses.join("|");
-  const noteChanged = row.note !== nextNote;
+  const previousNote = noteBeforeEdit.has(row.id) ? noteBeforeEdit.get(row.id) : row.note;
+  const noteChanged = previousNote !== nextNote;
+  noteBeforeEdit.delete(row.id);
   row.note = nextNote;
   row.sourceTranscript = nextSourceTranscript;
   row.notePlan = nextNotePlan;
@@ -443,7 +463,7 @@ function sync(row, { invalidateApproval = true } = {}) {
   row.owner = nextOwner;
   row.codes = Array.from(new Set(nextCodes));
   row.diagnoses = Array.from(new Set(nextDiagnoses));
-  const structuredInput = noteChanged ? {} : {
+  const listedInput = {
     medications: lineValues($("dMedications")?.value).map((value, index) => normalizeMedication(value, index)),
     orders: lineValues($("dOrders")?.value),
     referrals: lineValues($("dReferrals")?.value),
@@ -452,7 +472,10 @@ function sync(row, { invalidateApproval = true } = {}) {
     pendingResults: lineValues($("dPendingResults")?.value),
     returnPrecautions: lineValues($("dReturnPrecautions")?.value),
   };
+  const structuredInput = noteChanged ? structuredEncounterAfterNoteEdit(listedInput, previousNote, nextNote) : listedInput;
   Object.assign(row, normalizeStructuredEncounter(structuredInput, row.note));
+  // Autosave does not redraw the page, so the lists on screen are updated here.
+  if (noteChanged) showStructuredLists(row);
   refreshEncounterIntelligence(row);
   if (clinicalChanged && invalidateApproval && row.providerApproved) {
     row.providerApproved = false;
@@ -601,7 +624,7 @@ function renderDetail() {
     <div style="margin-top:12px">${renderNoteBuilder(row)}</div>
     <div class="field" style="margin-top:12px"><label>Source transcription or imported clinical draft</label><textarea id="dTranscript" rows="7">${esc(row.sourceTranscript || "")}</textarea><div class="privacy">Source material remains separate from the structured note. Provider review is required before generation.</div></div>
     <div class="field" style="margin-top:12px"><label>Structured clinical note — editable provider draft</label><textarea id="dNote" rows="15">${esc(row.note)}</textarea><div class="actions" style="margin-top:7px"><span id="noteSaveState" class="badge warning">Not saved</span><span class="privacy" style="margin:0">Autosaves after you pause. Cloud saves are read back and verified.</span></div></div>
-    <details class="audit-raw"><summary>Structured encounter packet — auto-extracted, reviewable</summary><div class="formgrid" style="margin-top:12px"><div class="field"><label>Medications — one per line</label><textarea id="dMedications" rows="5">${esc(structuredLines(row.medications.map((item) => item.sourceText || [item.name, item.doseFrequency].filter(Boolean).join(" — "))))}</textarea></div><div class="field"><label>Orders — one per line</label><textarea id="dOrders" rows="5">${esc(structuredLines(row.orders))}</textarea></div><div class="field"><label>Referrals — one per line</label><textarea id="dReferrals" rows="5">${esc(structuredLines(row.referrals))}</textarea></div><div class="field"><label>Follow-up</label><textarea id="dFollowUp" rows="5">${esc(structuredLines(row.followUp))}</textarea></div><div class="field"><label>Patient instructions</label><textarea id="dInstructions" rows="5">${esc(structuredLines(row.patientInstructions))}</textarea></div><div class="field"><label>Pending results</label><textarea id="dPendingResults" rows="5">${esc(structuredLines(row.pendingResults))}</textarea></div><div class="field"><label>Return precautions</label><textarea id="dReturnPrecautions" rows="5">${esc(structuredLines(row.returnPrecautions))}</textarea></div></div></details>
+    <details class="audit-raw"><summary>Structured encounter packet — auto-extracted, reviewable</summary><div class="formgrid" style="margin-top:12px"><div class="field"><label>Medications — one per line</label><textarea id="dMedications" rows="5">${esc(medicationLines(row))}</textarea></div><div class="field"><label>Orders — one per line</label><textarea id="dOrders" rows="5">${esc(structuredLines(row.orders))}</textarea></div><div class="field"><label>Referrals — one per line</label><textarea id="dReferrals" rows="5">${esc(structuredLines(row.referrals))}</textarea></div><div class="field"><label>Follow-up</label><textarea id="dFollowUp" rows="5">${esc(structuredLines(row.followUp))}</textarea></div><div class="field"><label>Patient instructions</label><textarea id="dInstructions" rows="5">${esc(structuredLines(row.patientInstructions))}</textarea></div><div class="field"><label>Pending results</label><textarea id="dPendingResults" rows="5">${esc(structuredLines(row.pendingResults))}</textarea></div><div class="field"><label>Return precautions</label><textarea id="dReturnPrecautions" rows="5">${esc(structuredLines(row.returnPrecautions))}</textarea></div></div></details>
     <div class="actions"><button class="btn" id="pasteFreed">Paste source transcript / draft</button><button class="btn primary" id="analyze" ${analyzingId === row.id ? "disabled" : ""}>${analyzingId === row.id ? "Running full clinical audit…" : "Run documentation + coding + clinical audit"}</button><button class="btn" id="savePacket">Update packet</button><button class="btn danger" id="deleteEncounter">Remove encounter</button></div>
     ${renderCorrectionBundle(row)}
     <div class="tabs"><button class="tab ${activeTab === "clinical" ? "on" : ""}" data-tab="clinical">Required Changes${auditSummary.pending ? ` (${auditSummary.pending})` : ""}</button><button class="tab ${activeTab === "audit" ? "on" : ""}" data-tab="audit">Documentation</button><button class="tab ${activeTab === "coding" ? "on" : ""}" data-tab="coding">Coding clarification & opportunities${pendingCoding ? ` (${pendingCoding})` : ""}</button><button class="tab ${activeTab === "actions" ? "on" : ""}" data-tab="actions">Tasks, AVS & drafts${openTasks ? ` (${openTasks})` : ""}</button><button class="tab ${activeTab === "charm" ? "on" : ""}" data-tab="charm">Charm entry</button><button class="tab ${activeTab === "history" ? "on" : ""}" data-tab="history">Audit trail</button></div>
@@ -1051,6 +1074,7 @@ function wireDetail(row) {
       row.clinicalAudit = normalizeClinicalAudit(null);
       reports.delete(row.id);
     }
+    if (!noteBeforeEdit.has(row.id)) noteBeforeEdit.set(row.id, row.note);
     if (row.note !== nextNote && row.providerApproved) {
       row.providerApproved = false;
       row.charmDraftSaved = false;
