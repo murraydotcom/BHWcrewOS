@@ -1,4 +1,5 @@
-import { medicationAuthorizationDocument } from "./medication-prior-auth.mjs";
+import { medicationAuthorizationDocument, startedMedicationCandidates } from "./medication-prior-auth.mjs";
+import { startedPriorAuths } from "./prior-auth-state.mjs";
 import { normalizeEncounterOwner } from "./staff-identity.mjs";
 
 const DOCUMENT_TYPES = new Set(["instructions", "referral", "authorization", "medication_authorization", "letter", "dme", "care_plan", "program", "order"]);
@@ -77,13 +78,42 @@ function mergeById(existing = []) {
   return new Map([].concat(existing || []).map((item) => [item.id, item]));
 }
 
+const PRIOR_AUTH_TYPES = new Set(["medication_authorization", "authorization"]);
+const SERVICE_ACTIONS = new Set(["imaging", "procedure", "equipment", "therapy"]);
+
+// Prior authorization work is created only after a person starts a case. A signed or
+// closed visit keeps the drafts it was signed with and gains none, so starting a case
+// later does not change what the provider signed.
+function priorAuthWork(encounter, taskMap, documentMap) {
+  const locked = Boolean(encounter.providerApproved) || encounter.status === "closed";
+  const begunFor = {
+    medication_authorization: () => startedMedicationCandidates(encounter).length > 0,
+    authorization: () => startedPriorAuths(encounter.medicationEpaCases).some((item) => SERVICE_ACTIONS.has(item.action)),
+  };
+  return (type) => {
+    if (!PRIOR_AUTH_TYPES.has(type)) return { task: true, document: true };
+    const document = documentMap.get(`document:${type}`);
+    const task = taskMap.get(`task:${type}`);
+    const begun = begunFor[type]();
+    const worked = Boolean(document && (document.status !== "draft" || (document.generatedContent && document.content !== document.generatedContent)));
+    return {
+      frozen: locked,
+      document: locked ? Boolean(document) : begun || worked,
+      task: task?.status === "complete" || (locked ? Boolean(task) && begun : begun || worked),
+    };
+  };
+}
+
 export function materializeEncounterWork(encounter = {}, existingTasks = [], existingDocuments = [], now = new Date()) {
-  const outputs = Array.isArray(encounter.outputs) ? encounter.outputs : [];
+  const detected = Array.isArray(encounter.outputs) ? encounter.outputs : [];
   const taskMap = mergeById(existingTasks);
   const documentMap = mergeById(existingDocuments);
-  const documents = outputs.filter((output) => DOCUMENT_TYPES.has(output.type)).map((output) => {
+  const needed = priorAuthWork(encounter, taskMap, documentMap);
+  const outputs = detected.filter((output) => needed(output.type).task || needed(output.type).document);
+  const documents = outputs.filter((output) => DOCUMENT_TYPES.has(output.type) && needed(output.type).document).map((output) => {
     const id = `document:${output.type}`;
     const previous = documentMap.get(id);
+    if (needed(output.type).frozen) return previous;
     const generatedContent = generatedDocumentText(output.type, encounter);
     const wasEdited = Boolean(previous && previous.generatedContent && previous.content !== previous.generatedContent);
     return {
@@ -98,7 +128,7 @@ export function materializeEncounterWork(encounter = {}, existingTasks = [], exi
     };
   });
   const documentIds = new Map(documents.map((document) => [document.type, document.id]));
-  const tasks = outputs.map((output) => {
+  const tasks = outputs.filter((output) => needed(output.type).task).map((output) => {
     const id = `task:${output.type}`;
     const previous = taskMap.get(id);
     return {

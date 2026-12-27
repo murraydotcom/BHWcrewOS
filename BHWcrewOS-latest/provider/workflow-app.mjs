@@ -43,7 +43,23 @@ import {
   structuredLines,
 } from "../engine/structured-encounter.mjs";
 import { visitSafetyStrip } from "../engine/visit-safety-strip.mjs";
-import { buildMedicationAuthorizationReadiness, validateMedicationAuthorizationHandoff } from "../engine/medication-prior-auth.mjs";
+import { validateMedicationAuthorizationHandoff } from "../engine/medication-prior-auth.mjs";
+import { dismissPriorAuth, isPriorAuthDismissed, restorePriorAuth, startPriorAuth, startedPriorAuths, suggestedPriorAuths } from "../engine/prior-auth-state.mjs";
+import {
+  PRIOR_AUTH_KINDS,
+  PRIOR_AUTH_STAGES,
+  SERVICE_NOTE_ID,
+  addProviderQuestion,
+  findActivePriorAuth,
+  insuranceGap,
+  priorAuthEntries,
+  priorAuthKind,
+  priorAuthName,
+  priorAuthTotals,
+  serviceSuggestion,
+  serviceSuggestionCase,
+  startPriorAuthForVisit,
+} from "../engine/prior-auth-cases.mjs";
 import {
   BENEFIT_ADMINISTRATORS,
   COVERAGE_EVIDENCE_STATUSES,
@@ -125,6 +141,10 @@ let cloudClient = null;
 let cloudState = "connecting";
 let cloudSaveTimer;
 let activeTab = "clinical";
+// "queue" shows the visits; "prior-auth" shows the prior authorization section.
+let pageView = globalThis.location?.hash === "#prior-auth" ? "prior-auth" : "queue";
+let paFilter = "open";
+let paSelected = "";
 // Sections a person opened or closed, by visit, so a redraw does not undo it.
 const sectionChoices = new Map();
 let shownDetailId = "";
@@ -497,7 +517,7 @@ function sync(row, { invalidateApproval = true } = {}) {
 // Overdue PA follow-ups plus approvals that expired or expire within a week.
 function paAttention(row, reminders) {
   const renewals = (reminders.get(row.id) || []).filter((item) => ["critical", "overdue"].includes(item.level));
-  return medicationEpaSummary(row.medicationEpaCases || []).overdue + renewals.length;
+  return medicationEpaSummary(startedPriorAuths(row.medicationEpaCases)).overdue + renewals.length;
 }
 
 function filteredRows(reminders = medicationApprovalReminders(rows)) {
@@ -514,13 +534,6 @@ function filteredRows(reminders = medicationApprovalReminders(rows)) {
 
 function renderKpis() {
   const summary = summarizeQueue(rows);
-  const medicationPa = rows.reduce((combined, row) => {
-    const item = medicationEpaSummary(row.medicationEpaCases || []);
-    combined.open += item.open;
-    combined.overdue += item.overdue;
-    return combined;
-  }, { open: 0, overdue: 0 });
-  const renewals = [...medicationApprovalReminders(rows).values()].flat().length;
   const data = [
     [summary.total, "Queue encounters", ""],
     [summary.ready, "Provider review", ""],
@@ -528,8 +541,6 @@ function renderKpis() {
     [summary.dueSoon, "Due within 4h", summary.dueSoon ? "alert" : ""],
     [summary.overdue, "Over 24h", summary.overdue ? "alert" : ""],
     [summary.charmSaved, "Charm drafts saved", ""],
-    [renewals, "PA approvals to renew", renewals ? "alert" : ""],
-    [medicationPa.overdue, `PA follow-ups overdue (${medicationPa.open} open)`, medicationPa.overdue ? "alert" : ""],
   ];
   $("kpis").innerHTML = data.map(([value, label, className]) => `<div class="kpi ${className}"><div class="v">${value}</div><div class="l">${label}</div></div>`).join("");
 }
@@ -539,7 +550,7 @@ function renderQueue() {
   const list = filteredRows(reminders);
   $("queue").innerHTML = list.length ? list.map((row) => {
     const urgency = urgencyFor(row);
-    const medicationPa = medicationEpaSummary(row.medicationEpaCases || []);
+    const medicationPa = medicationEpaSummary(startedPriorAuths(row.medicationEpaCases));
     const renewals = reminders.get(row.id) || [];
     const renewalBadge = renewals.length ? `<span class="badge ${esc(renewals[0].level)}">${esc(renewals[0].medicationName)}: ${esc(renewals[0].label)}${renewals.length > 1 ? ` · ${renewals.length - 1} more` : ""}</span>` : "";
     return `<div class="enc ${row.id === selected ? "on" : ""}" data-id="${esc(row.id)}"><div><div class="enc-title">${esc(row.id)} · ${esc(row.provider)}</div><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.visitType)} · ${esc(row.payer)} · ${ago(urgency.hours)} since visit</div><div class="status">${esc(STATUS_LABELS[row.status])} · Owner: ${esc(row.owner)}${row.note ? '<span class="session-flag">note loaded</span>' : ""}</div></div><div class="queue-badges"><span class="badge ${urgency.level}">${esc(urgency.label)}</span>${medicationPa.total ? `<span class="badge ${medicationPa.overdue ? "overdue" : medicationPa.open ? "ontrack" : "complete"}">PA ${medicationPa.complete}/${medicationPa.total}${medicationPa.overdue ? ` · ${medicationPa.overdue} overdue` : ""}</span>` : ""}${renewalBadge}</div></div>`;
@@ -803,13 +814,38 @@ function renderEpaQuestion(question, kind) {
   </div>`;
 }
 
-function renderMedicationEpaWorkbench(row) {
-  const cases = row.medicationEpaCases || [];
-  if (!cases.length) return "";
-  const summary = medicationEpaSummary(cases);
-  return `<section class="epa-workbench"><div class="output-head"><div><h4>Medication prior-authorization workbench</h4><p>Prepare the clinical answers once, hand them to staff, and track the external PA through a decision.</p></div><span class="badge ${summary.overdue ? "warning" : summary.open ? "ontrack" : "complete"}">${summary.open} open${summary.overdue ? ` · ${summary.overdue} overdue` : ""}</span></div>
-    <div class="notice"><b>This is the BHW preparation and tracking record—not a live benefit response.</b> Staff must confirm current coverage in an authorized payer/PBM, pharmacy, Surescripts, CoverMyMeds, or Charm workflow before marking PA required or not required. Dated formularies can help prepare a case but do not confirm the patient's current benefit.</div>
-    ${cases.map((caseItem) => {
+const PRIOR_AUTH_REASONS = { new: "New medicine", restarted: "Restarted medicine", switched: "Switched medicine", coverage_issue: "Coverage problem in the note", requested: "Medicine" };
+const paLabel = (item) => (priorAuthKind(item) === "medication" ? PRIOR_AUTH_REASONS[item.action] || "Medicine" : PRIOR_AUTH_KINDS[item.action]);
+const planText = (item) => [item.coverageProfile?.payer, item.coverageProfile?.planName].map((value) => String(value || "").trim())
+  .filter((value, index, all) => value && !/^unknown payer$/i.test(value) && all.indexOf(value) === index).join(" · ");
+
+function renderPriorAuthSuggestion(row, item) {
+  const gap = insuranceGap(item);
+  const active = item.id === SERVICE_NOTE_ID ? null : findActivePriorAuth(rows, { bhwPatientId: row.bhwPatientId, kind: priorAuthKind(item), name: priorAuthName(item) });
+  const resource = PAYER_CATALOG.find((entry) => entry.id === item.coverageProfile?.payerProfileId);
+  const link = resource?.formularyUrl && item.id !== SERVICE_NOTE_ID ? ` <a href="${esc(resource.formularyUrl)}" target="_blank" rel="noopener">Open the plan's drug list ↗</a>` : "";
+  return `<div class="pa-suggestion" data-pa-case-id="${esc(item.id)}"><div><b>${esc(priorAuthName(item))}</b> <span class="badge quiet">${esc(item.id === SERVICE_NOTE_ID ? "Coverage wording in the note" : paLabel(item))}</span>
+    <p><b>Note:</b> ${esc(item.sourceText)}</p>
+    <p><b>Insurance:</b> ${esc(planText(item) || "Not on this visit")}${gap ? ` <span class="pa-gap">${esc(gap)}</span>` : ""}${link}</p></div>
+    <div class="pa-suggestion-actions">${active
+    ? `<span class="privacy">Already ${active.stage === "approved" ? "approved" : "started"} on ${esc(active.encounterId)}.</span><button class="btn pa-open" data-pa-key="${esc(active.key)}">Open it</button>`
+    : `<button class="btn primary pa-start">Start prior authorization</button>`}<button class="btn pa-dismiss">Not needed</button></div></div>`;
+}
+
+function renderPriorAuths(row) {
+  const service = serviceSuggestion(row);
+  const suggestions = [...suggestedPriorAuths(row.medicationEpaCases).filter((item) => item.id !== SERVICE_NOTE_ID), ...(service ? [serviceSuggestionCase(row, service.sentence)] : [])];
+  const dismissed = [].concat(row.medicationEpaCases || []).filter(isPriorAuthDismissed);
+  const started = startedPriorAuths(row.medicationEpaCases);
+  const summary = medicationEpaSummary(started);
+  return `<section class="epa-workbench"><div class="output-head"><div><h4>Prior authorizations</h4><p>${started.length ? "Started cases are also in the Prior authorizations section." : "None started for this visit."}</p></div>${started.length ? `<span class="badge ${summary.overdue ? "warning" : summary.open ? "ontrack" : "complete"}">${summary.open} open${summary.overdue ? ` · ${summary.overdue} overdue` : ""}</span>` : ""}</div>
+    ${suggestions.length ? `<div class="pa-suggestions"><p class="privacy">Going by the note, these may need one. Nothing is counted until someone starts it. CrewHQ can't see the plan's answer, so check the plan first.</p>${suggestions.map((item) => renderPriorAuthSuggestion(row, item)).join("")}</div>` : ""}
+    ${started.map((item) => renderPriorAuthForm(row, item)).join("")}
+    ${dismissed.length ? `<details class="pa-dismissed"><summary>Marked not needed (${dismissed.length})</summary>${dismissed.map((item) => `<div class="pa-dismissed-row" data-pa-case-id="${esc(item.id)}"><span>${esc(priorAuthName(item))} · ${esc(item.events.at(-1)?.text || "")}</span><button class="btn pa-restore">Show again</button></div>`).join("")}</details>` : ""}
+    <div class="actions"><button class="btn pa-manual">Start another prior authorization</button></div></section>`;
+}
+
+function renderPriorAuthForm(row, caseItem) {
       const profile = caseItem.coverageProfile || {};
       const evidence = caseItem.coverageEvidence || {};
       const review = caseItem.providerReview || {};
@@ -821,26 +857,28 @@ function renderMedicationEpaWorkbench(row) {
       const questions = providerQuestionSummary(caseItem);
       const events = [].concat(caseItem.events || []).slice().reverse();
       const payerResource = PAYER_CATALOG.find((item) => item.id === profile.payerProfileId) || PAYER_CATALOG[0];
-      return `<article class="epa-case urgency-${esc(caseLevel)}" data-epa-case-id="${esc(caseItem.id)}">
-        <div class="output-head"><div><span class="code-chip">${esc(caseItem.action || "medication")}</span> <b>${esc(caseItem.medicationName)}</b><p>${esc(caseItem.sourceText)}</p></div><div class="epa-badges"><span class="badge ${urgency.level === "complete" ? "complete" : urgency.overdue ? "warning" : "ontrack"}">${esc(urgency.label)}${urgency.dueAt ? ` · ${esc(shortDate(urgency.dueAt))}` : ""}</span>${expiry.label ? `<span class="badge ${esc(expiry.level)}">${esc(expiry.label)}${submission.expirationAt ? ` · ${esc(shortDate(submission.expirationAt))}` : ""}</span>` : ""}<span class="badge ${questions.missing ? "warning" : "complete"}">${questions.complete}/${questions.total} answers</span></div></div>
+      const isDrug = priorAuthKind(caseItem) === "medication";
+      return `<article class="epa-case urgency-${esc(caseLevel)}" data-epa-case-id="${esc(caseItem.id)}" data-encounter-id="${esc(row.id)}">
+        <div class="output-head"><div><span class="code-chip">${esc(paLabel(caseItem))}</span> <b>${esc(priorAuthName(caseItem))}</b><p>${esc(caseItem.sourceText)}</p></div><div class="epa-badges"><span class="badge ${urgency.level === "complete" ? "complete" : urgency.overdue ? "warning" : "ontrack"}">${esc(urgency.label)}${urgency.dueAt ? ` · ${esc(shortDate(urgency.dueAt))}` : ""}</span>${expiry.label ? `<span class="badge ${esc(expiry.level)}">${esc(expiry.label)}${submission.expirationAt ? ` · ${esc(shortDate(submission.expirationAt))}` : ""}</span>` : ""}<span class="badge ${questions.missing ? "warning" : "complete"}">${questions.complete}/${questions.total} answers</span></div></div>
 
-        <details open><summary>Payer and prescription benefit identity</summary><div class="epa-grid">
+        <details open><summary>${isDrug ? "Payer and prescription benefit identity" : "Insurance"}</summary><div class="epa-grid">
           <div class="field"><label>Payer / line of business</label><select data-epa-field="payerProfileId">${optionList(PAYER_CATALOG, profile.payerProfileId)}</select></div>
           <div class="field"><label>Payer name on card</label><input data-epa-field="payer" value="${esc(profile.payer)}" placeholder="Exact name from card or eligibility"></div>
           <div class="field"><label>Plan name</label><input data-epa-field="planName" value="${esc(profile.planName)}"></div>
           <div class="field"><label>Member ID</label><input data-epa-field="memberId" value="${esc(profile.memberId)}"></div>
-          <div class="field"><label>BIN</label><input data-epa-field="bin" value="${esc(profile.bin)}"></div>
-          <div class="field"><label>PCN</label><input data-epa-field="pcn" value="${esc(profile.pcn)}"></div>
-          <div class="field"><label>Rx group</label><input data-epa-field="rxGroup" value="${esc(profile.rxGroup)}"></div>
+          ${isDrug ? `<div class="field"><label>BIN</label><input data-epa-field="bin" value="${esc(profile.bin)}"></div>` : ""}
+          ${isDrug ? `<div class="field"><label>PCN</label><input data-epa-field="pcn" value="${esc(profile.pcn)}"></div>` : ""}
+          ${isDrug ? `<div class="field"><label>Rx group</label><input data-epa-field="rxGroup" value="${esc(profile.rxGroup)}"></div>` : ""}
           <div class="field"><label>Medical group number</label><input data-epa-field="groupNumber" value="${esc(profile.groupNumber)}"></div>
-          <div class="field"><label>PBM / benefit administrator</label><select data-epa-field="benefitAdministratorId">${optionList(BENEFIT_ADMINISTRATORS, profile.benefitAdministratorId)}</select></div>
-          <div class="field"><label>PBM name</label><input data-epa-field="pbm" value="${esc(profile.pbm)}" placeholder="CarelonRx or other administrator"></div>
+          ${isDrug ? `<div class="field"><label>PBM / benefit administrator</label><select data-epa-field="benefitAdministratorId">${optionList(BENEFIT_ADMINISTRATORS, profile.benefitAdministratorId)}</select></div>` : ""}
+          ${isDrug ? `<div class="field"><label>PBM name</label><input data-epa-field="pbm" value="${esc(profile.pbm)}" placeholder="CarelonRx or other administrator"></div>` : ""}
           <div class="field"><label>Medicare contract ID</label><input data-epa-field="medicareContractId" value="${esc(profile.medicareContractId)}" placeholder="H####"></div>
           <div class="field"><label>Medicare PBP ID</label><input data-epa-field="medicarePbpId" value="${esc(profile.medicarePbpId)}"></div>
-          <div class="field epa-span"><label>Matched formulary resource</label>${payerResource.formularyUrl ? `<a class="btn" href="${esc(payerResource.formularyUrl)}" target="_blank" rel="noopener">Open ${esc(payerResource.label)} formulary / drug lookup ↗</a>` : '<span class="privacy">Select the exact payer and line of business to open its official drug-list resource.</span>'}</div>
+          ${isDrug ? `<div class="field epa-span"><label>Matched formulary resource</label>${payerResource.formularyUrl ? `<a class="btn" href="${esc(payerResource.formularyUrl)}" target="_blank" rel="noopener">Open ${esc(payerResource.label)} formulary / drug lookup ↗</a>` : '<span class="privacy">Select the exact payer and line of business to open its official drug-list resource.</span>'}</div>` : ""}
         </div></details>
 
-        <details open><summary>Provider clinical answers</summary><p class="privacy">Questions are anticipated from the documented medication and diagnosis context. They are not represented as the payer's exact questionnaire.</p>${caseItem.questions.map((question) => renderEpaQuestion(question, "common")).join("")}</details>
+        <details open><summary>Provider clinical answers</summary><p class="privacy">Questions are anticipated from the documented medication and diagnosis context. They are not represented as the payer's exact questionnaire.</p>${caseItem.questions.map((question) => renderEpaQuestion(question, "common")).join("")}
+          <div class="pa-ask"><input class="pa-ask-text" aria-label="Question for the provider" placeholder="Something the note doesn't say? Ask the provider here."><button class="btn pa-ask-add">Add question</button></div></details>
 
         <details><summary>Exact payer questions</summary><div class="epa-grid">
           <div class="field"><label>Question source / key</label><input data-epa-field="questionnaireSource" value="${esc(questionnaire.source)}" placeholder="Portal, key ID, fax, or call reference"></div>
@@ -876,23 +914,305 @@ function renderMedicationEpaWorkbench(row) {
           <div class="field epa-span"><label>Decision reason / next step</label><textarea data-epa-field="decisionReason" rows="3">${esc(submission.decisionReason)}</textarea></div>
           <div class="field epa-span"><label>Staff notes</label><textarea data-epa-field="submissionNotes" rows="3">${esc(submission.notes)}</textarea></div>
         </div></details>
-        <div class="actions"><button class="btn primary epa-case-save" data-epa-case-id="${esc(caseItem.id)}">Save PA workbench</button></div>
+        <div class="actions"><button class="btn primary epa-case-save">Save prior authorization</button></div>
         ${events.length ? `<details><summary>PA activity history</summary><div class="audit">${events.map((event) => `<div class="audit-row"><b>${esc(event.text)}</b><div>${new Date(event.at).toLocaleString()}</div></div>`).join("")}</div></details>` : ""}
       </article>`;
-    }).join("")}</section>`;
+}
+
+// Prior authorizations: the same form is used on the chart and in the section.
+function priorAuthFromForm(card, caseItem) {
+  const value = (name) => card.querySelector(`[data-epa-field="${name}"]`)?.value || "";
+  const shown = (fields) => Object.fromEntries(Object.entries(fields).filter(([name]) => card.querySelector(`[data-epa-field="${name}"]`)));
+  const checked = (name) => Boolean(card.querySelector(`[data-epa-field="${name}"]`)?.checked);
+  const profileEntry = PAYER_CATALOG.find((item) => item.id === value("payerProfileId")) || PAYER_CATALOG[0];
+  const questionPatch = (question, kind) => {
+    const questionCard = [...card.querySelectorAll(`.epa-question[data-question-kind="${kind}"]`)].find((element) => element.dataset.questionId === question.id);
+    if (!questionCard) return question;
+    return {
+      ...question,
+      answer: questionCard.querySelector(".epa-question-answer")?.value || "",
+      disposition: questionCard.querySelector(".epa-question-disposition")?.value || "unanswered",
+      source: question.source === "staff_question" ? "staff_question" : kind === "common" ? "provider" : question.source === "encounter_suggestion" ? "provider" : question.source,
+    };
+  };
+  return {
+    status: value("status"),
+    coverageProfile: {
+      payerProfileId: profileEntry.id,
+      payerFamily: profileEntry.family,
+      lineOfBusiness: profileEntry.lineOfBusiness,
+      ...shown({
+        payer: value("payer"),
+        planName: value("planName"),
+        memberId: value("memberId"),
+        bin: value("bin"),
+        pcn: value("pcn"),
+        rxGroup: value("rxGroup"),
+        groupNumber: value("groupNumber"),
+        benefitAdministratorId: value("benefitAdministratorId"),
+        pbm: value("pbm"),
+        medicareContractId: value("medicareContractId"),
+        medicarePbpId: value("medicarePbpId"),
+      }),
+    },
+    questions: caseItem.questions.map((question) => questionPatch(question, "common")),
+    payerQuestionnaire: {
+      source: value("questionnaireSource"),
+      receivedAt: value("questionnaireReceivedAt"),
+      rawText: value("questionnaireRawText"),
+      questions: [].concat(caseItem.payerQuestionnaire?.questions || []).map((question) => questionPatch(question, "payer")),
+    },
+    providerReview: {
+      attested: checked("attested"),
+      attestedBy: value("attestedBy"),
+      attestedAt: caseItem.providerReview?.attestedAt,
+    },
+    coverageEvidence: {
+      status: value("evidenceStatus"),
+      sourceType: value("evidenceSourceType"),
+      sourceLabel: value("evidenceSourceLabel"),
+      sourceUrl: value("evidenceSourceUrl"),
+      checkedAt: value("evidenceCheckedAt"),
+      effectiveDate: value("evidenceEffectiveDate"),
+      verifiedBy: value("evidenceVerifiedBy"),
+      notes: value("evidenceNotes"),
+    },
+    submission: {
+      method: value("submissionMethod"),
+      reference: value("submissionReference"),
+      submittedAt: value("submittedAt"),
+      followUpAt: value("followUpAt"),
+      decisionAt: value("decisionAt"),
+      expirationAt: value("expirationAt"),
+      decisionReason: value("decisionReason"),
+      notes: value("submissionNotes"),
+    },
+    nextActionAt: value("nextActionAt"),
+  };
+}
+
+// A closed or signed visit stays as it was signed; only its case list changes.
+const visitLocked = (row) => Boolean(row.providerApproved) || row.status === WORKFLOW_STATUS.CLOSED;
+
+function savePriorAuth(card, row, caseItem) {
+  const result = updateMedicationEpaCase(caseItem, priorAuthFromForm(card, caseItem));
+  if (!result.ok) {
+    showToast(result.reasons.join(" "), 9000);
+    return;
+  }
+  row.medicationEpaCases = row.medicationEpaCases.map((item) => item.id === caseItem.id ? result.caseItem : item);
+  const locked = visitLocked(row);
+  if (!locked) row.coverage = { ...(row.coverage || {}), ...result.caseItem.coverageProfile };
+  const drugCases = startedPriorAuths(row.medicationEpaCases).filter((item) => priorAuthKind(item) === "medication");
+  const allComplete = drugCases.length > 0 && drugCases.every(isMedicationEpaCaseComplete);
+  if (!locked) row.tasks.filter((task) => task.type === "medication_authorization").forEach((task) => {
+    task.status = allComplete ? "complete" : "open";
+    task.completedAt = allComplete ? new Date().toISOString() : "";
+  });
+  if (allComplete && !locked) row.documents.filter((document) => document.type === "medication_authorization").forEach((document) => {
+    document.status = "complete";
+    document.updatedAt = new Date().toISOString();
+  });
+  log(row, `${priorAuthName(result.caseItem)} prior authorization saved as ${EPA_CASE_STATUSES[result.caseItem.status]}`);
+  persist();
+  render();
+  showToast(result.caseItem.status === "ready_for_staff" ? "Provider answers are ready for the MA/front desk benefit check."
+    : medicationApprovalExpiry(result.caseItem).state === "date_needed" ? "Saved as approved. Add the expiration date so the queue can remind staff to renew it."
+      : "Prior authorization saved.");
+}
+
+function changePriorAuths(row, cases, note, toast) {
+  row.medicationEpaCases = cases;
+  if (!visitLocked(row)) refreshEncounterIntelligence(row);
+  log(row, note);
+  persist();
+  render();
+  showToast(toast);
+}
+
+function openPriorAuth(key) {
+  paSelected = key;
+  paFilter = "all";
+  setPageView("prior-auth");
+}
+
+function wirePriorAuths(root, row) {
+  const each = (selector, action) => root.querySelectorAll(selector).forEach((button) => { button.onclick = () => action(button); });
+  const caseOf = (button) => row.medicationEpaCases.find((item) => item.id === button.closest("[data-pa-case-id], [data-epa-case-id]")?.dataset[button.closest("[data-pa-case-id]") ? "paCaseId" : "epaCaseId"]);
+  const replace = (current, next) => row.medicationEpaCases.map((item) => (item === current ? next : item));
+  each(".epa-case-save", (button) => {
+    const card = button.closest(".epa-case");
+    const item = caseOf(button);
+    if (card && item) savePriorAuth(card, row, item);
+  });
+  each(".pa-start", (button) => {
+    const item = caseOf(button);
+    if (!item || item.id === SERVICE_NOTE_ID) { openPriorAuthStart(row, "imaging"); return; }
+    changePriorAuths(row, replace(item, startPriorAuth(item, currentOwnerIdentity)), `${priorAuthName(item)} prior authorization started by ${currentOwnerIdentity}`, `${priorAuthName(item)} is now in Prior authorizations.`);
+  });
+  each(".pa-dismiss", (button) => {
+    const item = caseOf(button) || serviceSuggestionCase(row, serviceSuggestion(row)?.sentence);
+    const next = dismissPriorAuth(item, currentOwnerIdentity);
+    const others = row.medicationEpaCases.filter((entry) => entry.id !== item.id);
+    changePriorAuths(row, row.medicationEpaCases.includes(item) ? replace(item, next) : [...others, next], `${priorAuthName(item)}: prior authorization marked not needed by ${currentOwnerIdentity}`, "Marked not needed. It comes back if the medicine changes.");
+  });
+  each(".pa-restore", (button) => {
+    const item = caseOf(button);
+    if (item) changePriorAuths(row, replace(item, restorePriorAuth(item, currentOwnerIdentity)), `${priorAuthName(item)}: prior authorization suggestion shown again`, "The suggestion is back.");
+  });
+  each(".pa-open", (button) => openPriorAuth(button.dataset.paKey));
+  each(".pa-manual", () => openPriorAuthStart(row));
+  each(".pa-ask-add", (button) => {
+    const item = caseOf(button);
+    const text = button.closest(".pa-ask")?.querySelector(".pa-ask-text")?.value.trim();
+    if (!item || !text) { showToast("Type the question first."); return; }
+    // Keep what is typed in the form; the stage changes only with Save.
+    const typed = updateMedicationEpaCase(item, { ...priorAuthFromForm(button.closest(".epa-case"), item), status: item.status });
+    if (!typed.ok) { showToast(typed.reasons.join(" "), 9000); return; }
+    changePriorAuths(row, replace(item, addProviderQuestion(typed.caseItem, text, currentOwnerIdentity)), `Prior authorization question added for the provider: ${priorAuthName(item)}`, "The question is on this case for the provider.");
+  });
+}
+
+const visitDate = (row) => (Number.isFinite(new Date(row.completedAt).getTime()) ? shortDate(row.completedAt) : "No date");
+
+// The section lists the cases people started, for every patient in the queue.
+const PA_FILTERS = {
+  open: ["Open", (entry) => !["approved", "finished"].includes(entry.stage)],
+  overdue: ["Overdue", (entry) => entry.urgency.overdue],
+  provider: ["Needs provider answers", (entry) => entry.stage === "provider"],
+  staff: ["With staff", (entry) => entry.stage === "staff"],
+  payer: ["Waiting on the payer", (entry) => entry.stage === "payer"],
+  renewals: ["Approvals to renew", (entry) => Boolean(entry.renewal)],
+  all: ["All started", () => true],
+};
+
+function renderPriorAuthBanner(entries) {
+  const totals = priorAuthTotals(entries);
+  const parts = [
+    totals.overdue ? `${totals.overdue} overdue` : "",
+    totals.provider ? `${totals.provider} ${totals.provider === 1 ? "needs" : "need"} provider answers` : "",
+    totals.staff ? `${totals.staff} with staff` : "",
+    totals.payer ? `${totals.payer} waiting on the payer` : "",
+    totals.renewals ? `${totals.renewals} to renew` : "",
+  ].filter(Boolean);
+  // Nothing shows until someone has started a case that still needs work.
+  $("paQueueBanner").innerHTML = totals.open || totals.renewals
+    ? `<div class="pa-banner ${totals.overdue ? "overdue" : ""}"><span><b>${totals.open} prior authorization${totals.open === 1 ? "" : "s"} open</b>${parts.length ? ` · ${esc(parts.join(" · "))}` : ""}</span><button class="btn" id="paBannerOpen">Open the list</button></div>`
+    : "";
+  if ($("paBannerOpen")) $("paBannerOpen").onclick = () => setPageView("prior-auth");
+}
+
+function renderPriorAuthList(entries = priorAuthEntries(rows)) {
+  const totals = { ...priorAuthTotals(entries), all: entries.length };
+  $("viewPriorAuth").textContent = `Prior authorizations${totals.open ? ` (${totals.open})` : ""}`;
+  renderPriorAuthBanner(entries);
+  $("paTiles").innerHTML = Object.entries(PA_FILTERS).map(([id, [label]]) => `<button class="kpi pa-tile ${paFilter === id ? "on" : ""} ${id === "overdue" && totals.overdue ? "alert" : ""}" data-pa-filter="${id}" aria-pressed="${paFilter === id}"><span class="v">${totals[id]}</span><span class="l">${esc(label)}</span></button>`).join("");
+  const shown = entries.filter(PA_FILTERS[paFilter][1]);
+  $("paList").innerHTML = shown.length ? shown.map((entry) => {
+    const badge = entry.renewal ? [entry.renewal.level, entry.renewal.label]
+      : ["approved", "finished"].includes(entry.stage) ? ["complete", EPA_CASE_STATUSES[entry.caseItem.status]]
+        : [entry.urgency.level, entry.urgency.overdue ? `Overdue since ${shortDate(entry.urgency.dueAt)}` : entry.urgency.dueAt ? `Follow up ${shortDate(entry.urgency.dueAt)}` : "Add a follow-up date"];
+    return `<button class="enc pa-row ${entry.key === paSelected ? "on" : ""}" data-pa-key="${esc(entry.key)}"><span><span class="enc-title">${esc(entry.bhwPatientId || "No patient ID")} · ${esc(priorAuthName(entry.caseItem))}</span><span class="enc-meta">${esc(planText(entry.caseItem) || "Insurance missing")} · visit ${esc(entry.encounterId)}${entry.visitClosed ? ", closed" : ""}</span><span class="status">${esc(PRIOR_AUTH_STAGES[entry.stage])}${entry.stage === "provider" && entry.questions ? `: ${entry.questions} question${entry.questions === 1 ? "" : "s"}` : ""}${entry.started ? ` · Started by ${esc(entry.started.by)}, ${esc(shortDate(entry.started.at))}` : ""}</span></span><span class="badge ${esc(badge[0])}">${esc(badge[1])}</span></button>`;
+  }).join("") : `<div class="empty">${entries.length ? "Nothing in this group." : "No prior authorizations have been started yet."}</div>`;
+  document.querySelectorAll("[data-pa-filter]").forEach((button) => { button.onclick = () => { paFilter = button.dataset.paFilter; renderPriorAuthList(); }; });
+  document.querySelectorAll(".pa-row").forEach((button) => { button.onclick = () => { paSelected = button.dataset.paKey; renderPriorAuthList(); renderPriorAuthDetail(); }; });
+}
+
+function renderPriorAuthDetail() {
+  const [encounterId, ...rest] = paSelected.split("|");
+  const row = rows.find((item) => item.id === encounterId);
+  const caseItem = startedPriorAuths(row?.medicationEpaCases).find((item) => item.id === rest.join("|"));
+  if (!row || !caseItem) {
+    $("paDetail").innerHTML = '<div class="empty">Pick a prior authorization to see its answers, dates and decision.</div>';
+    return;
+  }
+  const closed = row.status === WORKFLOW_STATUS.CLOSED;
+  $("paDetail").innerHTML = `<div class="card-head"><div><h3>${esc(row.bhwPatientId || "No patient ID")} · ${esc(priorAuthName(caseItem))}</h3><div class="enc-meta">${esc(row.id)} · ${esc(visitDate(row))} · ${esc(row.provider)}</div></div><button class="btn" id="paOpenVisit">Open the visit</button></div>
+    <div class="detail-body">${visitLocked(row) ? `<div class="notice"><b>This visit is ${closed ? "closed" : "signed off"} and stays that way.</b> Saving here doesn't change its note, codes, status or sign-off.</div>` : ""}<div class="detail-rail pa-form">${renderPriorAuthForm(row, caseItem)}</div></div>`;
+  wirePriorAuths($("paDetail"), row);
+  $("paOpenVisit").onclick = () => {
+    if (structuringId || analyzingId) { showToast("Wait for this encounter's processing to finish before switching visits."); return; }
+    selected = row.id;
+    activeTab = "actions";
+    filter = closed ? "all" : filter;
+    setPageView("queue");
+  };
+}
+
+function showPageView() {
+  const list = pageView === "prior-auth";
+  $("queueView").hidden = list;
+  $("paView").hidden = !list;
+  [["viewQueue", !list], ["viewPriorAuth", list]].forEach(([id, on]) => {
+    $(id).className = `view-tab ${on ? "on" : ""}`;
+    $(id).setAttribute("aria-pressed", String(on));
+  });
+}
+
+function setPageView(view) {
+  pageView = view;
+  const hash = view === "prior-auth" ? "#prior-auth" : "#queue";
+  if (globalThis.location && globalThis.location.hash !== hash) globalThis.history?.replaceState(null, "", hash);
+  render();
+}
+
+function visitsFor(patientId) {
+  return rows.filter((row) => row.bhwPatientId === patientId).sort((left, right) => String(right.completedAt).localeCompare(String(left.completedAt)));
+}
+
+function renderPriorAuthVisits(chosen = "") {
+  const patientId = $("paPatient").value.trim().toUpperCase();
+  const visits = visitsFor(patientId);
+  $("paVisit").innerHTML = visits.length
+    ? visits.map((row) => `<option value="${esc(row.id)}" ${row.id === chosen ? "selected" : ""}>${esc(visitDate(row))} · ${esc(row.visitType)}${row.status === WORKFLOW_STATUS.CLOSED ? " · closed" : ""}</option>`).join("")
+    : `<option value="">${patientId ? "No visit in CrewHQ" : "Pick a patient first"}</option>`;
+  $("paStartNote").textContent = patientId && !visits.length
+    ? "This patient has no visit in CrewHQ yet, and a prior authorization is saved with a visit. Add the visit first."
+    : "";
+  if (visits.length) renderPriorAuthPreview(chosen || visits[0].id);
+}
+
+function renderPriorAuthPreview(id) {
+  const row = rows.find((item) => item.id === id);
+  if (!row) return;
+  const sample = serviceSuggestionCase(row);
+  $("paStartNote").textContent = [`Insurance: ${planText(sample) || "missing"}.`, insuranceGap(sample), `Diagnoses: ${row.diagnoses.join(", ") || "none coded yet"}.`].filter(Boolean).join(" ");
+}
+
+function openPriorAuthStart(row = null, kind = "medication") {
+  setPageView("prior-auth");
+  $("paStartBox").open = true;
+  $("paKind").value = kind;
+  $("paPatient").value = row?.bhwPatientId || "";
+  $("paName").value = "";
+  $("paReason").value = "";
+  renderPriorAuthVisits(row?.id);
+  $(row ? "paName" : "paPatient").focus();
+}
+
+function createPriorAuth() {
+  const row = rows.find((item) => item.id === $("paVisit").value && item.bhwPatientId === $("paPatient").value.trim().toUpperCase());
+  if (!row) { showToast("Pick the patient and the visit this is for."); return; }
+  const request = { kind: $("paKind").value, name: $("paName").value.trim(), reason: $("paReason").value.trim() };
+  const active = findActivePriorAuth(rows, { bhwPatientId: row.bhwPatientId, ...request });
+  if (active) {
+    openPriorAuth(active.key);
+    showToast(`This patient already has one ${active.stage === "approved" ? "approved" : "open"} for ${priorAuthName(active.caseItem)}, so a second wasn't made.`, 9000);
+    return;
+  }
+  const result = startPriorAuthForVisit(row, request, currentOwnerIdentity);
+  if (!result.ok) { showToast(result.reason); return; }
+  paSelected = `${row.id}|${result.caseItem.id}`;
+  paFilter = "open";
+  $("paStartBox").open = false;
+  changePriorAuths(row, result.cases, `${priorAuthName(result.caseItem)} prior authorization started by ${currentOwnerIdentity}`, `${priorAuthName(result.caseItem)} was started.`);
 }
 
 function renderOutputs(row) {
   const tasks = row.tasks || [];
   const documents = row.documents || [];
   const completed = tasks.filter((task) => task.status === "complete").length;
-  const medicationPa = buildMedicationAuthorizationReadiness(row);
-  const medicationAnswered = medicationPa.candidates.reduce((sum, item) => sum + item.documented, 0);
-  const medicationTotal = medicationPa.candidates.reduce((sum, item) => sum + item.total, 0);
-  const medicationNotice = medicationPa.candidates.length
-    ? `<div class="notice"><b>Medication PA readiness: ${medicationAnswered}/${medicationTotal} common clinical answers found for ${medicationPa.candidates.length} new, switched, or coverage-flagged medication request${medicationPa.candidates.length === 1 ? "" : "s"}.</b> A switch to a different drug opens a case; continuations and changes to the dose, timing, or form of the same drug do not. The prescriber should complete or mark the remaining items not applicable, review the packet, and then use <b>Ready for MA/front desk</b>. Staff verify the patient-specific formulary/benefit using the payer matched from coverage.</div>`
-    : "";
-  return `${medicationNotice}${renderMedicationEpaWorkbench(row)}<div class="notice"><b>${tasks.length - completed} open task${tasks.length - completed === 1 ? "" : "s"}; ${documents.length} generated draft${documents.length === 1 ? "" : "s"}.</b> Drafts live in this encounter packet and synchronize to the protected queue. Edit them here, download when needed, and mark the work complete.</div><h4>Completion tasks</h4>${tasks.length ? tasks.map((task) => `<label class="task ${task.status === "complete" ? "done" : ""}"><input type="checkbox" class="task-toggle" data-task-id="${esc(task.id)}" ${task.status === "complete" ? "checked" : ""}><span><b>${esc(task.title)}</b><small>${esc(task.reason)} · Owner: ${esc(task.owner)} · Suggested role: ${esc(task.recommendedRole)} · Due ${new Date(task.dueAt).toLocaleString()}</small></span></label>`).join("") : '<p class="privacy">Paste or update the note to generate work tasks.</p>'}<h4>Generated documents and forms</h4>${documents.length ? documents.map((document) => `<div class="document-card"><div class="output-head"><div><b>${esc(document.title)}</b><p>${esc(document.reason)}</p></div><span class="badge ${document.status === "complete" ? "complete" : "warning"}">${esc(document.status)}</span></div><textarea class="document-content" data-document-id="${esc(document.id)}" rows="12">${esc(document.content)}</textarea><div class="actions"><button class="btn document-save" data-document-id="${esc(document.id)}">Save draft</button><button class="btn document-ready" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>${document.type === "medication_authorization" ? "Ready for MA/front desk" : "Mark ready"}</button><button class="btn primary document-complete" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>Complete</button><button class="btn document-download" data-document-id="${esc(document.id)}">Download .txt</button></div></div>`).join("") : '<p class="privacy">No generated document is required from the language detected in this note.</p>'}`;
+  return `${renderPriorAuths(row)}<div class="notice"><b>${tasks.length - completed} open task${tasks.length - completed === 1 ? "" : "s"}; ${documents.length} generated draft${documents.length === 1 ? "" : "s"}.</b> Drafts live in this encounter packet and synchronize to the protected queue. Edit them here, download when needed, and mark the work complete.</div><h4>Completion tasks</h4>${tasks.length ? tasks.map((task) => `<label class="task ${task.status === "complete" ? "done" : ""}"><input type="checkbox" class="task-toggle" data-task-id="${esc(task.id)}" ${task.status === "complete" ? "checked" : ""}><span><b>${esc(task.title)}</b><small>${esc(task.reason)} · Owner: ${esc(task.owner)} · Suggested role: ${esc(task.recommendedRole)} · Due ${new Date(task.dueAt).toLocaleString()}</small></span></label>`).join("") : '<p class="privacy">Paste or update the note to generate work tasks.</p>'}<h4>Generated documents and forms</h4>${documents.length ? documents.map((document) => `<div class="document-card"><div class="output-head"><div><b>${esc(document.title)}</b><p>${esc(document.reason)}</p></div><span class="badge ${document.status === "complete" ? "complete" : "warning"}">${esc(document.status)}</span></div><textarea class="document-content" data-document-id="${esc(document.id)}" rows="12">${esc(document.content)}</textarea><div class="actions"><button class="btn document-save" data-document-id="${esc(document.id)}">Save draft</button><button class="btn document-ready" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>${document.type === "medication_authorization" ? "Ready for MA/front desk" : "Mark ready"}</button><button class="btn primary document-complete" data-document-id="${esc(document.id)}" ${document.status === "complete" ? "disabled" : ""}>Complete</button><button class="btn document-download" data-document-id="${esc(document.id)}">Download .txt</button></div></div>`).join("") : '<p class="privacy">No generated document is required from the language detected in this note.</p>'}`;
 }
 
 function charmEntryGate(row) {
@@ -1398,106 +1718,14 @@ function wireDetail(row) {
     };
   });
 
-  document.querySelectorAll(".epa-case-save").forEach((button) => {
-    button.onclick = () => {
-      const card = button.closest(".epa-case");
-      const caseItem = row.medicationEpaCases?.find((item) => item.id === button.dataset.epaCaseId);
-      if (!card || !caseItem) return;
-      const value = (name) => card.querySelector(`[data-epa-field="${name}"]`)?.value || "";
-      const checked = (name) => Boolean(card.querySelector(`[data-epa-field="${name}"]`)?.checked);
-      const profileEntry = PAYER_CATALOG.find((item) => item.id === value("payerProfileId")) || PAYER_CATALOG[0];
-      const questionPatch = (question, kind) => {
-        const questionCard = [...card.querySelectorAll(`.epa-question[data-question-kind="${kind}"]`)].find((element) => element.dataset.questionId === question.id);
-        if (!questionCard) return question;
-        return {
-          ...question,
-          answer: questionCard.querySelector(".epa-question-answer")?.value || "",
-          disposition: questionCard.querySelector(".epa-question-disposition")?.value || "unanswered",
-          source: kind === "common" ? "provider" : question.source === "encounter_suggestion" ? "provider" : question.source,
-        };
-      };
-      const result = updateMedicationEpaCase(caseItem, {
-        status: value("status"),
-        coverageProfile: {
-          payerProfileId: profileEntry.id,
-          payerFamily: profileEntry.family,
-          lineOfBusiness: profileEntry.lineOfBusiness,
-          payer: value("payer"),
-          planName: value("planName"),
-          memberId: value("memberId"),
-          bin: value("bin"),
-          pcn: value("pcn"),
-          rxGroup: value("rxGroup"),
-          groupNumber: value("groupNumber"),
-          benefitAdministratorId: value("benefitAdministratorId"),
-          pbm: value("pbm"),
-          medicareContractId: value("medicareContractId"),
-          medicarePbpId: value("medicarePbpId"),
-        },
-        questions: caseItem.questions.map((question) => questionPatch(question, "common")),
-        payerQuestionnaire: {
-          source: value("questionnaireSource"),
-          receivedAt: value("questionnaireReceivedAt"),
-          rawText: value("questionnaireRawText"),
-          questions: [].concat(caseItem.payerQuestionnaire?.questions || []).map((question) => questionPatch(question, "payer")),
-        },
-        providerReview: {
-          attested: checked("attested"),
-          attestedBy: value("attestedBy"),
-          attestedAt: caseItem.providerReview?.attestedAt,
-        },
-        coverageEvidence: {
-          status: value("evidenceStatus"),
-          sourceType: value("evidenceSourceType"),
-          sourceLabel: value("evidenceSourceLabel"),
-          sourceUrl: value("evidenceSourceUrl"),
-          checkedAt: value("evidenceCheckedAt"),
-          effectiveDate: value("evidenceEffectiveDate"),
-          verifiedBy: value("evidenceVerifiedBy"),
-          notes: value("evidenceNotes"),
-        },
-        submission: {
-          method: value("submissionMethod"),
-          reference: value("submissionReference"),
-          submittedAt: value("submittedAt"),
-          followUpAt: value("followUpAt"),
-          decisionAt: value("decisionAt"),
-          expirationAt: value("expirationAt"),
-          decisionReason: value("decisionReason"),
-          notes: value("submissionNotes"),
-        },
-        nextActionAt: value("nextActionAt"),
-      });
-      if (!result.ok) {
-        showToast(result.reasons.join(" "), 9000);
-        return;
-      }
-      row.medicationEpaCases = row.medicationEpaCases.map((item) => item.id === caseItem.id ? result.caseItem : item);
-      row.coverage = { ...(row.coverage || {}), ...result.caseItem.coverageProfile };
-      const allComplete = row.medicationEpaCases.length && row.medicationEpaCases.every(isMedicationEpaCaseComplete);
-      row.tasks.filter((task) => task.type === "medication_authorization").forEach((task) => {
-        task.status = allComplete ? "complete" : "open";
-        task.completedAt = allComplete ? new Date().toISOString() : "";
-      });
-      if (allComplete) row.documents.filter((document) => document.type === "medication_authorization").forEach((document) => {
-        document.status = "complete";
-        document.updatedAt = new Date().toISOString();
-      });
-      log(row, `${result.caseItem.medicationName} PA workbench saved as ${EPA_CASE_STATUSES[result.caseItem.status]}`);
-      persist();
-      render();
-      showToast(result.caseItem.status === "ready_for_staff" ? "Provider answers are ready for the MA/front desk benefit check."
-        : medicationApprovalExpiry(result.caseItem).state === "date_needed" ? "Saved as approved. Add the expiration date so the queue can remind staff to renew it."
-          : "Medication PA workbench saved.");
-    };
-  });
+  wirePriorAuths($("detail"), row);
 
   document.querySelectorAll(".task-toggle").forEach((checkbox) => {
     checkbox.onchange = () => {
       const task = row.tasks.find((item) => item.id === checkbox.dataset.taskId);
       if (!task) return;
       if (checkbox.checked && task.type === "medication_authorization") {
-        const epaCases = row.medicationEpaCases || [];
+        const epaCases = startedPriorAuths(row.medicationEpaCases).filter((item) => priorAuthKind(item) === "medication");
         if (epaCases.length && !epaCases.every(isMedicationEpaCaseComplete)) {
           checkbox.checked = false;
           showToast("Keep this task open until every medication PA case is approved, confirmed not required, or closed with its tracked outcome.");
@@ -1531,7 +1759,7 @@ function wireDetail(row) {
       }
     }
     if (documentItem.type === "medication_authorization" && status === "complete") {
-      const epaCases = row.medicationEpaCases || [];
+      const epaCases = startedPriorAuths(row.medicationEpaCases).filter((item) => priorAuthKind(item) === "medication");
       if (epaCases.length && !epaCases.every(isMedicationEpaCaseComplete)) {
         showToast("The handoff can be marked ready now, but it stays open until the external PA outcome is tracked in the workbench.");
         return;
@@ -1692,7 +1920,8 @@ function wireDetail(row) {
   };
 
   $("deleteEncounter").onclick = async () => {
-    if (!confirm(`Remove ${row.id} from this browser's operational queue? This does not alter Freed or CharmHealth.`)) return;
+    const priorAuths = startedPriorAuths(row.medicationEpaCases).length;
+    if (!confirm(`Remove ${row.id} from this browser's operational queue? This does not alter Freed or CharmHealth.${priorAuths ? ` It also removes the ${priorAuths} prior authorization${priorAuths === 1 ? "" : "s"} saved with it.` : ""}`)) return;
     rows = rows.filter((candidate) => candidate.id !== row.id);
     if (cloudClient) {
       try { await cloudClient.remove(row.id); }
@@ -1735,12 +1964,16 @@ function render() {
   renderKpis();
   renderQueue();
   renderDetail();
+  renderPriorAuthList();
+  renderPriorAuthDetail();
+  showPageView();
   updateClock();
 }
 
 function tick() {
   renderKpis();
   renderQueue();
+  renderPriorAuthList();
   updateClock();
   checkAlerts();
 }
@@ -1843,6 +2076,17 @@ $("alerts").onclick = async () => {
 };
 
 if ("Notification" in window && Notification.permission === "granted") $("alerts").textContent = "Alerts enabled";
+
+$("viewQueue").onclick = () => setPageView("queue");
+$("viewPriorAuth").onclick = () => setPageView("prior-auth");
+$("paPatient").onchange = () => renderPriorAuthVisits();
+$("paVisit").onchange = () => renderPriorAuthPreview($("paVisit").value);
+$("paCreate").onclick = createPriorAuth;
+$("paKind").innerHTML = optionList(PRIOR_AUTH_KINDS, "medication");
+window.addEventListener("hashchange", () => {
+  pageView = location.hash === "#prior-auth" ? "prior-auth" : "queue";
+  render();
+});
 
 $("newEncounter").onclick = openEncounterModal;
 $("cancel").onclick = () => $("modal").classList.remove("on");

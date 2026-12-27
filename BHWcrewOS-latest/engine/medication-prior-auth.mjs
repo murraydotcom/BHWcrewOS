@@ -1,4 +1,5 @@
-import { medicationStartedAfterStop, medicationSwitchTarget } from "./medication-switch.mjs";
+import { medicationIdentity, medicationStartedAfterStop, medicationSwitchTarget } from "./medication-switch.mjs";
+import { startedPriorAuths } from "./prior-auth-state.mjs";
 
 const clean = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 
@@ -201,8 +202,16 @@ function answerLine(item) {
   return `${item.label}\nAnswer: ${item.answer || placeholder}`;
 }
 
+// The drugs in the note that someone has started a prior authorization for.
+export function startedMedicationCandidates(encounter = {}, candidates = medicationAuthorizationCandidates(encounter)) {
+  const started = new Set(startedPriorAuths(encounter.medicationEpaCases).map((item) => medicationIdentity(item.medicationName || item.sourceText)));
+  return candidates.filter((item) => started.has(medicationIdentity(item.name || item.sourceText)));
+}
+
 export function medicationAuthorizationDocument(encounter = {}) {
   const readiness = buildMedicationAuthorizationReadiness(encounter);
+  const started = startedMedicationCandidates(encounter, readiness.candidates);
+  if (started.length) readiness.candidates = started;
   const lines = [
     `Encounter ${clean(encounter.id || encounter.encounterId)}`,
     `Provider: ${clean(encounter.provider) || "Unassigned"}`,

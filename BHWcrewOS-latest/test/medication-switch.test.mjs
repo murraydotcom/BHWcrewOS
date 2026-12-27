@@ -35,7 +35,7 @@ test("a new start, a switch and a dose increase are told apart", () => {
   assert.equal(candidatesFor("Increase sertraline from 50 mg to 100 mg daily").length, 0);
 });
 
-test("each way of writing a switch opens a case for the new drug and its own dose", () => {
+test("each way of writing a switch is suggested for the new drug and its own dose", () => {
   const cases = [
     ["Switch from sertraline to fluoxetine 20 mg daily", "fluoxetine", "20 mg daily"],
     ["Stop sertraline, switch to fluoxetine 20 mg", "fluoxetine", "20 mg"],
@@ -60,7 +60,7 @@ test("each way of writing a switch opens a case for the new drug and its own dos
   }
 });
 
-test("a new dose, time or form of the same drug opens no case", () => {
+test("a new dose, time or form of the same drug suggests nothing", () => {
   for (const text of [
     "Sertraline changed from 50 mg to 100 mg daily",
     "Metformin dose changed to 1000 mg",
@@ -75,7 +75,7 @@ test("a new dose, time or form of the same drug opens no case", () => {
   }
 });
 
-test("switches that did not happen, or are not about a drug, open no case", () => {
+test("switches that did not happen, or are not about a drug, suggest nothing", () => {
   for (const text of [
     "Declined switching to fluoxetine; continue sertraline 50 mg",
     "Do not switch to Ozempic 0.25 mg",
@@ -92,7 +92,7 @@ test("switches that did not happen, or are not about a drug, open no case", () =
   }
 });
 
-test("stopping one drug and starting another in one sentence opens a case for the new one", () => {
+test("stopping one drug and starting another in one sentence suggests the new one", () => {
   const [candidate] = candidatesFor("Stop sertraline and start fluoxetine 20 mg daily");
   assert.equal(candidate.action, "new");
   assert.equal(candidate.name, "fluoxetine");
@@ -113,7 +113,7 @@ test("the packet asks about the new drug, not the one it replaced", () => {
   assert.equal(packet.medicationEpaCases.length, 1);
   assert.equal(packet.medicationEpaCases[0].medicationName, "Vyvanse");
   assert.equal(packet.medicationEpaCases[0].action, "switched");
-  assert.equal(packet.tasks.some((task) => task.type === "medication_authorization"), true);
+  assert.equal(packet.tasks.some((task) => task.type === "medication_authorization"), false, "a switch is a suggestion, not a task");
 
   const answers = Object.fromEntries(buildMedicationAuthorizationReadiness(packet).candidates[0].questions.map((item) => [item.id, item.answer]));
   assert.equal(answers.requested_medication, "Vyvanse 30 mg every morning");

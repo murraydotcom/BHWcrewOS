@@ -1,5 +1,6 @@
 import { buildMedicationAuthorizationReadiness } from "./medication-prior-auth.mjs";
 import { medicationIdentity } from "./medication-switch.mjs";
+import { isPriorAuthDismissed, isPriorAuthStarted } from "./prior-auth-state.mjs";
 
 const clean = (value, limit = 500) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 const cleanMultiline = (value, limit = 12000) => String(value ?? "").replace(/\r/g, "").trim().slice(0, limit);
@@ -179,6 +180,7 @@ function normalizeQuestion(question = {}, fallback = {}) {
 
 function mergeQuestions(generated = [], existing = []) {
   const existingMap = new Map([].concat(existing || []).map((item) => [item.id, item]));
+  const asked = [].concat(existing || []).filter((item) => String(item?.id || "").startsWith("staff:"));
   return generated.map((item) => {
     const prior = existingMap.get(item.id);
     const generatedQuestion = normalizeQuestion({
@@ -190,7 +192,7 @@ function mergeQuestions(generated = [], existing = []) {
     const normalizedPrior = normalizeQuestion(prior, generatedQuestion);
     const wasEdited = prior.source === "provider" || prior.source === "staff" || prior.disposition === "not_applicable";
     return wasEdited ? normalizedPrior : generatedQuestion;
-  });
+  }).concat(asked.map((item) => normalizeQuestion(item)));
 }
 
 function payerQuestionId(label, index) {
@@ -247,6 +249,40 @@ function normalizeCaseStatus(value) {
   return EPA_CASE_STATUSES[value] ? value : "draft";
 }
 
+const normalizeEvents = (events, now) => [].concat(events || []).slice(-50).map((event) => ({
+  at: iso(event?.at) || new Date(now).toISOString(),
+  text: clean(event?.text, 300),
+})).filter((event) => event.text);
+
+// A case as saved, without rebuilding it from the note.
+export function normalizePriorAuthCase(item = {}, encounter = {}, now = new Date()) {
+  const questions = [].concat(item.questions || []).map((question) => normalizeQuestion(question)).filter((question) => question.id && question.label);
+  const createdAt = iso(item.createdAt) || new Date(now).toISOString();
+  return {
+    version: 1,
+    id: clean(item.id, 200),
+    medicationId: clean(item.medicationId, 160),
+    medicationKey: clean(item.medicationKey || item.id, 200),
+    medicationName: clean(item.medicationName || item.sourceText, 240),
+    sourceText: clean(item.sourceText, 1000),
+    action: clean(item.action, 80),
+    questionSetLabels: [].concat(item.questionSetLabels || []).map((label) => clean(label, 200)).filter(Boolean),
+    status: normalizeCaseStatus(item.status),
+    coverageProfile: normalizeCoverageProfile(item.coverageProfile, encounter),
+    coverageEvidence: normalizeCoverageEvidence(item.coverageEvidence),
+    questions,
+    payerQuestionnaire: normalizeQuestionnaire(item.payerQuestionnaire, questions),
+    providerReview: normalizeProviderReview({ attestedBy: encounter.provider, ...item.providerReview }),
+    submission: normalizeSubmission(item.submission),
+    nextActionAt: iso(item.nextActionAt) || plusHours(createdAt, 24),
+    createdAt,
+    updatedAt: iso(item.updatedAt) || new Date(now).toISOString(),
+    events: normalizeEvents(item.events, now),
+  };
+}
+
+// One case per new, switched or coverage-flagged drug in the note. Each is only a
+// suggestion until a person starts it (see prior-auth-state.mjs).
 export function buildMedicationEpaCases(encounter = {}, existingCases = [], now = new Date()) {
   const readiness = buildMedicationAuthorizationReadiness(encounter);
   // Medication ids are list positions ("medication:1"), so a saved case is matched
@@ -277,7 +313,7 @@ export function buildMedicationEpaCases(encounter = {}, existingCases = [], now 
     usedIds.add(id);
     return id;
   };
-  return readiness.candidates.map((candidate, index) => {
+  const fromNote = readiness.candidates.map((candidate, index) => {
     const key = caseKey(candidate);
     const previous = previousCases[index] || {};
     const questions = mergeQuestions(candidate.questions, previous.questions);
@@ -302,12 +338,13 @@ export function buildMedicationEpaCases(encounter = {}, existingCases = [], now 
       nextActionAt: iso(previous.nextActionAt) || plusHours(createdAt, 24),
       createdAt,
       updatedAt: iso(previous.updatedAt) || new Date(now).toISOString(),
-      events: [].concat(previous.events || []).slice(-50).map((event) => ({
-        at: iso(event?.at) || new Date(now).toISOString(),
-        text: clean(event?.text, 300),
-      })).filter((event) => event.text),
+      events: normalizeEvents(previous.events, now),
     };
   });
+  // A case someone started, or marked not needed, stays when its drug leaves the note
+  // and when it was never in the note.
+  const kept = saved.filter((item) => available.has(item) && item.id && (isPriorAuthStarted(item) || isPriorAuthDismissed(item)));
+  return [...fromNote, ...kept.map((item) => normalizePriorAuthCase(item, encounter, now))];
 }
 
 export function providerQuestionSummary(caseItem = {}) {
