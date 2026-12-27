@@ -27,6 +27,34 @@
   .modal{align-items:flex-start;padding:0}.modal-box{width:100%;height:100dvh;max-height:none;border-radius:0;padding:16px}.modal-actions{position:sticky;bottom:-16px;background:var(--card);padding:12px 0 16px}.toast{left:12px;right:12px;bottom:12px;max-width:none}.module-grid{grid-template-columns:1fr}
 }
 @media(max-width:420px){.actions{display:grid;grid-template-columns:1fr}.actions .btn{width:100%}.modal-actions{display:grid;grid-template-columns:1fr}.kpi .l{font-size:8.5px}}
+/* Visit page: the note on the left, checks and tabs on the right when there is room. */
+.detail-body{container:visit/inline-size}.detail-main,.detail-rail{container:pane/inline-size}
+.detail-section>summary{cursor:pointer;font-size:11px;line-height:1.5}
+.detail-drawer{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--base)}
+.detail-drawer .formgrid{margin-top:10px}
+.safety-strip{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--base);margin:16px 0 12px}
+.safety-message{font-size:10px;color:var(--muted)}
+.detail-rail .badge{white-space:normal}.detail-rail .output-head>.badge{flex-shrink:0;max-width:50%}
+@media(min-width:1201px){
+  .workspace:has(.detail-split){grid-template-columns:minmax(280px,320px) minmax(0,1fr)}
+  .workspace:has(.detail-split) .card-head{flex-wrap:wrap}
+  .workspace:has(.detail-split) .enc{grid-template-columns:minmax(0,1fr)}
+  .workspace:has(.detail-split) .queue-badges{flex-direction:row;flex-wrap:wrap;align-items:center}
+}
+@media(min-width:761px){
+  @container visit (min-width:740px){
+    .detail-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.95fr);gap:16px;align-items:start}
+    .detail-rail{position:sticky;top:82px;max-height:calc(100vh - 98px);overflow-y:auto}
+    .safety-strip{margin-top:0}
+    .detail-rail .tabs{margin:12px 0 10px;padding:0;flex-wrap:wrap;overflow:visible}
+  }
+  @container pane (max-width:560px){.formgrid,.epa-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @container pane (max-width:400px){
+    .formgrid,.epa-grid,.mdm-grid,.module-grid{grid-template-columns:minmax(0,1fr)}
+    .epa-question .output-head{align-items:stretch;flex-direction:column}
+    .epa-question select{max-width:none}
+  }
+}
 </style>
 </head>
 <body>
