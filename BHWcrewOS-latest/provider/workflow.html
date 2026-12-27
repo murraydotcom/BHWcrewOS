@@ -44,7 +44,8 @@
 @media(min-width:761px){
   @container visit (min-width:740px){
     .detail-split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,.95fr);gap:16px;align-items:start}
-    .detail-rail{position:sticky;top:82px;max-height:calc(100vh - 98px);overflow-y:auto}
+    /* The space at the end lets its last buttons scroll clear of the floating Staff Chat, Back and CrewHQ buttons. */
+    .detail-rail{position:sticky;top:82px;max-height:calc(100vh - 98px);overflow-y:auto;padding-bottom:124px}
     .safety-strip{margin-top:0}
     .detail-rail .tabs{margin:12px 0 10px;padding:0;flex-wrap:wrap;overflow:visible}
   }
