@@ -9,6 +9,7 @@ import {
   medicationAuthorizationCandidates,
   medicationAuthorizationDocument,
 } from "../engine/medication-prior-auth.mjs";
+import { medicationIdentity } from "../engine/medication-switch.mjs";
 import { detectStructuredEncounter, normalizeMedication } from "../engine/structured-encounter.mjs";
 
 // Made-up sentences and the synthetic patient BHW0000 only.
@@ -142,4 +143,31 @@ test("a case that opens above a saved one does not take its answers or status", 
   assert.equal(fluoxetine.status, "draft");
   assert.notEqual(fluoxetine.id, wegovy.id);
   assert.equal(wegovy.status, "approved");
+});
+
+test("a saved approval stays with its drug when the note or medication list is edited", () => {
+  const packet = buildEncounterPacket(encounterFor("Switch from sertraline to fluoxetine 20 mg daily."));
+  packet.medicationEpaCases[0].status = "approved";
+  packet.medicationEpaCases[0].submission.reference = "SYNTH-REF";
+  const afterEdit = (note) => buildEncounterPacket({ ...packet, note, medications: [], tasks: [], documents: [] }).medicationEpaCases;
+
+  const [bupropion] = afterEdit("Switch from sertraline to bupropion 150 mg daily.");
+  assert.equal(bupropion.medicationName, "bupropion");
+  assert.equal(bupropion.status, "draft");
+  assert.equal(bupropion.submission.reference, "");
+  assert.notEqual(bupropion.id, packet.medicationEpaCases[0].id);
+
+  const moved = afterEdit("Start semaglutide 0.25 mg weekly. Switch from sertraline to fluoxetine 20 mg daily.");
+  assert.deepEqual(moved.map((item) => item.status), ["draft", "approved"]);
+  assert.equal(moved[1].submission.reference, "SYNTH-REF");
+  assert.equal(new Set(moved.map((item) => item.id)).size, 2);
+
+  const [newDose] = afterEdit("Switch from sertraline to fluoxetine 40 mg daily.");
+  assert.equal(newDose.status, "approved");
+});
+
+test("a drug is recognized across dose, wording and brand-only names", () => {
+  assert.equal(medicationIdentity("Start semaglutide 0.25 mg weekly"), medicationIdentity("semaglutide 0.5 mg"));
+  assert.equal(medicationIdentity("Start Zorblax 5 mg daily"), medicationIdentity("Zorblax 10 mg"));
+  assert.notEqual(medicationIdentity("insulin lispro"), medicationIdentity("Start insulin glargine 10 units"));
 });

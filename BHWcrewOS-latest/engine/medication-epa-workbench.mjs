@@ -1,4 +1,5 @@
 import { buildMedicationAuthorizationReadiness } from "./medication-prior-auth.mjs";
+import { medicationIdentity } from "./medication-switch.mjs";
 
 const clean = (value, limit = 500) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 const cleanMultiline = (value, limit = 12000) => String(value ?? "").replace(/\r/g, "").trim().slice(0, limit);
@@ -248,20 +249,43 @@ function normalizeCaseStatus(value) {
 
 export function buildMedicationEpaCases(encounter = {}, existingCases = [], now = new Date()) {
   const readiness = buildMedicationAuthorizationReadiness(encounter);
-  const previousByKey = new Map([].concat(existingCases || []).map((item) => [clean(item.medicationKey || item.medicationId || item.sourceText, 200).toLowerCase(), item]));
-  const usedCases = new Set(readiness.candidates.map((candidate) => previousByKey.get(caseKey(candidate))).filter(Boolean));
+  // Medication ids are list positions ("medication:1"), so a saved case is matched
+  // by its drug. Otherwise an approval could move to a different drug when the
+  // medication list is edited.
+  const drugOf = (item) => medicationIdentity(item?.name || item?.medicationName || item?.sourceText);
+  const saved = [].concat(existingCases || []).filter(Boolean);
+  const available = new Set(saved);
+  const takePrevious = (matches) => {
+    const found = saved.find((item) => available.has(item) && matches(item));
+    if (found) available.delete(found);
+    return found;
+  };
+  const sameKey = (item, key) => clean(item.medicationKey || item.medicationId || item.sourceText, 200).toLowerCase() === key;
+  // Same place and same drug first, then the same drug anywhere in the list.
+  const previousCases = readiness.candidates.map((candidate) => takePrevious((item) => (
+    sameKey(item, caseKey(candidate)) && drugOf(item) === drugOf(candidate)
+  )));
+  readiness.candidates.forEach((candidate, index) => {
+    previousCases[index] ||= takePrevious((item) => drugOf(item) === drugOf(candidate));
+  });
+  const usedIds = new Set(previousCases.filter(Boolean).map((item) => clean(item.id, 200)));
+  // The id names the drug, so BHW Cloud can tell a returning case from a new one.
+  const newCaseId = (candidate) => {
+    const base = clean(`epa:${drugOf(candidate).replace(/[^a-z0-9]+/g, "-")}`, 190);
+    let id = base;
+    for (let copy = 2; usedIds.has(id); copy += 1) id = `${base}:${copy}`;
+    usedIds.add(id);
+    return id;
+  };
   return readiness.candidates.map((candidate, index) => {
     const key = caseKey(candidate);
-    // Falling back to list position must not hand one drug another drug's saved
-    // answers or status, which would happen when a new case opens above it.
-    const byPosition = usedCases.has(existingCases?.[index]) ? null : existingCases?.[index];
-    const previous = previousByKey.get(key) || byPosition || {};
+    const previous = previousCases[index] || {};
     const questions = mergeQuestions(candidate.questions, previous.questions);
     const questionnaire = normalizeQuestionnaire(previous.payerQuestionnaire, questions);
     const createdAt = iso(previous.createdAt) || iso(encounter.completedAt) || new Date(now).toISOString();
     return {
       version: 1,
-      id: clean(previous.id || `epa:${candidate.id || index + 1}`, 200),
+      id: clean(previous.id, 200) || newCaseId(candidate),
       medicationId: clean(candidate.id, 160),
       medicationKey: key,
       medicationName: clean(candidate.name || candidate.sourceText, 240),
