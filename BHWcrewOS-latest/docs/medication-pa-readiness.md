@@ -13,7 +13,9 @@ The 24-Hour Encounter Operations page prepares and tracks a medication prior aut
 7. The MA/front desk records the payer and line of business, pharmacy-benefit identifiers, the benefit-check source, restrictions, and whether PA is confirmed as required or not required.
 8. If PA is required, staff submit through the currently authorized external path (CharmHealth, Surescripts portal, CoverMyMeds, payer/PBM portal, fax, or phone) and record the confirmation/reference, submission time, next action, follow-up, and decision.
 9. Open and overdue PA work appears in the encounter queue. The medication task remains open while a case is ready, submitted, pending, denied, or under appeal. It completes only after approval, an externally confirmed no-PA-required result, or a documented closed outcome.
-10. Documentation can close after the Charm draft is verified while the encounter remains **Orders/forms pending**. It closes fully when downstream tasks are complete.
+10. The follow-up date staff enter sets when a case counts as overdue. Until one is entered, a case is due 24 hours after the visit. If a next action date is entered too, the earlier of the two counts.
+11. An approved case with an expiration date shows a renewal reminder in the queue from 30 days before, marked urgent from 7 days before and after it expires. The visit stays in the Open view for that time even if it is closed. The reminder ends when staff enter the renewed date, when a later visit for the same patient has an approval for the same drug that runs longer, or when the case is closed because the drug was stopped. An approval saved without a date asks for one.
+12. Documentation can close after the Charm draft is verified while the encounter remains **Orders/forms pending**. It closes fully when downstream tasks are complete.
 
 ## Included payer catalog
 
