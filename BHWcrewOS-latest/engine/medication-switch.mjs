@@ -42,6 +42,18 @@ export function namesKnownMedication(value = "") {
   return words(value).some((word) => KNOWN_MEDICATION_WORDS.has(word));
 }
 
+const NOT_IDENTIFYING = /^(?:start|started|starting|begin|began|restart|restarted|resume|resumed|initiate|initiated|prescribe|prescribed|continue|continued|increase|increased|decrease|decreased|switch|switched|change|changed|add|added|trial|with|for|from|due|will|today|patient|prior|authorization|required|covered|formulary|step|therapy|quantity|limit)$/;
+
+// A short key for the drug a medication line names, ignoring its dose and wording:
+// "Start semaglutide 0.25 mg weekly" and "semaglutide 0.5 mg" both give "semaglutide".
+// A line without a listed drug falls back to its first word that could be a name.
+export function medicationIdentity(value = "") {
+  const found = words(value);
+  const known = [...new Set(found.filter((word) => KNOWN_MEDICATION_WORDS.has(word)))].sort();
+  if (known.length) return known.join("+");
+  return found.find((word) => /^[a-z][a-z-]{2,}$/.test(word) && !NOT_IDENTIFYING.test(word) && !NOT_A_DRUG_NAME.test(word)) || clean(value).toLowerCase();
+}
+
 // Reads the drug named at the start of `value`: "fluoxetine 20 mg daily for anxiety".
 function readMedication(value = "") {
   // Keep "fluoxetine, 20 mg" together, and drop asides such as "(semaglutide)".
