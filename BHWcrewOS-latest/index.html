@@ -104,6 +104,8 @@ nav.rail{position:sticky;top:22px;align-self:start;display:flex;flex-direction:c
 .btn:disabled{opacity:.5;cursor:default;transform:none}
 
 /* ---- Inbox cards ---- */
+.inbox-banner{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;border:1px solid rgba(168,88,70,.3);border-left:4px solid var(--alert);background:rgba(168,88,70,.07);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
+.inbox-banner.ack{border-color:rgba(176,122,85,.35);border-left-color:var(--clay);background:rgba(176,122,85,.08)}
 .inbox{display:flex;flex-direction:column;gap:12px}
 .hcard{border:1px solid var(--line);border-left:4px solid var(--alert);border-radius:14px;padding:15px 17px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#fffdf9,#fdfaf4)}
 .hcard.ack{border-left-color:var(--clay)}
@@ -312,6 +314,17 @@ function pill(text, cls){ return `<span class="pill ${cls}">${esc(text)}</span>`
 function statusPill(s){
   const map={"Sent":"warn","Received":"info","In Progress":"warn","Completed":"ok","Complete":"ok","Abandoned":"alert","Declined/Redirect":"alert","New":"alert","Acknowledged":"warn","Scheduled":"info","Cancelled":"alert","Urgent":"alert","Routine":"gray","Graduated — Independent":"ok","Discharged — Other":"gray","Extended Stay":"info"};
   return pill(s, map[s]||"gray");
+}
+// Counts only: no patient names or IDs. Pass the same list the inbox draws, so
+// the numbers match the cards. Not a live region, because every save redraws it.
+function handoffBanner(inbox){
+  const open = inbox.length;
+  if(!open) return "";
+  const fresh = inbox.filter(h=>h.status==="New").length;
+  const detail = fresh
+    ? `${open} open handoff${open===1?"":"s"} in this inbox.`
+    : "All acknowledged. Handoffs stay here until they are completed.";
+  return `<div class="inbox-banner${fresh?"":" ack"}">${pill(fresh?`${fresh} new`:`${open} open`, fresh?"alert":"warn")}<b>${fresh?"Action needed:":"In progress:"}</b><span>${esc(detail)}</span></div>`;
 }
 const patLabel = id => (D && D.patientLabel[id]) || "—";
 const staffLabel = id => (D && D.staffName[id]) || "—";
@@ -668,8 +681,9 @@ function divisionView(div){
     ${div==="CharmEd Minds" ? cpCard() : ""}
 
     <div class="card">
-      <h2>Warm handoff inbox <span class="grow"></span><button class="btn sm" onclick="openHandoffForm('${esc(div)}')">+ New warm handoff</button></h2>
+      <h2>Warm handoff inbox <span class="grow"></span>${inbox.length ? pill(`${inbox.length} open`, inbox.some(h=>h.status==="New")?"alert":"warn") : ""}<button class="btn sm" onclick="openHandoffForm('${esc(div)}')">+ New warm handoff</button></h2>
       <p class="lede">Handoffs stay on this page until completed — nothing disappears unacknowledged.</p>
+      ${handoffBanner(inbox)}
       <div class="inbox">${inbox.length ? inbox.map(handoffCard).join("") : `<div class="empty">No open handoffs. New ones from other divisions land here.</div>`}</div>
     </div>
 
