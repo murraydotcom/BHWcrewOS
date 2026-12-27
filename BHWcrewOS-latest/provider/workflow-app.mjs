@@ -495,12 +495,26 @@ function renderKpis() {
   $("kpis").innerHTML = data.map(([value, label, className]) => `<div class="kpi ${className}"><div class="v">${value}</div><div class="l">${label}</div></div>`).join("");
 }
 
+// Counts only: no patient or medication names. Takes the filtered list, so the
+// numbers match the rows below it. Not a live region, because tick() redraws it.
+function renderPaQueueBanner(list) {
+  const pa = medicationEpaSummary(list.flatMap((row) => row.medicationEpaCases || []));
+  if (!pa.open) return "";
+  const parts = [`${pa.open} open`];
+  if (pa.overdue) parts.push(`${pa.overdue} overdue`);
+  if (pa.readyForStaff) parts.push(`${pa.readyForStaff} ready for MA / front desk`);
+  if (pa.pending) parts.push(`${pa.pending} waiting on payer`);
+  const level = pa.overdue ? " overdue" : pa.readyForStaff ? " ready" : "";
+  return `<div class="pa-banner${level}"><b>Prior authorizations:</b><span>${esc(parts.join(" · "))}</span></div>`;
+}
+
 function renderQueue() {
   const list = filteredRows();
+  if ($("paQueueBanner")) $("paQueueBanner").innerHTML = renderPaQueueBanner(list);
   $("queue").innerHTML = list.length ? list.map((row) => {
     const urgency = urgencyFor(row);
     const medicationPa = medicationEpaSummary(row.medicationEpaCases || []);
-    return `<div class="enc ${row.id === selected ? "on" : ""}" data-id="${esc(row.id)}"><div><div class="enc-title">${esc(row.id)} · ${esc(row.provider)}</div><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.visitType)} · ${esc(row.payer)} · ${ago(urgency.hours)} since visit</div><div class="status">${esc(STATUS_LABELS[row.status])} · Owner: ${esc(row.owner)}${row.note ? '<span class="session-flag">note loaded</span>' : ""}</div></div><div class="queue-badges"><span class="badge ${urgency.level}">${esc(urgency.label)}</span>${medicationPa.total ? `<span class="badge ${medicationPa.overdue ? "overdue" : medicationPa.open ? "ontrack" : "complete"}">PA ${medicationPa.complete}/${medicationPa.total}${medicationPa.overdue ? ` · ${medicationPa.overdue} overdue` : ""}</span>` : ""}</div></div>`;
+    return `<div class="enc ${row.id === selected ? "on" : ""}" data-id="${esc(row.id)}"><div><div class="enc-title">${esc(row.id)} · ${esc(row.provider)}</div><div class="enc-meta">${row.bhwPatientId ? `${esc(row.bhwPatientId)} · ` : ""}${esc(row.visitType)} · ${esc(row.payer)} · ${ago(urgency.hours)} since visit</div><div class="status">${esc(STATUS_LABELS[row.status])} · Owner: ${esc(row.owner)}${row.note ? '<span class="session-flag">note loaded</span>' : ""}</div></div><div class="queue-badges"><span class="badge ${urgency.level}">${esc(urgency.label)}</span>${medicationPa.total ? `<span class="badge ${medicationPa.overdue ? "overdue" : medicationPa.readyForStaff ? "warning" : medicationPa.open ? "ontrack" : "complete"}">PA ${medicationPa.complete}/${medicationPa.total}${medicationPa.readyForStaff ? ` · ${medicationPa.readyForStaff} for staff` : ""}${medicationPa.overdue ? ` · ${medicationPa.overdue} overdue` : ""}</span>` : ""}</div></div>`;
   }).join("") : `<div class="empty"><b>No encounters in this view.</b><br>Add the first real encounter using its encounter ID—not the patient name.<br><button class="btn primary" id="emptyAdd">+ Add encounter</button></div>`;
   document.querySelectorAll(".enc").forEach((element) => {
     element.onclick = () => {
