@@ -95,6 +95,18 @@ function evidence(noteSentences, pattern, limit = 3) {
   return unique(noteSentences.filter((sentence) => pattern.test(sentence))).slice(0, limit).join(" ");
 }
 
+// "For 10 weeks" answers the quantity question only when it is about the requested
+// drug. The length of an earlier trial or of the symptoms does not.
+function quantityEvidence(noteSentences, medicationName) {
+  const drug = clean(medicationName).split(" ")[0].toLowerCase();
+  const supply = /\b(?:quantity|qty|\d+[- ]day supply|days? supply|\d+\s+(?:tablets?|capsules?|pens?|injections?|mL))\b/i;
+  const duration = /\bfor\s+\d+\s+(?:days?|weeks?|months?)\b/i;
+  const earlierTrial = /\b(?:tried|trial|failed|failure|inadequate|ineffective|did not respond|intoler\w*|previously)\b/i;
+  return unique(noteSentences.filter((sentence) => supply.test(sentence)
+    || (duration.test(sentence) && drug.length > 3 && sentence.toLowerCase().includes(drug) && !earlierTrial.test(sentence))))
+    .slice(0, 3).join(" ");
+}
+
 function question(id, label, answer, audience = "provider") {
   const value = clean(answer);
   return {
@@ -152,7 +164,7 @@ export function buildMedicationAuthorizationReadiness(encounter = {}) {
       question("prior_therapies", "Which medications or therapies were previously tried, including dose/duration, response, and adverse effects?", evidence(noteSentences, /\b(?:tried|failed|failure|inadequate response|ineffective|did not respond|intoler|adverse|side effect|previously used|discontinued because)\b/i)),
       question("contraindications", "What allergies, contraindications, or reasons alternatives are not appropriate are documented?", [allergies, evidence(noteSentences, /\b(?:allerg|contraindicat|cannot take|not appropriate|not a candidate|intoler)\b/i)].filter(Boolean).join(" · ")),
       question("objective_findings", "What relevant exam findings, screening scores, labs, weight/BMI, or other objective results support the request?", evidence(noteSentences, /\b(?:exam|screen(?:ing)?|phq-?9|gad-?7|asrs|vanderbilt|score|lab|a1c|glucose|lipid|weight|bmi|blood pressure|heart rate)\b/i)),
-      question("quantity_duration", "What quantity, days supplied, and requested duration are documented?", evidence(noteSentences, /\b(?:quantity|qty|\d+[- ]day supply|days? supply|\d+\s+(?:tablets?|capsules?|pens?|injections?|mL)\b|for\s+\d+\s+(?:days?|weeks?|months?))\b/i)),
+      question("quantity_duration", "What quantity, days supplied, and requested duration are documented?", quantityEvidence(noteSentences, medication.name)),
       question("clinical_rationale", "Why is the requested medication preferred over covered alternatives?", evidence(noteSentences, /\b(?:clinical rationale|medically necessary|preferred alternative|formulary alternative|because (?:of|the)|not appropriate|best option)\b/i)),
     ];
     for (const set of medication.questionSets) {

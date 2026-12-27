@@ -94,6 +94,31 @@ export function normalizeStructuredEncounter(input = {}, noteText = "") {
   };
 }
 
+const STRUCTURED_KEYS = ["medications", "orders", "referrals", "followUp", "patientInstructions", "pendingResults", "returnPrecautions"];
+const itemKey = (item) => clean(typeof item === "object" ? item?.sourceText || item?.name : item).toLowerCase();
+
+// When the note is edited, bring the structured lists up to date with it.
+// A line that came from the old wording and is gone from the new note is removed,
+// and a line the new wording adds is added. Lines a person typed into the lists
+// stay, and lines a person removed stay removed.
+export function structuredEncounterAfterNoteEdit(current = {}, previousNote = "", nextNote = "") {
+  const before = detectStructuredEncounter(previousNote);
+  const after = detectStructuredEncounter(nextNote);
+  return Object.fromEntries(STRUCTURED_KEYS.map((key) => {
+    const items = [].concat(current?.[key] || []).filter((item) => itemKey(item));
+    const beforeKeys = new Set(before[key].map(itemKey));
+    const afterKeys = new Set(after[key].map(itemKey));
+    const kept = items.filter((item) => !beforeKeys.has(itemKey(item)) || afterKeys.has(itemKey(item)));
+    const keptKeys = new Set(kept.map(itemKey));
+    const added = after[key].filter((item) => !beforeKeys.has(itemKey(item)) && !keptKeys.has(itemKey(item)));
+    const merged = [...kept, ...added];
+    // Ids are given by position, so they are given again after the list changes.
+    return [key, key === "medications"
+      ? merged.map((item, index) => ({ ...normalizeMedication(item, index), id: `medication:${index + 1}` }))
+      : merged];
+  }));
+}
+
 function documented(note, pattern) {
   const match = sentences(note).find((sentence) => pattern.test(sentence));
   return { status: match ? "documented" : "needs_review", evidence: match || "" };

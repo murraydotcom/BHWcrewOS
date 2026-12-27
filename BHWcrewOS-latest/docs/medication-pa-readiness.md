@@ -30,6 +30,7 @@ The payer selector distinguishes the plans BHW identified as current priorities:
 - Submitted, pending, approved, denied, or appeal stages require an external submission method, time, and confirmation/reference; a decision time is also required for approval or denial.
 - The case history records stage changes, and edited provider answers survive subsequent encounter-intelligence refreshes.
 - A saved case follows its drug, not its place in the medication list. If the note changes from one drug to another, the new drug starts a blank draft, and an approval stays with the drug it was given for.
+- Editing the note updates the medication, order, referral and follow-up lists, the case and the draft after-visit summary. Lines a person typed into those lists stay.
 - BHW Cloud stores the cases with the encounter (`cloud/rcm-api/medication-pa-record.mjs` in `bhw-rcm-platform`). A new stage, source or submission method has to be added there too, or it is saved as the default.
 
 ## Standards path
