@@ -52,9 +52,9 @@ export function renderPatientMatches(matches, query) {
     const isTest = id === TEST_PATIENT_ID;
     const status = patient.patientStatus ? ` · ${esc(patient.patientStatus)}` : "";
     const studio = isTest
-      ? `<button type="button" class="btn btn-secondary" data-studio-patient="${esc(id)}">Use in this studio</button>`
+      ? `<button type="button" class="btn btn-secondary" data-studio-patient="${esc(id)}">Use the made-up answers</button>`
       : `<button type="button" class="btn btn-secondary" data-email-patient="${esc(id)}" data-patient-name="${esc(patientDisplayName(patient))}">Email the questionnaire</button>`;
-    return `<li><div><b>${esc(patientDisplayName(patient))}</b><div class="hint">${esc(id)} · DOB ${esc(patient.dateOfBirth || "not recorded")}${status}</div></div><div class="btn-row"><a class="btn" href="${esc(questionnaireHref(id))}">Start the questionnaire</a>${studio}</div></li>`;
+    return `<li><div><b>${esc(patientDisplayName(patient))}</b><div class="hint">${esc(id)} · DOB ${esc(patient.dateOfBirth || "not recorded")}${status}</div></div><div class="btn-row"><button type="button" class="btn" data-build-plan="${esc(id)}">Build their nutrition plan</button><a class="btn btn-secondary" href="${esc(questionnaireHref(id))}">Start the questionnaire</a>${studio}</div></li>`;
   }).join("")}</ul>`;
 }
 
@@ -88,7 +88,7 @@ async function inviteRequest(body, fetchImpl = fetch, storage = globalThis.sessi
   return data;
 }
 
-export function mountNutritionPatientFinder({ root = document, clientFactory = createPatientRegistryClient, onUseInStudio, fetchImpl = (...args) => fetch(...args) } = {}) {
+export function mountNutritionPatientFinder({ root = document, clientFactory = createPatientRegistryClient, onUseInStudio, onBuildPlan, fetchImpl = (...args) => fetch(...args) } = {}) {
   const input = root.getElementById("finder-search");
   const results = root.getElementById("finder-results");
   const status = root.getElementById("finder-status");
@@ -145,6 +145,13 @@ export function mountNutritionPatientFinder({ root = document, clientFactory = c
     const studioButton = event.target.closest?.("[data-studio-patient]");
     if (studioButton) {
       onUseInStudio?.(studioButton.getAttribute("data-studio-patient"));
+      return;
+    }
+    const planButton = event.target.closest?.("[data-build-plan]");
+    if (planButton) {
+      const id = planButton.getAttribute("data-build-plan");
+      const record = (patients || []).find((patient) => patient.bhwPatientId === id);
+      if (record) void onBuildPlan?.(id, record, (text) => { if (status) status.textContent = text; });
       return;
     }
     const emailButton = event.target.closest?.("[data-email-patient]");
