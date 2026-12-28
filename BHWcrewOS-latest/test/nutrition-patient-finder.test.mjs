@@ -35,6 +35,7 @@ test("only the test patient can be used inside the studio, and names are escaped
   const html = renderPatientMatches(matchPatients(patients, "riv"), "riv");
   assert.match(html, /data-studio-patient="BHW0000"/);
   assert.doesNotMatch(html, /data-studio-patient="BHW9001"/);
+  assert.match(html, /data-build-plan="BHW9001">Build their nutrition plan/);
   assert.match(html, /data-email-patient="BHW9001"/);
   assert.doesNotMatch(html, /data-email-patient="BHW0000"/);
   assert.match(html, /nutrition-intelligence\.html\?patient=BHW9001/);

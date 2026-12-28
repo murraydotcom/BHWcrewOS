@@ -14,7 +14,8 @@ export function mountPatientPlan({ getState, getContext, questions, doc = docume
   templateReady.catch(() => say("The plan template didn't load. Refresh the page and try again."));
 
   const say = (text) => { $("patient-plan-message").textContent = text; };
-  const isMadeUp = (patient) => MADE_UP.has(patient.id) && /\.test$|bhwmedical\.org$/.test(patient.contact || "");
+  // A real patient can have the same number as a made-up one here, so a record from Health Core counts as made up only for the test patient.
+  const isMadeUp = (patient) => (patient.fromHealthCore ? patient.id === "BHW0000" : /^PRACTICE-/.test(patient.id) || (MADE_UP.has(patient.id) && /\.test$|bhwmedical\.org$/.test(patient.contact || "")));
   const input = (d = getContext()) => {
     const state = getState(), p = state.patient;
     return {

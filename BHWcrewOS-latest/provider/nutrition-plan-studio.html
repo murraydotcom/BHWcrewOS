@@ -578,7 +578,7 @@
       <!-- Find a real patient by name (in office) -->
       <div class="card kintsugi-accent" id="finder-card">
         <h2>Find a patient by name</h2>
-        <span class="hint">Type part of a name, a BHW ID or a birth date. Start the questionnaire here in the office, or email it to a patient you pick. Answers save to the patient's Health Core record.</span>
+        <span class="hint">Type part of a name, a BHW ID or a birth date. Email the questionnaire to a patient you pick, and their answers save to Health Core. Starting it here in the office works only for the test patient, BHW0000, for now. When the answers are in, choose <strong>Build their nutrition plan</strong>.</span>
         <label for="finder-search">Patient</label>
         <input type="search" id="finder-search" autocomplete="off" placeholder="e.g., Rivera or BHW0000" />
         <div id="finder-status" class="hint" role="status" aria-live="polite"></div>
@@ -588,8 +588,8 @@
 
       <div class="grid-2">
         <div class="card kintsugi-accent">
-          <h2>Attach Existing Patient (Patient Registry)</h2>
-          <span class="hint">Search by name, canonical BHW ID, or DOB. Fail-closed until verified.</span>
+          <h2>Practice with a made-up patient</h2>
+          <span class="hint">These records are made up. For a real patient, use the name search above.</span>
           <label for="registry-search">Quick Filter (Name, BHW ID, or DOB)</label>
           <input type="text" id="registry-search" placeholder="Type 'BHW0000', 'Rivera', 'Vance', or 'Patel'..." oninput="filterRegistryDropdown()" />
           <label for="registry-select">Matching Registry Records</label>
@@ -606,8 +606,8 @@
         </div>
 
         <div class="card">
-          <h2>Create New Patient (Registry Workflow)</h2>
-          <span class="hint">Checks for duplicates first before issuing a canonical ID.</span>
+          <h2>Make a practice record</h2>
+          <span class="hint">For practice only. It stays in this tab, isn't added to the Patient Registry, and gets no BHW number. Add real patients in the Patient Registry.</span>
           <div class="grid-2">
             <div>
               <label for="new-pt-name">Full Legal Name</label>
@@ -638,7 +638,7 @@
             Verified Registry Demographics &amp; <code>mybhw.com</code> Access Consent
           </label>
           <div class="btn-row">
-            <button class="btn btn-secondary" onclick="registerNewPatient()">Check Duplicates &amp; Issue ID</button>
+            <button class="btn btn-secondary" onclick="registerNewPatient()">Make the practice record</button>
           </div>
           <div id="reg-feedback" style="margin-top:8px;"></div>
         </div>
@@ -710,6 +710,9 @@
           <button class="btn btn-sm btn-secondary" onclick="unlockQuestionnaireWithAudit()">Clinician Unlock for Addendum</button>
         </div>
       </div>
+
+      <!-- What came over from the patient's saved questionnaire, and what staff still check -->
+      <div class="card kintsugi-accent" id="answers-review-card" hidden></div>
 
       <!-- Sticky Progress & Section Jump Bar -->
       <div class="q-progress-bar">
@@ -902,7 +905,7 @@
           </div>
           <div class="btn-row" style="margin:0;">
             <button class="btn btn-secondary" onclick="saveDraftOnly()">Save Draft</button>
-            <button class="btn" onclick="finalizeAndSaveToChart()">Approve &amp; Save to Health Core Chart</button>
+            <button class="btn" onclick="finalizeAndSaveToChart()">Approve the plan</button>
             <button class="btn btn-teal" onclick="printView('clinician')">Print / PDF Clinician Report</button>
             <button class="btn btn-secondary" onclick="window.bhwPatientPlan?.print()">Print / PDF Patient Plan</button>
             <button class="btn btn-secondary" onclick="exportCharmHealthBundle()">Export CharmHealth Package</button>
@@ -2058,7 +2061,7 @@
       const feedback = document.getElementById("reg-feedback");
 
       if (!name || !dob || !contact || !consent) {
-        feedback.innerHTML = `<div class="alert alert-danger">Blocking State: Name, DOB, verified email, and Registry consent are required before issuing a canonical ID.</div>`;
+        feedback.innerHTML = `<div class="alert alert-danger">Add a name, birth date and email, and tick the box, to make a practice record.</div>`;
         return;
       }
 
@@ -2068,7 +2071,7 @@
         return;
       }
 
-      const newId = "BHW" + String(Object.keys(PATIENT_REGISTRY).length).padStart(4, "0");
+      const newId = "PRACTICE-" + (Object.keys(PATIENT_REGISTRY).length + 1);
       const age = Math.max(18, new Date().getFullYear() - new Date(dob).getFullYear());
       const newRecord = {
         id: newId, name, dob, sex, contact, age, weight: 70, height: 170,
@@ -2078,13 +2081,14 @@
       filterRegistryDropdown();
       document.getElementById("registry-select").value = newId;
 
-      feedback.innerHTML = `<div class="alert alert-info">Canonical ID <strong>${newId}</strong> issued via Registry and attached.</div>`;
+      feedback.innerHTML = `<div class="alert alert-info">Practice record <strong>${newId}</strong> is ready. It isn't in the Patient Registry.</div>`;
       loadPatientContext(newRecord);
     }
 
     function loadPatientContext(pt) {
       state.patient = JSON.parse(JSON.stringify(pt));
       state.route = null;
+      state.intakeProvenance = null;
       state.invite = { status: "unassigned", token: null, expiresAt: null, pauboxPayload: null };
       state.answers = JSON.parse(JSON.stringify(pt.answers || {}));
       state.intakeLocked = false;
@@ -2116,6 +2120,7 @@
       document.getElementById("btn-send-invite").title = pt.id === "BHW0000" ? "" : "Invites from this card are limited to BHW0000. Use the name search for a real patient.";
 
       window.bhwPatientPlan?.reset();
+      window.bhwAnswers?.hide();
       clearClinicalInputs();
       prefillClinicalFromFixture(pt);
       renderFullQuestionnaire();
@@ -2163,6 +2168,7 @@
       state.patient = null;
       state.answers = {};
       window.bhwPatientPlan?.reset();
+      window.bhwAnswers?.hide();
       document.getElementById("registry-select").value = "";
       const pill = document.getElementById("active-patient-pill");
       pill.className = "patient-pill unverified";
@@ -2335,9 +2341,9 @@
     function saveDraftOnly() {
       if (!state.patient) return;
       state.currentDraftStatus = "draft";
-      updateRevisionBadge(`Draft Saved (${new Date().toLocaleTimeString()}) • Not Finalized`);
-      document.getElementById("plan-status-label").textContent = "Saved Draft — Pending Clinician Approval";
-      alert(`Draft saved in protected session for ${state.patient.id}.`);
+      updateRevisionBadge(`Draft in this tab only (${new Date().toLocaleTimeString()})`);
+      document.getElementById("plan-status-label").textContent = "Draft in this tab only, not approved yet";
+      alert("This draft is only in this tab. It clears when you close or refresh the page.");
     }
 
     function submitAndLockQuestionnaire() {
@@ -2457,6 +2463,12 @@
       if (!state.patient) return;
       if (!window.bhwPatientPlan) {
         alert("The plan builder is still loading. Please try again in a moment.");
+        return;
+      }
+      const blanks = [["c-age", "age"], ["c-weight", "weight"], ["c-height", "height"]].filter(([id]) => !(parseFloat(document.getElementById(id).value) > 0)).map(([, word]) => word);
+      if (!state.patient.sex) blanks.push("life stage (at the top of the questionnaire tab)");
+      if (blanks.length) {
+        alert(`Add these first, because the daily amounts depend on them: ${blanks.join(", ")}.`);
         return;
       }
       if (!state.intakeLocked) submitAndLockQuestionnaire();
@@ -2984,12 +2996,18 @@
     // =========================================================================
     // 13. CHART SAVE (IMMUTABLE REVISION + READ-BACK) & DUAL PRINT
     // =========================================================================
+    // A real patient's record is only the copy loaded in this tab, so it can't mix with a made-up patient who has the same number.
+    function chartRecord() {
+      return state.patient.fromHealthCore ? state.patient : PATIENT_REGISTRY[state.patient.id];
+    }
+
     function finalizeAndSaveToChart() {
       if (!state.patient || !state.latestAnalysis) {
         alert("Execute the ruleset first before finalizing to the patient chart.");
         return;
       }
-      const revNumber = (PATIENT_REGISTRY[state.patient.id].revisions.length) + 1;
+      const record = chartRecord();
+      const revNumber = record.revisions.length + 1;
       const timestamp = new Date().toISOString();
       const revisionRecord = {
         revisionId: `${state.patient.id}-REV-${String(revNumber).padStart(3, "0")}`,
@@ -3003,32 +3021,32 @@
         snapshot: JSON.parse(JSON.stringify(state.latestAnalysis))
       };
 
-      PATIENT_REGISTRY[state.patient.id].revisions.push(revisionRecord);
-      const readBack = PATIENT_REGISTRY[state.patient.id].revisions.find(r => r.revisionId === revisionRecord.revisionId);
+      record.revisions.push(revisionRecord);
+      const readBack = record.revisions.find(r => r.revisionId === revisionRecord.revisionId);
 
       if (!readBack) {
-        document.getElementById("chart-save-feedback").innerHTML = `<div class="alert alert-danger">Chart Persistence Failed: Read-back verification failed.</div>`;
+        document.getElementById("chart-save-feedback").innerHTML = `<div class="alert alert-danger">The approval didn't take. Please try again.</div>`;
         return;
       }
 
       state.currentDraftStatus = "finalized";
       document.getElementById("plan-status-label").textContent = `FINALIZED (${readBack.revisionId})`;
       document.getElementById("plan-status-label").className = "tag tag-gold";
-      updateRevisionBadge(`Saved & Verified: ${readBack.revisionId}`);
+      updateRevisionBadge(`Approved in this tab: ${readBack.revisionId}`);
       window.bhwPatientPlan?.refresh();
       renderRevisionHistory();
 
       document.getElementById("chart-save-feedback").innerHTML = `
         <div class="alert alert-info" style="margin-bottom:0;">
-          <strong>Health Core Chart Save Verified (Read-Back Confirmed):</strong> Saved immutable revision <code>${readBack.revisionId}</code> at ${new Date(readBack.timestamp).toLocaleString()} for <strong>${state.patient.id}</strong> (all 124-bank responses + meal plan retained).<br/>
-          <span class="hint">Note: Health Core chart storage is separate from CharmHealth legal-chart sync. Use "Export CharmHealth Package" if external upload is needed.</span>
+          <strong>Approved.</strong> The patient's plan no longer says draft. This approval and the plan are only in this tab.<br/>
+          <span class="hint">Before you close the page, download the patient's plan and print the provider sheet, then add them to the chart. Nothing was saved to Health Core or Charm.</span>
         </div>
       `;
     }
 
     function renderRevisionHistory() {
       if (!state.patient) return;
-      const revs = PATIENT_REGISTRY[state.patient.id].revisions || [];
+      const revs = chartRecord().revisions || [];
       const box = document.getElementById("revision-history-box");
       if (revs.length === 0) {
         box.innerHTML = `<span class="hint">No finalized revisions yet for ${state.patient.id}.</span>`;
@@ -3089,7 +3107,15 @@
   </script>
 <script type="module">
   import { mountNutritionPatientFinder } from "./nutrition-patient-finder.mjs";
+  import { mountAnswersLoader } from "./nutrition-answers-studio.mjs";
+  window.bhwAnswers = mountAnswersLoader({
+    loadPatient: (record) => { document.getElementById("registry-select").value = ""; loadPatientContext(record); },
+    getState: () => state,
+    evaluateSafety: () => evaluateSafetyTriage(),
+    showTab: (id) => switchTab(id),
+  });
   mountNutritionPatientFinder({
+    onBuildPlan: (id, record, say) => window.bhwAnswers.load(id, record, say),
     onUseInStudio(id) {
       const select = document.getElementById("registry-select");
       if (!select || ![...select.options].some((option) => option.value === id)) return;

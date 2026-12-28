@@ -135,7 +135,7 @@ function readAvoids(answers, conditions, blueprint) {
       if (kind === "strict") unread.push({ text: word, source, why: "Not in the food list. Foods with this word in the name were left out; please check ingredients by hand." });
     }
   };
-  read(answers["gi.diagnosed_allergies"], "strict", "Allergy you were diagnosed with");
+  read(answers["gi.diagnosed_allergies"], "strict", "Food allergy you told us about");
   read(answers["gi.intolerances"], "pause", "Intolerance you told us about");
   read(answers["gi.trigger_foods"], "pause", "You told us it brings on symptoms");
   read(answers["sensory.disliked_exclusions"], "preference", "You asked us to leave it out");
@@ -203,7 +203,7 @@ export function buildNutritionPlan(input, template) {
   const bariatric = cond.includes("bariatric") || history.includes("Gastric or bariatric surgery");
   const ppi = /omeprazole|pantoprazole|esomeprazole|lansoprazole|rabeprazole|famotidine/i.test(meds) || support.includes("PPI / Acid-suppressing drug");
   const metformin = /metformin/i.test(meds);
-  const unplannedLoss = /unintentionally/.test(str(a["weight.change_6mo"])) || /^No\b/.test(str(a["weight.intentional"])) || screen.some((x) => /Unintentional/.test(x)) || alarm.includes("Unintentional weight loss");
+  const unplannedLoss = /unintentionally/.test(str(a["weight.change_6mo"])) || (/^No\b/.test(str(a["weight.intentional"])) && !/Gained|Stayed/.test(str(a["weight.change_6mo"]))) || screen.some((x) => /Unintentional/.test(x)) || alarm.includes("Unintentional weight loss");
   const lowIntake = /half|Less than/.test(str(a["appetite.meal_completion"])) || /Reduced/.test(str(a["appetite.two_weeks"])) || screen.includes("Early fullness / reduced appetite");
   const early = /Occasionally|Frequently/.test(str(a["appetite.early_satiety"])) || screen.includes("Early fullness / reduced appetite") || bariatric;
   const chewing = eatBarriers.some((x) => /Chewing/.test(x)) || /Occasionally/.test(str(a["gi.dysphagia_screen"]));
