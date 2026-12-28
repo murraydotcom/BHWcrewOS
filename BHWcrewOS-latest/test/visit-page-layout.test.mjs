@@ -59,3 +59,9 @@ test("the page keeps every field it saves from, and opens closed sections when t
   assert.match(page, /openByDefault = !hasNote\(row\) \|\| structuring \|\| \(warnings\.length > 0 && !warningsResolved\)/);
   assert.match(page, /openSection\(row, "source"\);\s+\$\("dTranscript"\)\.focus\(\)/);
 });
+
+test("the right column ends with room for the floating buttons", () => {
+  const html = readFileSync(new URL("../provider/workflow.html", import.meta.url), "utf8");
+  const space = Number(html.match(/\.detail-rail\{position:sticky[^}]*padding-bottom:(\d+)px/)?.[1] || 0);
+  assert.ok(space >= 120, "the floating buttons take up about 120px at the bottom right");
+});
