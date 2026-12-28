@@ -920,6 +920,16 @@
           </label>
           <span id="patient-plan-blueprint-name" class="hint" style="margin:0;">No Blueprint loaded</span>
         </div>
+        <div id="patient-plan-a1c-row" hidden>
+          <label for="patient-plan-a1c">A1C goal for this patient</label>
+          <input type="text" id="patient-plan-a1c" maxlength="24" placeholder="For example, under 7%" style="max-width:220px;" />
+          <span class="hint">Set by the provider. Left blank, the plan says the goal is one you'll set together.</span>
+        </div>
+        <div id="patient-plan-sodium-row">
+          <label for="patient-plan-sodium">Sodium to have each day, in mg</label>
+          <input type="text" id="patient-plan-sodium" maxlength="40" placeholder="For example, 1,800" style="max-width:220px;" />
+          <span class="hint">Set by the provider, and it wins over the plan's own range. Left blank, patients with high blood pressure get 1,500 to 2,000 mg, unless their chart gives a reason to check first. Type “off” to leave sodium off.</span>
+        </div>
         <div id="patient-plan-review"></div>
         <div class="btn-row">
           <button class="btn" id="patient-plan-open">Open the patient's plan</button>

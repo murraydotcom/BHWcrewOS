@@ -482,6 +482,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   section.card{break-inside:avoid;box-shadow:none}
   details.labs>summary .sum-r::after{content:""}
 }
+@media print{section.card>.eyebrow,section.card>h2,section.card>h3,section.card>.goal,section.card>.why-line,.partline{break-after:avoid}}
 /* Plan tables hold sentences, so their cells wrap; the food amount tables keep serving and amount on one line. */
 .wo.pl td,.wo.pl td:nth-child(2),.wo.pl td:nth-child(3){white-space:normal;overflow-wrap:break-word}
 .lc{white-space:normal;max-width:100%}
@@ -542,10 +543,10 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
 .for-you{font-size:var(--text-xs);margin:8px 0 0;color:var(--fg-muted)}
 .for-you b{color:var(--fg-strong)}
 .pattern{border-radius:var(--radius-lg);padding:var(--space-6);background:var(--bg);border:1px solid var(--border);border-top:3px solid var(--accent);margin-top:var(--space-4)}
-.part{display:flex;align-items:center;gap:14px;margin:var(--space-10) 0 var(--space-5)}
-.part::before,.part::after{content:"";flex:1;height:1px;background:var(--border-strong)}
-.part span{font-family:var(--font-display);font-size:var(--text-lg);color:var(--fg-strong);text-align:center}
-.part small{display:block;font-family:var(--font-sans);font-size:var(--text-xs);color:var(--fg-muted)}
+.partline{display:flex;align-items:center;gap:14px;margin:var(--space-10) 0 var(--space-5)}
+.partline::before,.partline::after{content:"";flex:1;height:1px;background:var(--border-strong)}
+.partline span{font-family:var(--font-display);font-size:var(--text-lg);color:var(--fg-strong);text-align:center}
+.partline small{display:block;font-family:var(--font-sans);font-size:var(--text-xs);color:var(--fg-muted)}
 .navgrp{width:100%;font-size:var(--text-2xs);font-weight:700;letter-spacing:var(--tracking-eyebrow);text-transform:uppercase;color:var(--fg-muted);margin:2px 0 0}
 @media (min-width:641px){.nav{position:static}}
 .check.mini li{margin:0}
@@ -571,7 +572,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   .proc,.sx,.ts,.tile,.fuel-tile,.alert,.pattern,.goal-card,.food,.tl,.check li,.chain li,.rrow,.match,.plate div{break-inside:avoid;box-shadow:none}
   tr{break-inside:avoid} thead{display:table-header-group}
   th,td{padding:6px 7px}
-  .part{margin:18px 0 12px;break-after:avoid}
+  .partline{margin:18px 0 12px;break-after:avoid}
   .topics-btn,.toggle{display:none!important}
   .ts-grid{grid-template-columns:repeat(2,1fr)} .grid.g-auto{grid-template-columns:repeat(2,1fr)}
   footer{break-inside:avoid}
@@ -607,7 +608,8 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
    5. No absolutes in the wording. Say "B vitamins" and list the ones that matter for this patient.
    6. Past or current eating disorder: leave out calories, macros, gram amounts, bars and totals. Keep foods, rhythm and support.
       Pregnancy or breastfeeding: no weight-loss goal. Under 18: use the pediatric plan instead of this file.
-   7. Food amounts are approximate (USDA). Keep the fine-print line.
+   7. Food amounts come from the BHW Food Serving Guide. A food with no amount there is named without one. Keep the fine-print line.
+   7b. Clinical lines come from the books assigned to each section (see the section reference sheets). Books are named on the provider sheet, not here.
    8. Holds patient information once filled in: deliver as a file, not a public link. Save as blueprints/BHW_Nutrition_Plan_<First>_<Last>.html.
    9. BEFORE DELIVERY delete the builder comments like this one. They are hidden on the page but readable in the page source.
 ===================================================================== -->
@@ -676,14 +678,9 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <a href="#zinc">Zinc</a>
     <a href="#b12">Vitamin B12</a>
     <a href="#folate">Folate</a>
-    <a href="#bvits">B1, B2, B3, B6</a>
     <a href="#vitc">Vitamin C</a>
     <a href="#vitd">Vitamin D</a>
     <a href="#calcium">Calcium</a>
-    <a href="#potassium">Potassium</a>
-    <a href="#selenium">Selenium</a>
-    <a href="#copper">Copper</a>
-    <a href="#choline">Choline</a>
     <a href="#omega">Omega-3</a>
     <a href="#quercetin">Quercetin</a>
     <a href="#ferment">Probiotic foods</a>
@@ -698,7 +695,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
 
 <main class="wrap">
 
-<div class="part"><span>Part 1 · Your plan<small>From your nutrition assessment, your labs, and your chart</small></span></div>
+<div class="partline"><span>Part 1 · Your plan<small>From your nutrition assessment, your labs, and your chart</small></span></div>
 
 <!-- MODULE: one -->
 <section class="card" id="one">
@@ -774,10 +771,10 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <!-- END REPEAT -->
   </div>
   <!-- IF: limits -->
-  <h3>Your limits</h3>
-  <div class="wo pl"><table><thead><tr><th>Watch</th><th>Your limit</th><th>Why</th></tr></thead><tbody>
+  <h3>Your amounts to watch</h3>
+  <div class="wo pl"><table><thead><tr><th>What</th><th>How much</th><th>Why</th></tr></thead><tbody>
     <!-- REPEAT: limits -->
-    <tr><td>[[name: Potassium]]</td><td data-l="Your limit">[[limit: about 2,200 mg a day]]</td><td data-l="Why">[[why: reason tied to a lab or condition]]</td></tr>
+    <tr><td>[[name: Potassium]]</td><td data-l="How much">[[limit: small portions of beans, fruit, and dairy]]</td><td data-l="Why">[[why: reason tied to a lab or condition]]</td></tr>
     <!-- END REPEAT -->
   </tbody></table></div>
   <!-- END IF -->
@@ -846,7 +843,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <h3>[[slot: Breakfast]]</h3>
   <div class="ts-grid">[[cards_html: <div class="ts"><div class="ts-top"><h4>Meal name</h4><span class="ts-cat ff">10 min</span></div><p>What's in it, with portions.</p><p class="for-you"><b>Why it fits you:</b> reason</p></div>]]</div>
   <!-- END REPEAT -->
-  <p class="small muted" style="margin-top:14px">Repeating the same few meals is fine. Pick two breakfasts, two lunches, and three dinners, and rotate them.</p>
+  <p class="small muted" style="margin-top:14px"><b>No amount next to a food?</b> Use the plate picture on the <a href="#pattern">eating pattern</a> page. Repeating the same few meals is fine. Pick two breakfasts, two lunches, and three dinners, and rotate them.</p>
 </section>
 <!-- END MODULE -->
 
@@ -930,14 +927,9 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <span class="eyebrow"><span class="num">14</span>Easier work for your kidneys</span>
   <h2>Kidney-friendly eating</h2>
   <p>[[kidney_lead: Their eGFR and potassium in plain words.]]</p>
-  <div class="wo pl"><h4>Lower-potassium swaps</h4><table><thead><tr><th>Go easy on</th><th>Choose more often</th><th>Tip</th></tr></thead><tbody>
-    <!-- REPEAT: k_swaps -->
-    <tr><td>[[hi: Banana]]</td><td data-l="Choose more often">[[lo: ½ cup berries]]</td><td data-l="Tip">[[tip: portion or cooking tip]]</td></tr>
-    <!-- END REPEAT -->
-  </tbody></table></div>
   <div class="grid g-auto">
     <!-- REPEAT: kidney_cards -->
-    <div class="sx"><h4>[[title: Look for "phos" on labels]]</h4><span class="lc p">[[chip: Hidden phosphorus]]</span><p class="why">[[text: how]]</p></div>
+    <div class="sx"><h4>[[title: A planned amount of protein]]</h4><span class="lc p">[[chip: 59 g a day]]</span><p class="why">[[text: how]]</p></div>
     <!-- END REPEAT -->
   </div>
 </section>
@@ -956,7 +948,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: boosters -->
   <div class="wo pl"><h4>Small add-ins when you can't eat much</h4><table><thead><tr><th>Add this</th><th>To this</th><th>It gives you</th></tr></thead><tbody>
     <!-- REPEAT: boosters -->
-    <tr><td>[[add: 2 Tbsp dry milk]]</td><td data-l="To this">[[to: soup, grits, mashed potatoes]]</td><td data-l="It gives you">[[gives: ≈ 50 calories, 5 g protein]]</td></tr>
+    <tr><td>[[add: 6 oz plain Greek yogurt]]</td><td data-l="To this">[[to: fruit, smoothies, a baked potato]]</td><td data-l="It gives you">[[gives: ≈ 17 g protein]]</td></tr>
     <!-- END REPEAT -->
   </tbody></table></div>
   <!-- END IF -->
@@ -1018,13 +1010,13 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
 </section>
 <!-- END MODULE -->
 
-<!-- MODULE: part2 --><div class="part"><span>Part 2 · Your food serving guide<small>How much food matches your goals and doses</small></span></div><!-- END MODULE -->
+<!-- MODULE: part2 --><div class="partline"><span>Part 2 · Your food serving guide<small>How much food matches your goals and doses</small></span></div><!-- END MODULE -->
 
 <!-- MODULE: glance -->
 <section class="card" id="glance">
   <span class="eyebrow"><span class="num">20</span>How close can food get?</span>
   <h2>Food vs. your dose, at a glance</h2>
-  <p>Each bar shows about how much of your goal the <a href="#day">sample day</a> in this plan gives you.</p>
+  <p>Each bar shows about how much of your goal the <a href="#day">sample day</a> in this plan gives you, counting the foods with an amount in your food guide.</p>
   <!-- One row per amount table you keep. Bar width = what the sample day gives, divided by the patient's dose or food goal.
        Bar class: full (about 100%), close (70–99%), part (25–69%), low (under 25%).
        Badges: st good "Food can cover it" or "Food gets you close" · st watch "About half" or "Supplement needed" · st attn "Supplement needed", "Not found in food" or "Depends on absorption". -->
@@ -1046,22 +1038,23 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <p>Fiber softens stool and feeds the good bacteria in your gut. Those bacteria turn fiber into <b>butyrate</b>, a fuel that helps heal your gut lining and calm your immune system. Some foods also have <b>resistant starch</b>, a fiber that forms when starchy foods are cooked and then cooled.</p>
   <div class="wo"><h4>Serving sizes</h4>
     <table><thead><tr><th>Food</th><th>Serving</th><th>Fiber</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="legume" data-n="8"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 8 g</td><td data-l="Good to know">One of the richest sources. Also gives protein.</td></tr>
-      <tr data-avoid="legume highk" data-n="6"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 6 g</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="5.5"><td>Pear, with skin</td><td data-l="Serving">1 medium</td><td data-l="Fiber">≈ 5.5 g</td><td data-l="Good to know">Gentle and naturally loosening.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="8"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 8 g</td><td data-l="Good to know">One of the richest sources. Also gives protein.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="6"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 6 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kgroup" data-n="5.5"><td>Pear, with skin</td><td data-l="Serving">1 medium</td><td data-l="Fiber">≈ 5.5 g</td><td data-l="Good to know">Gentle and naturally loosening.</td></tr>
       <tr data-avoid="seed" data-n="4"><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Soak 15 minutes first, and drink extra water.</td></tr>
-      <tr data-avoid="kiwi highk" data-n="4"><td>Green kiwi</td><td data-l="Serving">2 kiwis</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Studies show 2 a day works as well as fiber powder for constipation.</td></tr>
-      <tr data-avoid="" data-n="4"><td>Raspberries</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Highest-fiber berry.</td></tr>
-      <tr data-avoid="highk" data-n="3"><td>Prunes</td><td data-l="Serving">4 prunes</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Also has sorbitol, a natural sugar that pulls water into stool.</td></tr>
-      <tr data-avoid="nightshade highk" data-n="3"><td>Potato, cooked then chilled</td><td data-l="Serving">1 small, with skin</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Chilling adds resistant starch. Fine to rewarm.</td></tr>
-      <tr data-avoid="" data-n="3"><td>Jicama, raw</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Crunchy prebiotic snack.</td></tr>
-      <tr data-avoid="highk" data-n="2.5"><td>Banana, green-tipped</td><td data-l="Serving">1 small</td><td data-l="Fiber">≈ 2.5 g</td><td data-l="Good to know">Less ripe = more resistant starch.</td></tr>
+      <tr data-avoid="kiwi kgroup" data-n="4"><td>Green kiwi</td><td data-l="Serving">2 kiwis</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Studies show 2 a day works as well as fiber powder for constipation.</td></tr>
+      <tr data-avoid="kgroup" data-n="4"><td>Raspberries</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 4 g</td><td data-l="Good to know">Highest-fiber berry.</td></tr>
+      <tr data-avoid="kgroup" data-n="3"><td>Prunes</td><td data-l="Serving">4 prunes</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Also has sorbitol, a natural sugar that pulls water into stool.</td></tr>
+      <tr data-avoid="nightshade kquiet" data-n="3"><td>Potato, cooked then chilled</td><td data-l="Serving">1 small, with skin</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Chilling adds resistant starch. Fine to rewarm.</td></tr>
+      <tr data-avoid="raw" data-n="3"><td>Jicama, raw</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 3 g</td><td data-l="Good to know">Crunchy prebiotic snack.</td></tr>
+      <tr data-avoid="kgroup" data-n="2.5"><td>Banana, green-tipped</td><td data-l="Serving">1 small</td><td data-l="Fiber">≈ 2.5 g</td><td data-l="Good to know">Less ripe = more resistant starch.</td></tr>
       <tr data-avoid="cruciferous" data-n="2.5"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 2.5 g</td><td data-l="Good to know">Also high in vitamin C.</td></tr>
       <tr data-avoid="seed" data-n="2"><td>Ground flaxseed</td><td data-l="Serving">1 Tbsp</td><td data-l="Fiber">≈ 2 g</td><td data-l="Good to know">Grind it so your body can use it.</td></tr>
-      <tr data-avoid="onion garlic highk" data-n="1.75"><td>Asparagus, onions, garlic, leeks</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 1.5–2 g</td><td data-l="Good to know">Rich in prebiotics that feed good bacteria.</td></tr>
+      <tr data-avoid="onion garlic kquiet" data-n="1.75"><td>Asparagus, onions, garlic, leeks</td><td data-l="Serving">½ cup</td><td data-l="Fiber">≈ 1.5–2 g</td><td data-l="Good to know">Rich in prebiotics that feed good bacteria.</td></tr>
     </tbody></table>
   </div>
   <p class="match">[[fiber_match_html: <b>To match a 5–6 g fiber supplement:</b> 2 kiwis + 1 Tbsp chia ≈ 8 g. <b>To reach 25 g:</b> add ½ cup lentils, a pear, and a vegetable with your meals.]]</p>
+  <!-- IF: fiber_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: fiber_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: fiber_skip --><p class="skip">Skip for now: <!-- REPEAT: fiber_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1079,12 +1072,12 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
       <tr data-avoid="poultry meat animal" data-n="22"><td>Ground turkey</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 22 g</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="22"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 22 g</td><td data-l="Good to know">Plus omega-3.</td></tr>
       <tr data-avoid="shellfish animal" data-n="20"><td>Shrimp</td><td data-l="Serving">3 oz</td><td data-l="Protein">≈ 20 g</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="dairy milk animal ferment" data-n="17"><td>Greek yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="Protein">≈ 17 g</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="dairy milk animal" data-n="13"><td>Cottage cheese</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 12–14 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment kgroup" data-n="17"><td>Greek yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="Protein">≈ 17 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal kgroup" data-n="13"><td>Cottage cheese</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 12–14 g</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="egg animal" data-n="12"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Protein">≈ 12 g</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="soy" data-n="15"><td>Tofu</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 10–20 g</td><td data-l="Good to know">Firmer tofu has more.</td></tr>
-      <tr data-avoid="legume" data-n="9"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 9 g</td><td data-l="Good to know">Plus fiber.</td></tr>
-      <tr data-avoid="seed highk" data-n="8"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Protein">≈ 8 g</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume kgroup" data-n="9"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Protein">≈ 9 g</td><td data-l="Good to know">Plus fiber.</td></tr>
+      <tr data-avoid="seed kquiet" data-n="8"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Protein">≈ 8 g</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="treenut" data-n="6"><td>Almonds</td><td data-l="Serving">1 oz</td><td data-l="Protein">≈ 6 g</td><td data-l="Good to know"></td></tr>
     </tbody></table>
   </div>
@@ -1092,6 +1085,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: nac -->
   <div class="alert info"><span class="bar"></span><div><strong>NAC and your food</strong><p>NAC is a form of cysteine. Cysteine from food: 3 oz chicken or turkey ≈ 300 mg · 2 eggs ≈ 270 mg · 3 oz salmon ≈ 250 mg · ½ cup lentils ≈ 115 mg. Garlic, onion, broccoli, cauliflower, and cabbage help your body make glutathione too.</p></div></div>
   <!-- END IF -->
+  <!-- IF: protein_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: protein_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: protein_skip --><p class="skip">Skip for now: <!-- REPEAT: protein_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1107,15 +1101,15 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <table><thead><tr><th>Food</th><th>Serving</th><th>Iron</th><th>Good to know</th></tr></thead><tbody>
       <tr data-avoid="shellfish animal" data-n="8"><td>Oysters, cooked</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 8 mg</td><td data-l="Good to know">Heme. Also very high in zinc and B12.</td></tr>
       <tr data-avoid="beef redmeat meat animal liver" data-n="5"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 5 mg</td><td data-l="Good to know">Heme.</td></tr>
-      <tr data-avoid="legume highk" data-n="4"><td>White beans, canned</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 4 mg</td><td data-l="Good to know">Plant. Pair with vitamin C.</td></tr>
-      <tr data-avoid="legume" data-n="3"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant.</td></tr>
-      <tr data-avoid="highk" data-n="3"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant. Absorbed less than meat iron.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="4"><td>White beans, canned</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 4 mg</td><td data-l="Good to know">Plant. Pair with vitamin C.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="3"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="kquiet" data-n="3"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant. Absorbed less than meat iron.</td></tr>
       <tr data-avoid="soy" data-n="3"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 3 mg</td><td data-l="Good to know">Plant.</td></tr>
       <tr data-avoid="beef redmeat meat animal" data-n="2.5"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 2.5 mg</td><td data-l="Good to know">Heme.</td></tr>
-      <tr data-avoid="seed highk" data-n="2.5"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Iron">≈ 2.5 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="seed kquiet" data-n="2.5"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Iron">≈ 2.5 mg</td><td data-l="Good to know">Plant.</td></tr>
       <tr data-avoid="caffeine" data-n="2.3"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Iron">≈ 2.3 mg</td><td data-l="Good to know">Plant.</td></tr>
       <tr data-avoid="fish animal" data-n="2"><td>Sardines, canned</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 2 mg</td><td data-l="Good to know">Heme.</td></tr>
-      <tr data-avoid="legume highk" data-n="2"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 2 mg</td><td data-l="Good to know">Plant.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="2"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Iron">≈ 2 mg</td><td data-l="Good to know">Plant.</td></tr>
       <tr data-avoid="poultry meat animal" data-n="1.2"><td>Chicken or turkey, dark meat</td><td data-l="Serving">3 oz</td><td data-l="Iron">≈ 1–1.4 mg</td><td data-l="Good to know">Heme.</td></tr>
     </tbody></table>
   </div>
@@ -1123,6 +1117,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: iron_space -->
   <div class="alert warn"><span class="bar"></span><div><strong>Keep these 2 hours away from your iron</strong><p>Coffee, tea, calcium foods and supplements, and zinc supplements can block iron absorption.</p></div></div>
   <!-- END IF -->
+  <!-- IF: iron_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: iron_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: iron_skip --><p class="skip">Skip for now: <!-- REPEAT: iron_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1135,15 +1130,15 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <p class="why-line"><b>Why this is in your plan:</b> [[magnesium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
   <div class="wo"><h4>Serving sizes</h4>
     <table><thead><tr><th>Food</th><th>Serving</th><th>Magnesium</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="seed highk" data-n="150"><td>Pumpkin seeds</td><td data-l="Serving">1 oz (about ¼ cup)</td><td data-l="Magnesium">≈ 150 mg</td><td data-l="Good to know">The best single source. Also has zinc.</td></tr>
-      <tr data-avoid="highk" data-n="80"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 80 mg</td><td data-l="Good to know">Cooking shrinks it, so you get more per bite.</td></tr>
+      <tr data-avoid="seed kquiet" data-n="150"><td>Pumpkin seeds</td><td data-l="Serving">1 oz (about ¼ cup)</td><td data-l="Magnesium">≈ 150 mg</td><td data-l="Good to know">The best single source. Also has zinc.</td></tr>
+      <tr data-avoid="kquiet" data-n="80"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 80 mg</td><td data-l="Good to know">Cooking shrinks it, so you get more per bite.</td></tr>
       <tr data-avoid="treenut" data-n="80"><td>Almonds</td><td data-l="Serving">1 oz (about 23)</td><td data-l="Magnesium">≈ 80 mg</td><td data-l="Good to know">Or 2 Tbsp almond butter.</td></tr>
-      <tr data-avoid="highk" data-n="75"><td>Swiss chard, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 75 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kquiet" data-n="75"><td>Swiss chard, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 75 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="caffeine" data-n="65"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Magnesium">≈ 65 mg</td><td data-l="Good to know">Has some caffeine, so earlier in the day.</td></tr>
-      <tr data-avoid="legume highk" data-n="60"><td>Black beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 60 mg</td><td data-l="Good to know">Also fiber.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="60"><td>Black beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 60 mg</td><td data-l="Good to know">Also fiber.</td></tr>
       <tr data-avoid="oat gluten wheat" data-n="45"><td>Buckwheat groats, cooked</td><td data-l="Serving">½ cup</td><td data-l="Magnesium">≈ 45 mg</td><td data-l="Good to know">Gluten-free despite the name.</td></tr>
       <tr data-avoid="seed" data-n="40"><td>Chia seeds</td><td data-l="Serving">1 Tbsp</td><td data-l="Magnesium">≈ 40 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="avocado highk" data-n="30"><td>Avocado</td><td data-l="Serving">½ medium</td><td data-l="Magnesium">≈ 30 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="avocado kquiet" data-n="30"><td>Avocado</td><td data-l="Serving">½ medium</td><td data-l="Magnesium">≈ 30 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="25"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Magnesium">≈ 25 mg</td><td data-l="Good to know">Plus omega-3.</td></tr>
     </tbody></table>
   </div>
@@ -1151,6 +1146,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: mag_citrate -->
   <div class="alert warn"><span class="bar"></span><div><strong>Keep your bedtime magnesium citrate</strong><p>Food magnesium refills your stores. The <b>citrate</b> form at bedtime is what draws water into your bowel and softens stool, so keep taking it even on good food days.</p></div></div>
   <!-- END IF -->
+  <!-- IF: magnesium_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: magnesium_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: magnesium_skip --><p class="skip">Skip for now: <!-- REPEAT: magnesium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1168,10 +1164,10 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
       <tr data-avoid="shellfish animal" data-n="3"><td>Crab</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 3 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="pork redmeat meat animal" data-n="3"><td>Pork chop</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 3 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="poultry meat animal" data-n="2.4"><td>Chicken, dark meat</td><td data-l="Serving">3 oz</td><td data-l="Zinc">≈ 2.4 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="seed highk" data-n="2.2"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Zinc">≈ 2.2 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="dairy milk animal ferment highk" data-n="1.7"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Zinc">≈ 1.7 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="seed kquiet" data-n="2.2"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Zinc">≈ 2.2 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment kgroup" data-n="1.7"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Zinc">≈ 1.7 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="treenut" data-n="1.6"><td>Cashews</td><td data-l="Serving">1 oz</td><td data-l="Zinc">≈ 1.6 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume" data-n="1.3"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Zinc">≈ 1.3 mg</td><td data-l="Good to know">Soaking and sprouting beans helps you absorb more.</td></tr>
+      <tr data-avoid="legume kgroup" data-n="1.3"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Zinc">≈ 1.3 mg</td><td data-l="Good to know">Soaking and sprouting beans helps you absorb more.</td></tr>
       <tr data-avoid="egg animal" data-n="0.6"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="Zinc">≈ 0.6 mg</td><td data-l="Good to know"></td></tr>
     </tbody></table>
   </div>
@@ -1179,6 +1175,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: zinc_copper -->
   <div class="alert info"><span class="bar"></span><div><strong>Zinc and copper work as a pair</strong><p>Long-term high-dose zinc can lower copper, so we check both on your labs.</p></div></div>
   <!-- END IF -->
+  <!-- IF: zinc_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: zinc_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: zinc_skip --><p class="skip">Skip for now: <!-- REPEAT: zinc_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1198,13 +1195,14 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
       <tr data-avoid="fish animal" data-n="2.6"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.6 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="2.5"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.5 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="beef redmeat meat animal" data-n="2.4"><td>Ground beef</td><td data-l="Serving">3 oz</td><td data-l="B12">≈ 2.4 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="dairy milk animal highk" data-n="1.2"><td>Milk</td><td data-l="Serving">1 cup</td><td data-l="B12">≈ 1.2 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="dairy milk animal ferment highk" data-n="1"><td>Yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="B12">≈ 1 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal kgroup" data-n="1.2"><td>Milk</td><td data-l="Serving">1 cup</td><td data-l="B12">≈ 1.2 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment kgroup" data-n="1"><td>Yogurt, plain</td><td data-l="Serving">6 oz</td><td data-l="B12">≈ 1 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="egg animal" data-n="0.5"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="B12">≈ 0.5 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="yeast" data-n=""><td>Nutritional yeast, fortified</td><td data-l="Serving">1 Tbsp</td><td data-l="B12">Varies</td><td data-l="Good to know">Check the label. A vegan option.</td></tr>
     </tbody></table>
   </div>
   <p class="match">[[b12_match_html: <b>The daily need (2.4 mcg) is easy from food:</b> 3 oz salmon covers it. Raising a low level usually needs a supplement.]]</p>
+  <!-- IF: b12_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: b12_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: b12_skip --><p class="skip">Skip for now: <!-- REPEAT: b12_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1219,48 +1217,20 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <div class="wo"><h4>Serving sizes</h4>
     <table><thead><tr><th>Food</th><th>Serving</th><th>Folate</th><th>Good to know</th></tr></thead><tbody>
       <tr data-avoid="beef redmeat meat animal liver" data-n="215"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Folate">≈ 215 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume" data-n="180"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 180 mcg</td><td data-l="Good to know">The best plant source.</td></tr>
-      <tr data-avoid="highk" data-n="130"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 130 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume highk" data-n="105"><td>Black-eyed peas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 105 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume kgroup" data-n="180"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 180 mcg</td><td data-l="Good to know">The best plant source.</td></tr>
+      <tr data-avoid="kquiet" data-n="130"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 130 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume kgroup" data-n="105"><td>Black-eyed peas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 105 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="" data-n="90"><td>Asparagus</td><td data-l="Serving">4 spears</td><td data-l="Folate">≈ 90 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="cruciferous highk" data-n="78"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 78 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="cruciferous kquiet" data-n="78"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 78 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="" data-n="64"><td>Romaine lettuce</td><td data-l="Serving">1 cup</td><td data-l="Folate">≈ 64 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="avocado highk" data-n="59"><td>Avocado</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 59 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="avocado kquiet" data-n="59"><td>Avocado</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 59 mcg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="cruciferous" data-n="52"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 52 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume highk" data-n="46"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 46 mcg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="legume kgroup" data-n="46"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Folate">≈ 46 mcg</td><td data-l="Good to know"></td></tr>
     </tbody></table>
   </div>
   <p class="match">[[folate_match_html: <b>To reach 400 mcg:</b> ½ cup lentils + ½ cup cooked spinach + 4 asparagus spears ≈ 400 mcg.]]</p>
+  <!-- IF: folate_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: folate_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: folate_skip --><p class="skip">Skip for now: <!-- REPEAT: folate_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
-</section>
-<!-- END MODULE -->
-
-<!-- MODULE: bvits -->
-<section class="card" id="bvits">
-  <span class="eyebrow"><span class="num">28</span>For turning food into energy</span>
-  <h2>B vitamins: B1, B2, B3, and B6</h2>
-  <div class="goal">[[bvits_goal_html: <span class="lc g">Goal: a mix of these foods most days</span>]]</div>
-  <p class="why-line"><b>Why this is in your plan:</b> [[bvits_why: the lab, answer, condition or Blueprint dose behind it]]</p>
-  <p>These B vitamins help your cells turn food into energy. <b>B6</b> also works with folate and B12 to keep homocysteine down. Your body stores very little of most of them, so small amounts often work better than a lot at once.</p>
-  <div class="wo"><h4>Serving sizes</h4>
-    <table><thead><tr><th>Food</th><th>Serving</th><th>Rich in</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="pork redmeat meat animal" data-n=""><td>Pork tenderloin</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">About two thirds of a day of B1.</td></tr>
-      <tr data-avoid="beef redmeat meat animal liver" data-n=""><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B2, B3, B6</td><td data-l="Good to know">Very high in vitamin A, so once a week is enough. Skip it in pregnancy.</td></tr>
-      <tr data-avoid="fish animal" data-n=""><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">Plus omega-3.</td></tr>
-      <tr data-avoid="poultry meat animal" data-n=""><td>Chicken or turkey breast</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">Lean and easy to batch cook.</td></tr>
-      <tr data-avoid="fish animal" data-n=""><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">Quick, with no cooking.</td></tr>
-      <tr data-avoid="egg animal" data-n=""><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Rich in">B2</td><td data-l="Good to know">About half a day of B2, plus choline.</td></tr>
-      <tr data-avoid="plantok highk" data-n=""><td>Milk or fortified plant milk</td><td data-l="Serving">1 cup</td><td data-l="Rich in">B2</td><td data-l="Good to know">Check the label on plant milk.</td></tr>
-      <tr data-avoid="highk" data-n=""><td>Baked potato, with skin</td><td data-l="Serving">1 medium</td><td data-l="Rich in">B3, B6</td><td data-l="Good to know">The skin adds fiber.</td></tr>
-      <tr data-avoid="seed" data-n=""><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Rich in">B1, B3, B6</td><td data-l="Good to know">Sprinkle on oatmeal or salad.</td></tr>
-      <tr data-avoid="legume highk" data-n=""><td>Black beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Also fiber and magnesium.</td></tr>
-      <tr data-avoid="legume" data-n=""><td>Green peas, frozen</td><td data-l="Serving">½ cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Cheap, and ready in 3 minutes.</td></tr>
-      <tr data-avoid="highk" data-n=""><td>Banana</td><td data-l="Serving">1 medium</td><td data-l="Rich in">B6</td><td data-l="Good to know">Easy when your appetite is low.</td></tr>
-      <tr data-avoid="treenut" data-n=""><td>Almonds</td><td data-l="Serving">1 oz</td><td data-l="Rich in">B2</td><td data-l="Good to know">About 23 nuts.</td></tr>
-      <tr data-avoid="" data-n=""><td>Oatmeal, cooked</td><td data-l="Serving">1 cup</td><td data-l="Rich in">B1</td><td data-l="Good to know">Pair it with protein.</td></tr>
-    </tbody></table>
-  </div>
-  <!-- IF: bvits_skip --><p class="skip">Skip for now: <!-- REPEAT: bvits_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
 
@@ -1272,18 +1242,19 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <p class="why-line"><b>Why this is in your plan:</b> [[vitc_why: the lab, answer, condition or Blueprint dose behind it]]</p>
   <div class="wo"><h4>Serving sizes</h4>
     <table><thead><tr><th>Food</th><th>Serving</th><th>Vitamin C</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="highk" data-n="125"><td>Guava</td><td data-l="Serving">1 fruit</td><td data-l="Vitamin C">≈ 125 mg</td><td data-l="Good to know">The richest everyday fruit.</td></tr>
-      <tr data-avoid="strawberry" data-n="90"><td>Strawberries</td><td data-l="Serving">1 cup halves</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">A few with iron helps you absorb it.</td></tr>
-      <tr data-avoid="highk" data-n="90"><td>Papaya</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">Also gentle on digestion.</td></tr>
-      <tr data-avoid="citrus highk" data-n="70"><td>Orange</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 70 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="kiwi highk" data-n="64"><td>Green kiwi</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 64 mg</td><td data-l="Good to know">Counts toward fiber too.</td></tr>
-      <tr data-avoid="highk" data-n="58"><td>Cantaloupe</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 58 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kgroup" data-n="125"><td>Guava</td><td data-l="Serving">1 fruit</td><td data-l="Vitamin C">≈ 125 mg</td><td data-l="Good to know">The richest everyday fruit.</td></tr>
+      <tr data-avoid="strawberry kgroup" data-n="90"><td>Strawberries</td><td data-l="Serving">1 cup halves</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">A few with iron helps you absorb it.</td></tr>
+      <tr data-avoid="kgroup" data-n="90"><td>Papaya</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 90 mg</td><td data-l="Good to know">Also gentle on digestion.</td></tr>
+      <tr data-avoid="citrus kgroup" data-n="70"><td>Orange</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 70 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kiwi kgroup" data-n="64"><td>Green kiwi</td><td data-l="Serving">1 medium</td><td data-l="Vitamin C">≈ 64 mg</td><td data-l="Good to know">Counts toward fiber too.</td></tr>
+      <tr data-avoid="kgroup" data-n="58"><td>Cantaloupe</td><td data-l="Serving">1 cup cubes</td><td data-l="Vitamin C">≈ 58 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="cruciferous" data-n="50"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Vitamin C">≈ 50 mg</td><td data-l="Good to know">Also helps your liver clear estrogen.</td></tr>
-      <tr data-avoid="cruciferous highk" data-n="48"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Vitamin C">≈ 48 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="citrus" data-n="40"><td>Grapefruit</td><td data-l="Serving">½ fruit</td><td data-l="Vitamin C">≈ 40 mg</td><td data-l="Good to know">Check with us first if you take prescriptions. It changes how some medicines work.</td></tr>
+      <tr data-avoid="cruciferous kquiet" data-n="48"><td>Brussels sprouts, cooked</td><td data-l="Serving">½ cup</td><td data-l="Vitamin C">≈ 48 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="citrus kgroup" data-n="40"><td>Grapefruit</td><td data-l="Serving">½ fruit</td><td data-l="Vitamin C">≈ 40 mg</td><td data-l="Good to know">Check with us first if you take prescriptions. It changes how some medicines work.</td></tr>
     </tbody></table>
   </div>
   <p class="match">[[vitc_match_html: <b>To reach about 300 mg:</b> 2 kiwis + 1 cup strawberries + ½ cup broccoli ≈ 270 mg.]]</p>
+  <!-- IF: vitc_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: vitc_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: vitc_skip --><p class="skip">Skip for now: <!-- REPEAT: vitc_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1301,13 +1272,14 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
       <tr data-avoid="fish animal" data-n="645"><td>Rainbow trout, farmed</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 645 IU</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="570"><td>Salmon, sockeye</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 570 IU</td><td data-l="Good to know">Wild salmon has more than farmed.</td></tr>
       <tr data-avoid="" data-n="366"><td>Mushrooms, UV-treated</td><td data-l="Serving">½ cup</td><td data-l="Vitamin D">≈ 366 IU</td><td data-l="Good to know">Look for "UV-treated" or "high in vitamin D" on the label.</td></tr>
-      <tr data-avoid="plantok highk" data-n="110"><td>Fortified milk or plant milk</td><td data-l="Serving">1 cup</td><td data-l="Vitamin D">≈ 100–120 IU</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="plantok kgroup" data-n="110"><td>Fortified milk or plant milk</td><td data-l="Serving">1 cup</td><td data-l="Vitamin D">≈ 100–120 IU</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="46"><td>Sardines, canned</td><td data-l="Serving">2 sardines</td><td data-l="Vitamin D">≈ 46 IU</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="egg animal" data-n="44"><td>Egg</td><td data-l="Serving">1 large</td><td data-l="Vitamin D">≈ 44 IU</td><td data-l="Good to know">It's in the yolk.</td></tr>
       <tr data-avoid="fish animal" data-n="40"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Vitamin D">≈ 40 IU</td><td data-l="Good to know"></td></tr>
     </tbody></table>
   </div>
   <p class="match">[[vitd_match_html: <b>A good food day</b> (3 oz salmon + 1 cup fortified milk + 2 eggs) gives about 780 IU. Your supplement covers the rest.]]</p>
+  <!-- IF: vitd_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: vitd_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: vitd_skip --><p class="skip">Skip for now: <!-- REPEAT: vitd_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1320,10 +1292,10 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <p class="why-line"><b>Why this is in your plan:</b> [[calcium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
   <div class="wo"><h4>Serving sizes</h4>
     <table><thead><tr><th>Food</th><th>Serving</th><th>Calcium</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="dairy milk animal ferment highk" data-n="415"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Calcium">≈ 415 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="citrus highk" data-n="350"><td>Orange juice, calcium-fortified</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 350 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="dairy milk animal ferment kgroup" data-n="415"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Calcium">≈ 415 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="citrus kgroup" data-n="350"><td>Orange juice, calcium-fortified</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 350 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="fish animal" data-n="325"><td>Sardines, canned with bones</td><td data-l="Serving">3 oz</td><td data-l="Calcium">≈ 325 mg</td><td data-l="Good to know">The soft bones are where the calcium is.</td></tr>
-      <tr data-avoid="plantok highk" data-n="300"><td>Milk or fortified plant milk</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 300 mg</td><td data-l="Good to know">Shake plant milk; the calcium settles.</td></tr>
+      <tr data-avoid="plantok kgroup" data-n="300"><td>Milk or fortified plant milk</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 300 mg</td><td data-l="Good to know">Shake plant milk; the calcium settles.</td></tr>
       <tr data-avoid="soy" data-n="250"><td>Tofu, made with calcium</td><td data-l="Serving">½ cup</td><td data-l="Calcium">≈ 250 mg</td><td data-l="Good to know">Check for "calcium sulfate" on the label.</td></tr>
       <tr data-avoid="fish animal" data-n="180"><td>Salmon, canned with bones</td><td data-l="Serving">3 oz</td><td data-l="Calcium">≈ 180 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="cruciferous" data-n="175"><td>Kale, cooked</td><td data-l="Serving">1 cup</td><td data-l="Calcium">≈ 175 mg</td><td data-l="Good to know"></td></tr>
@@ -1336,114 +1308,8 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   <!-- IF: calcium_space -->
   <div class="alert warn"><span class="bar"></span><div><strong>Spread it out</strong><p>Your body absorbs about 500 mg at a time, so spread calcium foods across the day. Keep them 2 hours away from iron.</p></div></div>
   <!-- END IF -->
+  <!-- IF: calcium_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: calcium_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: calcium_skip --><p class="skip">Skip for now: <!-- REPEAT: calcium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
-</section>
-<!-- END MODULE -->
-
-<!-- MODULE: potassium -->
-<section class="card" id="potassium">
-  <span class="eyebrow"><span class="num">32</span>For blood pressure, muscles, and heart rhythm</span>
-  <h2>Potassium</h2>
-  <div class="goal">[[potassium_goal_html: <span class="lc g">Food goal: 2,600 mg a day (3,400 mg for men)</span><span class="lc w">From food, not pills</span>]]</div>
-  <p class="why-line"><b>Why this is in your plan:</b> [[potassium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
-  <p>Potassium helps your body let go of extra sodium and helps blood vessels relax. Food is the safe way to get it. Potassium pills and salt substitutes can push your level too high, so check with us first.</p>
-  <div class="wo"><h4>Serving sizes</h4>
-    <table><thead><tr><th>Food</th><th>Serving</th><th>Potassium</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="highk" data-n="925"><td>Baked potato, with skin</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 925 mg</td><td data-l="Good to know">Cool it first for more resistant starch.</td></tr>
-      <tr data-avoid="highk" data-n="580"><td>Butternut squash, cooked</td><td data-l="Serving">1 cup</td><td data-l="Potassium">≈ 580 mg</td><td data-l="Good to know">Freezes well.</td></tr>
-      <tr data-avoid="highk" data-n="540"><td>Sweet potato</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 540 mg</td><td data-l="Good to know">Leave the skin on.</td></tr>
-      <tr data-avoid="avocado highk" data-n="485"><td>Avocado</td><td data-l="Serving">½ medium</td><td data-l="Potassium">≈ 485 mg</td><td data-l="Good to know">Also fiber.</td></tr>
-      <tr data-avoid="dairy milk animal ferment highk" data-n="530"><td>Yogurt, plain</td><td data-l="Serving">8 oz</td><td data-l="Potassium">≈ 530 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="highk" data-n="425"><td>Cantaloupe</td><td data-l="Serving">1 cup</td><td data-l="Potassium">≈ 425 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="highk" data-n="420"><td>Spinach, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 420 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="highk" data-n="420"><td>Banana</td><td data-l="Serving">1 medium</td><td data-l="Potassium">≈ 420 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume highk" data-n="365"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 365 mg</td><td data-l="Good to know">Also fiber and iron.</td></tr>
-      <tr data-avoid="legume highk" data-n="360"><td>Kidney beans, cooked</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 360 mg</td><td data-l="Good to know">Rinse canned beans to cut sodium.</td></tr>
-      <tr data-avoid="fish animal" data-n="325"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Potassium">≈ 325 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="nightshade highk" data-n="230"><td>Tomatoes, canned, no salt</td><td data-l="Serving">½ cup</td><td data-l="Potassium">≈ 230 mg</td><td data-l="Good to know"></td></tr>
-    </tbody></table>
-  </div>
-  <p class="match">[[potassium_match_html: <b>To add about 1,500 mg:</b> 1 baked potato + ½ cup lentils + ½ cup spinach.]]</p>
-  <!-- IF: potassium_skip --><p class="skip">Skip for now: <!-- REPEAT: potassium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
-</section>
-<!-- END MODULE -->
-
-<!-- MODULE: selenium -->
-<section class="card" id="selenium">
-  <span class="eyebrow"><span class="num">33</span>For your thyroid and antioxidant defenses</span>
-  <h2>Selenium</h2>
-  <div class="goal">[[selenium_goal_html: <span class="lc g">Food goal: 55 mcg a day</span><span class="lc w">A little goes a long way</span>]]</div>
-  <p class="why-line"><b>Why this is in your plan:</b> [[selenium_why: the lab, answer, condition or Blueprint dose behind it]]</p>
-  <p>Your body uses selenium to turn thyroid hormone into its active form and to protect cells from damage. Food usually covers it.</p>
-  <div class="wo"><h4>Serving sizes</h4>
-    <table><thead><tr><th>Food</th><th>Serving</th><th>Selenium</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="treenut" data-n="95"><td>Brazil nut</td><td data-l="Serving">1 nut</td><td data-l="Selenium">≈ 95 mcg</td><td data-l="Good to know">One is enough. Several a day can be too much.</td></tr>
-      <tr data-avoid="fish animal" data-n="68"><td>Light tuna, canned</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 68 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="fish animal" data-n="45"><td>Sardines, canned</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 45 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="fish animal" data-n="35"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 35 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="beef redmeat meat animal" data-n="33"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 33 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="egg animal" data-n="31"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Selenium">≈ 31 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="poultry meat animal" data-n="26"><td>Turkey breast</td><td data-l="Serving">3 oz</td><td data-l="Selenium">≈ 26 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="soy" data-n="22"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Selenium">≈ 22 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="seed" data-n="15"><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Selenium">≈ 15 mcg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="13"><td>Oatmeal, cooked</td><td data-l="Serving">1 cup</td><td data-l="Selenium">≈ 13 mcg</td><td data-l="Good to know"></td></tr>
-    </tbody></table>
-  </div>
-  <p class="match">[[selenium_match_html: <b>To reach 55 mcg:</b> 3 oz salmon + 2 eggs.]]</p>
-  <!-- IF: selenium_skip --><p class="skip">Skip for now: <!-- REPEAT: selenium_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
-</section>
-<!-- END MODULE -->
-
-<!-- MODULE: copper -->
-<section class="card" id="copper">
-  <span class="eyebrow"><span class="num">34</span>Zinc’s partner</span>
-  <h2>Copper</h2>
-  <div class="goal">[[copper_goal_html: <span class="lc g">Food goal: 0.9 mg a day</span>]]</div>
-  <p class="why-line"><b>Why this is in your plan:</b> [[copper_why: the lab, answer, condition or Blueprint dose behind it]]</p>
-  <p>Copper helps your body move iron and make energy. Zinc and copper share the same doorway, so extra zinc over time can lower copper. That is why we look at the two together.</p>
-  <div class="wo"><h4>Serving sizes</h4>
-    <table><thead><tr><th>Food</th><th>Serving</th><th>Copper</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="shellfish animal" data-n="3.8"><td>Oysters, cooked</td><td data-l="Serving">3 oz</td><td data-l="Copper">≈ 3.8 mg</td><td data-l="Good to know">More than a day in one serving.</td></tr>
-      <tr data-avoid="shellfish animal" data-n="0.7"><td>Crab</td><td data-l="Serving">3 oz</td><td data-l="Copper">≈ 0.7 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="treenut" data-n="0.6"><td>Cashews</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.6 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="caffeine" data-n="0.5"><td>Dark chocolate, 70–85%</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.5 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="seed" data-n="0.5"><td>Sunflower seeds</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.5 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="0.4"><td>Mushrooms, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="soy" data-n="0.4"><td>Tofu, firm</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="seed highk" data-n="0.4"><td>Pumpkin seeds</td><td data-l="Serving">1 oz</td><td data-l="Copper">≈ 0.4 mg</td><td data-l="Good to know">Also zinc.</td></tr>
-      <tr data-avoid="legume" data-n="0.3"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.3 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume" data-n="0.25"><td>Lentils, cooked</td><td data-l="Serving">½ cup</td><td data-l="Copper">≈ 0.25 mg</td><td data-l="Good to know"></td></tr>
-    </tbody></table>
-  </div>
-  <p class="match">[[copper_match_html: <b>To reach 0.9 mg:</b> 1 oz cashews + ½ cup chickpeas.]]</p>
-  <!-- IF: copper_skip --><p class="skip">Skip for now: <!-- REPEAT: copper_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
-</section>
-<!-- END MODULE -->
-
-<!-- MODULE: choline -->
-<section class="card" id="choline">
-  <span class="eyebrow"><span class="num">35</span>For your brain, liver, and cell walls</span>
-  <h2>Choline</h2>
-  <div class="goal">[[choline_goal_html: <span class="lc g">Food goal: 425 mg a day (550 mg for men)</span>]]</div>
-  <p class="why-line"><b>Why this is in your plan:</b> [[choline_why: the lab, answer, condition or Blueprint dose behind it]]</p>
-  <p>Choline builds acetylcholine, a brain chemical for memory and focus. It also helps your liver move fat out.</p>
-  <div class="wo"><h4>Serving sizes</h4>
-    <table><thead><tr><th>Food</th><th>Serving</th><th>Choline</th><th>Good to know</th></tr></thead><tbody>
-      <tr data-avoid="beef redmeat meat animal liver" data-n="360"><td>Beef liver</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 360 mg</td><td data-l="Good to know">Once a week is enough. Skip it in pregnancy.</td></tr>
-      <tr data-avoid="egg animal" data-n="295"><td>Eggs</td><td data-l="Serving">2 large</td><td data-l="Choline">≈ 295 mg</td><td data-l="Good to know">It is in the yolk.</td></tr>
-      <tr data-avoid="beef redmeat meat animal" data-n="100"><td>Beef, lean</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 100 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="fish animal" data-n="77"><td>Salmon</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 77 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="pork redmeat meat animal" data-n="75"><td>Pork tenderloin</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 75 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="poultry meat animal" data-n="73"><td>Chicken breast</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 73 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="71"><td>Cod</td><td data-l="Serving">3 oz</td><td data-l="Choline">≈ 71 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="soy" data-n="44"><td>Edamame</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 44 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="36"><td>Collard greens, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 36 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="legume" data-n="35"><td>Chickpeas, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 35 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="cruciferous" data-n="31"><td>Broccoli, cooked</td><td data-l="Serving">½ cup</td><td data-l="Choline">≈ 31 mg</td><td data-l="Good to know"></td></tr>
-    </tbody></table>
-  </div>
-  <p class="match">[[choline_match_html: <b>To reach about 425 mg:</b> 2 eggs + 3 oz chicken + ½ cup edamame.]]</p>
-  <!-- IF: choline_skip --><p class="skip">Skip for now: <!-- REPEAT: choline_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
 
@@ -1473,6 +1339,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
   </div>
   <p class="small muted">Good for you, but your body turns less than 10% of ALA into EPA and DHA. It doesn't take the place of fish or algae oil.</p>
   <p class="match">[[omega_match_html: <b>To match 2 g from food alone,</b> you'd need about 3 oz of salmon every day. Eating fish 2–3 times a week gives about 0.5–0.8 g a day on average, so keep taking your fish oil.]]</p>
+  <!-- IF: omega_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: omega_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: omega_skip --><p class="skip">Skip for now: <!-- REPEAT: omega_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1489,13 +1356,14 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
       <tr data-avoid="" data-n="15"><td>Capers</td><td data-l="Serving">1 Tbsp</td><td data-l="Quercetin">≈ 15 mg</td><td data-l="Good to know">The richest source by far.</td></tr>
       <tr data-avoid="" data-n="13"><td>Asparagus, cooked</td><td data-l="Serving">½ cup</td><td data-l="Quercetin">≈ 13 mg</td><td data-l="Good to know"></td></tr>
       <tr data-avoid="onion" data-n="12"><td>Red onion, raw</td><td data-l="Serving">¼ cup</td><td data-l="Quercetin">≈ 12 mg</td><td data-l="Good to know">Red beats yellow or white.</td></tr>
-      <tr data-avoid="" data-n="10"><td>Blueberries</td><td data-l="Serving">1 cup</td><td data-l="Quercetin">≈ 10 mg</td><td data-l="Good to know"></td></tr>
-      <tr data-avoid="" data-n="8"><td>Apple, with skin</td><td data-l="Serving">1 medium</td><td data-l="Quercetin">≈ 8 mg</td><td data-l="Good to know">Most of it is in the skin.</td></tr>
+      <tr data-avoid="kgroup" data-n="10"><td>Blueberries</td><td data-l="Serving">1 cup</td><td data-l="Quercetin">≈ 10 mg</td><td data-l="Good to know"></td></tr>
+      <tr data-avoid="kgroup" data-n="8"><td>Apple, with skin</td><td data-l="Serving">1 medium</td><td data-l="Quercetin">≈ 8 mg</td><td data-l="Good to know">Most of it is in the skin.</td></tr>
       <tr data-avoid="cruciferous" data-n="5"><td>Kale, raw</td><td data-l="Serving">1 cup</td><td data-l="Quercetin">≈ 5 mg</td><td data-l="Good to know"></td></tr>
     </tbody></table>
   </div>
   <p class="match">[[quercetin_match_html: <b>A quercetin-rich day</b> (capers, red onion, asparagus, blueberries) gives about 50 mg. That's a small fraction of one capsule.]]</p>
   <p class="small muted">Black and green tea are high in quercetin, but they block iron. Keep tea at least 2 hours away from iron.</p>
+  <!-- IF: quercetin_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: quercetin_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: quercetin_skip --><p class="skip">Skip for now: <!-- REPEAT: quercetin_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1511,12 +1379,13 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <table><thead><tr><th>Food</th><th>Serving</th><th>How to start</th><th>Good to know</th></tr></thead><tbody>
       <tr data-avoid="cruciferous ferment" data-n=""><td>Sauerkraut, raw</td><td data-l="Serving">¼ cup</td><td data-l="How to start">1 Tbsp, then build up</td><td data-l="Good to know">Buy it from the refrigerated aisle. Shelf-stable jars are heated, and heat kills the bacteria.</td></tr>
       <tr data-avoid="ferment" data-n=""><td>Brine pickles</td><td data-l="Serving">1 small spear</td><td data-l="How to start">½ spear</td><td data-l="Good to know">Look for "naturally fermented" or "live cultures," made with salt water, not vinegar.</td></tr>
-      <tr data-avoid="dairy milk animal ferment highk" data-n=""><td>Yogurt or kefir, plain</td><td data-l="Serving">½ cup</td><td data-l="How to start">¼ cup</td><td data-l="Good to know">Look for "live and active cultures." Coconut versions work if dairy is a problem.</td></tr>
+      <tr data-avoid="dairy milk animal ferment kgroup" data-n=""><td>Yogurt or kefir, plain</td><td data-l="Serving">½ cup</td><td data-l="How to start">¼ cup</td><td data-l="Good to know">Look for "live and active cultures." Coconut versions work if dairy is a problem.</td></tr>
       <tr data-avoid="cruciferous ferment" data-n=""><td>Kimchi</td><td data-l="Serving">2 Tbsp</td><td data-l="How to start">1 Tbsp</td><td data-l="Good to know">Contains red pepper.</td></tr>
       <tr data-avoid="soy ferment" data-n=""><td>Miso</td><td data-l="Serving">1 tsp in soup</td><td data-l="How to start">½ tsp</td><td data-l="Good to know">Add after cooking; boiling kills the bacteria. Often made with rice or barley.</td></tr>
       <tr data-avoid="ferment" data-n=""><td>Kombucha</td><td data-l="Serving">4 oz</td><td data-l="How to start">2 oz</td><td data-l="Good to know">Contains yeast and some sugar.</td></tr>
     </tbody></table>
   </div>
+  <!-- IF: ferment_small --><p class="skip">Keep these to small portions while your potassium is up, one of them at a meal. The servings above are for comparing foods: <!-- REPEAT: ferment_small --><span class="chip">[[food: Lentils]]</span> <!-- END REPEAT --></p><!-- END IF -->
   <!-- IF: ferment_skip --><p class="skip">Skip for now: <!-- REPEAT: ferment_skip --><span class="chip">[[food: Trigger food]]</span> <!-- END REPEAT --></p><!-- END IF -->
 </section>
 <!-- END MODULE -->
@@ -1547,6 +1416,7 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <!-- REPEAT: day_totals --><div class="tile"><b>[[value: ≈ 82 g]]</b>[[label: Protein]]</div><!-- END REPEAT -->
   </div>
   <!-- END IF -->
+  <!-- IF: day_note --><p class="small muted">[[day_note: The totals count only the foods with an amount in your food guide, so your real day comes to a little more.]]</p><!-- END IF -->
   <!-- IF: swaps -->
   <h3>Easy trades</h3>
   <ul class="plain"><!-- REPEAT: swaps --><li>[[text: If you skip fish, use chicken or beans.]]</li><!-- END REPEAT --></ul>
@@ -1578,11 +1448,11 @@ footer .contact b{font-family:var(--font-display);font-weight:500;font-size:var(
     <div class="sx"><h4>Read labels</h4><span class="lc w">Hidden triggers</span><p class="why">[[hides: Where their trigger foods hide, e.g. granola, puddings, and gluten-free products often have oat, rice, or corn.]]</p></div>
     <!-- END IF -->
   </div>
-  <p class="fineprint">Amounts are approximate, based on USDA food data, and vary by brand, size, and how food is cooked. This plan goes with your Health Blueprint and doesn't replace your supplement plan or your medicines.</p>
+  <p class="fineprint">Amounts come from the BHW Food Serving Guide. They are approximate and vary by brand, size, and how food is cooked. This plan goes with your Health Blueprint and doesn't replace your supplement plan or your medicines.</p>
 </section>
 <!-- END MODULE -->
 
-<div class="part"><span>Follow-up<small>What to watch for, and when to reach us</small></span></div>
+<div class="partline"><span>Follow-up<small>What to watch for, and when to reach us</small></span></div>
 
 <!-- MODULE: progress | MATCH THE BLUEPRINT: same recheck timing. The weekly check-in log lives in the Blueprint. -->
 <section class="card" id="progress">

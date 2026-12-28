@@ -20,7 +20,7 @@ export function mountPatientPlan({ getState, getContext, questions, doc = docume
     return {
       patient: { name: p.name, sex: p.sex, age: d.age, weightKg: d.weight, heightCm: d.height },
       answers: state.answers, conditions: d.conditions, labs: d.labs, meds: d.chartMeds, redFlags: d.redFlags,
-      blueprint, skipMeals, sample: isMadeUp(p), draft: state.currentDraftStatus !== "finalized",
+      blueprint, skipMeals, a1cGoal: $("patient-plan-a1c").value.trim(), sodiumGoal: $("patient-plan-sodium").value.trim(), sample: isMadeUp(p), draft: state.currentDraftStatus !== "finalized",
       date: new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }),
     };
   };
@@ -40,11 +40,15 @@ export function mountPatientPlan({ getState, getContext, questions, doc = docume
     const status = $("patient-plan-status");
     status.textContent = plan.stopped ? "On hold" : state.currentDraftStatus === "finalized" ? "Ready to give to the patient" : "Draft";
     const list = (title, items, tone) => (items.length ? `<div class="alert ${tone}"><strong>${title}</strong><ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>` : "");
+    const fold = (title, items) => (items.length ? `<details style="margin:8px 0;"><summary><strong>${title}</strong> (${items.length})</summary><ul>${items.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></details>` : "");
+    $("patient-plan-a1c-row").hidden = !plan.diabetes;
     $("patient-plan-review").innerHTML = [
       plan.stopped ? list("No patient plan yet. These come first:", plan.stops, "alert-danger") : "",
       list("Needs a provider's eyes", plan.alerts, "alert-danger"),
       list("Check before it goes out", plan.checks, "alert-warn"),
-      plan.day ? `<p style="margin:8px 0 4px;"><strong>Sample day in the plan</strong> (about ${Math.round(plan.day.totals.kcal)} calories, ${Math.round(plan.day.totals.protein)} g protein)</p><div class="btn-row">${plan.day.meals.map((m) => `<button class="btn btn-sm btn-secondary" data-swap-meal="${escapeHtml(m.id)}" title="Leave this meal out and pick another">${escapeHtml(m.name)} · swap</button>`).join("")}${skipMeals.length ? '<button class="btn btn-sm btn-secondary" data-swap-meal="">Bring back swapped meals</button>' : ""}</div>` : "",
+      fold("Not in the assigned books", plan.gaps),
+      fold("Cautions no assigned book gives, left off the patient's page", plan.outsides),
+      plan.day ? `<p style="margin:8px 0 4px;"><strong>Sample day in the plan</strong> (about ${Math.round(plan.day.totals.protein)} g protein and ${Math.round(plan.day.totals.fiber)} g fiber, counting the foods with an amount in the food guide)</p><div class="btn-row">${plan.day.meals.map((m) => `<button class="btn btn-sm btn-secondary" data-swap-meal="${escapeHtml(m.id)}" title="Leave this meal out and pick another">${escapeHtml(m.name)} · swap</button>`).join("")}${skipMeals.length ? '<button class="btn btn-sm btn-secondary" data-swap-meal="">Bring back swapped meals</button>' : ""}</div>` : "",
     ].join("");
     ["patient-plan-open", "patient-plan-print", "patient-plan-download"].forEach((id) => { $(id).disabled = plan.stopped; });
     return plan;
@@ -77,6 +81,8 @@ export function mountPatientPlan({ getState, getContext, questions, doc = docume
     skipMeals = button.dataset.swapMeal ? [...skipMeals, button.dataset.swapMeal] : [];
     refresh();
   });
+  $("patient-plan-a1c").addEventListener("change", refresh);
+  $("patient-plan-sodium").addEventListener("change", refresh);
   $("patient-plan-blueprint").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";
@@ -95,6 +101,9 @@ export function mountPatientPlan({ getState, getContext, questions, doc = docume
   function reset() {
     blueprint = null; skipMeals = []; plan = null;
     $("patient-plan-card").hidden = true;
+    $("patient-plan-a1c").value = "";
+    $("patient-plan-sodium").value = "";
+    $("patient-plan-a1c-row").hidden = true;
     $("patient-plan-review").innerHTML = "";
     $("patient-plan-blueprint-name").textContent = "No Blueprint loaded";
     say("");
