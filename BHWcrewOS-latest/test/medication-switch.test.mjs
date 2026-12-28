@@ -9,6 +9,7 @@ import {
   medicationAuthorizationCandidates,
   medicationAuthorizationDocument,
 } from "../engine/medication-prior-auth.mjs";
+import { medicationIdentity } from "../engine/medication-switch.mjs";
 import { detectStructuredEncounter, normalizeMedication } from "../engine/structured-encounter.mjs";
 
 // Made-up sentences and the synthetic patient BHW0000 only.
@@ -34,7 +35,7 @@ test("a new start, a switch and a dose increase are told apart", () => {
   assert.equal(candidatesFor("Increase sertraline from 50 mg to 100 mg daily").length, 0);
 });
 
-test("each way of writing a switch opens a case for the new drug and its own dose", () => {
+test("each way of writing a switch is suggested for the new drug and its own dose", () => {
   const cases = [
     ["Switch from sertraline to fluoxetine 20 mg daily", "fluoxetine", "20 mg daily"],
     ["Stop sertraline, switch to fluoxetine 20 mg", "fluoxetine", "20 mg"],
@@ -59,7 +60,7 @@ test("each way of writing a switch opens a case for the new drug and its own dos
   }
 });
 
-test("a new dose, time or form of the same drug opens no case", () => {
+test("a new dose, time or form of the same drug suggests nothing", () => {
   for (const text of [
     "Sertraline changed from 50 mg to 100 mg daily",
     "Metformin dose changed to 1000 mg",
@@ -74,7 +75,7 @@ test("a new dose, time or form of the same drug opens no case", () => {
   }
 });
 
-test("switches that did not happen, or are not about a drug, open no case", () => {
+test("switches that did not happen, or are not about a drug, suggest nothing", () => {
   for (const text of [
     "Declined switching to fluoxetine; continue sertraline 50 mg",
     "Do not switch to Ozempic 0.25 mg",
@@ -91,7 +92,7 @@ test("switches that did not happen, or are not about a drug, open no case", () =
   }
 });
 
-test("stopping one drug and starting another in one sentence opens a case for the new one", () => {
+test("stopping one drug and starting another in one sentence suggests the new one", () => {
   const [candidate] = candidatesFor("Stop sertraline and start fluoxetine 20 mg daily");
   assert.equal(candidate.action, "new");
   assert.equal(candidate.name, "fluoxetine");
@@ -112,7 +113,7 @@ test("the packet asks about the new drug, not the one it replaced", () => {
   assert.equal(packet.medicationEpaCases.length, 1);
   assert.equal(packet.medicationEpaCases[0].medicationName, "Vyvanse");
   assert.equal(packet.medicationEpaCases[0].action, "switched");
-  assert.equal(packet.tasks.some((task) => task.type === "medication_authorization"), true);
+  assert.equal(packet.tasks.some((task) => task.type === "medication_authorization"), false, "a switch is a suggestion, not a task");
 
   const answers = Object.fromEntries(buildMedicationAuthorizationReadiness(packet).candidates[0].questions.map((item) => [item.id, item.answer]));
   assert.equal(answers.requested_medication, "Vyvanse 30 mg every morning");
@@ -142,4 +143,31 @@ test("a case that opens above a saved one does not take its answers or status", 
   assert.equal(fluoxetine.status, "draft");
   assert.notEqual(fluoxetine.id, wegovy.id);
   assert.equal(wegovy.status, "approved");
+});
+
+test("a saved approval stays with its drug when the note or medication list is edited", () => {
+  const packet = buildEncounterPacket(encounterFor("Switch from sertraline to fluoxetine 20 mg daily."));
+  packet.medicationEpaCases[0].status = "approved";
+  packet.medicationEpaCases[0].submission.reference = "SYNTH-REF";
+  const afterEdit = (note) => buildEncounterPacket({ ...packet, note, medications: [], tasks: [], documents: [] }).medicationEpaCases;
+
+  const [bupropion] = afterEdit("Switch from sertraline to bupropion 150 mg daily.");
+  assert.equal(bupropion.medicationName, "bupropion");
+  assert.equal(bupropion.status, "draft");
+  assert.equal(bupropion.submission.reference, "");
+  assert.notEqual(bupropion.id, packet.medicationEpaCases[0].id);
+
+  const moved = afterEdit("Start semaglutide 0.25 mg weekly. Switch from sertraline to fluoxetine 20 mg daily.");
+  assert.deepEqual(moved.map((item) => item.status), ["draft", "approved"]);
+  assert.equal(moved[1].submission.reference, "SYNTH-REF");
+  assert.equal(new Set(moved.map((item) => item.id)).size, 2);
+
+  const [newDose] = afterEdit("Switch from sertraline to fluoxetine 40 mg daily.");
+  assert.equal(newDose.status, "approved");
+});
+
+test("a drug is recognized across dose, wording and brand-only names", () => {
+  assert.equal(medicationIdentity("Start semaglutide 0.25 mg weekly"), medicationIdentity("semaglutide 0.5 mg"));
+  assert.equal(medicationIdentity("Start Zorblax 5 mg daily"), medicationIdentity("Zorblax 10 mg"));
+  assert.notEqual(medicationIdentity("insulin lispro"), medicationIdentity("Start insulin glargine 10 units"));
 });

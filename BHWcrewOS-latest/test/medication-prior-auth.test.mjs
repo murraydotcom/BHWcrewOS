@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { buildEncounterPacket, detectOutputs } from "../engine/encounter-workflow.mjs";
+import { buildEncounterPacket, detectOutputs, refreshEncounterIntelligence } from "../engine/encounter-workflow.mjs";
 import {
   buildMedicationAuthorizationReadiness,
   medicationAction,
@@ -10,6 +10,7 @@ import {
   validateMedicationAuthorizationHandoff,
 } from "../engine/medication-prior-auth.mjs";
 import { materializeEncounterWork } from "../engine/output-work.mjs";
+import { startPriorAuth } from "../engine/prior-auth-state.mjs";
 
 const encounter = {
   id: "ENC-SYNTH-1",
@@ -23,6 +24,11 @@ const encounter = {
   note: "Start semaglutide 0.25 mg subcutaneously weekly for weight management. BMI is 37.2. The patient completed six months of a structured nutrition and exercise program. Metformin was tried for three months and stopped because of gastrointestinal adverse effects.",
 };
 
+const started = (packet) => {
+  packet.medicationEpaCases = packet.medicationEpaCases.map((item) => startPriorAuth(item, "Synthetic Staff"));
+  return refreshEncounterIntelligence(packet);
+};
+
 test("medication action detection distinguishes starts from continuation", () => {
   assert.equal(medicationAction("Start semaglutide 0.25 mg weekly"), "new");
   assert.equal(medicationAction("Increase sertraline to 100 mg daily"), "changed");
@@ -30,8 +36,16 @@ test("medication action detection distinguishes starts from continuation", () =>
   assert.equal(medicationAction("Stop zolpidem"), "stopped");
 });
 
-test("new medication creates a clinical-readiness packet without asserting coverage", () => {
+test("a new medication is only a suggestion until someone starts it", () => {
   const packet = buildEncounterPacket(encounter);
+  assert.equal(packet.medicationEpaCases.length, 1);
+  for (const list of [packet.outputs, packet.tasks, packet.documents]) {
+    assert.equal(list.some((item) => item.type === "medication_authorization"), false);
+  }
+});
+
+test("starting one creates a clinical-readiness packet without asserting coverage", () => {
+  const packet = started(buildEncounterPacket(encounter));
   const output = packet.outputs.find((item) => item.type === "medication_authorization");
   const task = packet.tasks.find((item) => item.type === "medication_authorization");
   const document = packet.documents.find((item) => item.type === "medication_authorization");
@@ -99,7 +113,7 @@ test("missing answers remain visible and are never invented", () => {
 });
 
 test("clinician-edited medication PA drafts survive intelligence refresh", () => {
-  const packet = buildEncounterPacket(encounter);
+  const packet = started(buildEncounterPacket(encounter));
   const priorDocument = packet.documents.find((item) => item.type === "medication_authorization");
   const edited = { ...priorDocument, content: `${priorDocument.content}\n\nClinician reviewed: yes`, status: "ready" };
   const work = materializeEncounterWork(packet, packet.tasks, packet.documents.map((item) => item.id === edited.id ? edited : item), new Date("2026-08-26T16:00:00.000Z"));

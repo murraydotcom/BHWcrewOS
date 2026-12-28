@@ -23,7 +23,7 @@ test("BHW0000: staff generate/audit, then a different provider confirms the fina
     row, $: (id) => elems[id], structuringId: "", analyzingId: "", approvalPendingId: "", cloudClient: null,
     documentationProvider: false, processingErrors: new Map(), notePlanFromDetail: () => ({primaryTemplate:"established_office"}),
     builderInputFromDetail: () => ({ ...row.noteBuilderInput }), WORKFLOW_STATUS, canQueueCharmEntry, clinicalAuditSummary,
-    showToast: (message) => formats.push(message), log: noop, render: noop, persist: noop, sync: noop,
+    showToast: (message) => formats.push(message), log: noop, render: noop, persist: noop, sync: noop, openSection: noop,
     PRIMARY_NOTE_TEMPLATES,
     async queueEncounterSave(packet, action) {
       if (!action) return packet;

@@ -1,4 +1,6 @@
 import { buildMedicationAuthorizationReadiness } from "./medication-prior-auth.mjs";
+import { medicationIdentity } from "./medication-switch.mjs";
+import { isPriorAuthDismissed, isPriorAuthStarted } from "./prior-auth-state.mjs";
 
 const clean = (value, limit = 500) => String(value ?? "").replace(/\s+/g, " ").trim().slice(0, limit);
 const cleanMultiline = (value, limit = 12000) => String(value ?? "").replace(/\r/g, "").trim().slice(0, limit);
@@ -178,6 +180,7 @@ function normalizeQuestion(question = {}, fallback = {}) {
 
 function mergeQuestions(generated = [], existing = []) {
   const existingMap = new Map([].concat(existing || []).map((item) => [item.id, item]));
+  const asked = [].concat(existing || []).filter((item) => String(item?.id || "").startsWith("staff:"));
   return generated.map((item) => {
     const prior = existingMap.get(item.id);
     const generatedQuestion = normalizeQuestion({
@@ -189,7 +192,7 @@ function mergeQuestions(generated = [], existing = []) {
     const normalizedPrior = normalizeQuestion(prior, generatedQuestion);
     const wasEdited = prior.source === "provider" || prior.source === "staff" || prior.disposition === "not_applicable";
     return wasEdited ? normalizedPrior : generatedQuestion;
-  });
+  }).concat(asked.map((item) => normalizeQuestion(item)));
 }
 
 function payerQuestionId(label, index) {
@@ -246,22 +249,79 @@ function normalizeCaseStatus(value) {
   return EPA_CASE_STATUSES[value] ? value : "draft";
 }
 
+const normalizeEvents = (events, now) => [].concat(events || []).slice(-50).map((event) => ({
+  at: iso(event?.at) || new Date(now).toISOString(),
+  text: clean(event?.text, 300),
+})).filter((event) => event.text);
+
+// A case as saved, without rebuilding it from the note.
+export function normalizePriorAuthCase(item = {}, encounter = {}, now = new Date()) {
+  const questions = [].concat(item.questions || []).map((question) => normalizeQuestion(question)).filter((question) => question.id && question.label);
+  const createdAt = iso(item.createdAt) || new Date(now).toISOString();
+  return {
+    version: 1,
+    id: clean(item.id, 200),
+    medicationId: clean(item.medicationId, 160),
+    medicationKey: clean(item.medicationKey || item.id, 200),
+    medicationName: clean(item.medicationName || item.sourceText, 240),
+    sourceText: clean(item.sourceText, 1000),
+    action: clean(item.action, 80),
+    questionSetLabels: [].concat(item.questionSetLabels || []).map((label) => clean(label, 200)).filter(Boolean),
+    status: normalizeCaseStatus(item.status),
+    coverageProfile: normalizeCoverageProfile(item.coverageProfile, encounter),
+    coverageEvidence: normalizeCoverageEvidence(item.coverageEvidence),
+    questions,
+    payerQuestionnaire: normalizeQuestionnaire(item.payerQuestionnaire, questions),
+    providerReview: normalizeProviderReview({ attestedBy: encounter.provider, ...item.providerReview }),
+    submission: normalizeSubmission(item.submission),
+    nextActionAt: iso(item.nextActionAt) || plusHours(createdAt, 24),
+    createdAt,
+    updatedAt: iso(item.updatedAt) || new Date(now).toISOString(),
+    events: normalizeEvents(item.events, now),
+  };
+}
+
+// One case per new, switched or coverage-flagged drug in the note. Each is only a
+// suggestion until a person starts it (see prior-auth-state.mjs).
 export function buildMedicationEpaCases(encounter = {}, existingCases = [], now = new Date()) {
   const readiness = buildMedicationAuthorizationReadiness(encounter);
-  const previousByKey = new Map([].concat(existingCases || []).map((item) => [clean(item.medicationKey || item.medicationId || item.sourceText, 200).toLowerCase(), item]));
-  const usedCases = new Set(readiness.candidates.map((candidate) => previousByKey.get(caseKey(candidate))).filter(Boolean));
-  return readiness.candidates.map((candidate, index) => {
+  // Medication ids are list positions ("medication:1"), so a saved case is matched
+  // by its drug. Otherwise an approval could move to a different drug when the
+  // medication list is edited.
+  const drugOf = (item) => medicationIdentity(item?.name || item?.medicationName || item?.sourceText);
+  const saved = [].concat(existingCases || []).filter(Boolean);
+  const available = new Set(saved);
+  const takePrevious = (matches) => {
+    const found = saved.find((item) => available.has(item) && matches(item));
+    if (found) available.delete(found);
+    return found;
+  };
+  const sameKey = (item, key) => clean(item.medicationKey || item.medicationId || item.sourceText, 200).toLowerCase() === key;
+  // Same place and same drug first, then the same drug anywhere in the list.
+  const previousCases = readiness.candidates.map((candidate) => takePrevious((item) => (
+    sameKey(item, caseKey(candidate)) && drugOf(item) === drugOf(candidate)
+  )));
+  readiness.candidates.forEach((candidate, index) => {
+    previousCases[index] ||= takePrevious((item) => drugOf(item) === drugOf(candidate));
+  });
+  const usedIds = new Set(previousCases.filter(Boolean).map((item) => clean(item.id, 200)));
+  // The id names the drug, so BHW Cloud can tell a returning case from a new one.
+  const newCaseId = (candidate) => {
+    const base = clean(`epa:${drugOf(candidate).replace(/[^a-z0-9]+/g, "-")}`, 190);
+    let id = base;
+    for (let copy = 2; usedIds.has(id); copy += 1) id = `${base}:${copy}`;
+    usedIds.add(id);
+    return id;
+  };
+  const fromNote = readiness.candidates.map((candidate, index) => {
     const key = caseKey(candidate);
-    // Falling back to list position must not hand one drug another drug's saved
-    // answers or status, which would happen when a new case opens above it.
-    const byPosition = usedCases.has(existingCases?.[index]) ? null : existingCases?.[index];
-    const previous = previousByKey.get(key) || byPosition || {};
+    const previous = previousCases[index] || {};
     const questions = mergeQuestions(candidate.questions, previous.questions);
     const questionnaire = normalizeQuestionnaire(previous.payerQuestionnaire, questions);
     const createdAt = iso(previous.createdAt) || iso(encounter.completedAt) || new Date(now).toISOString();
     return {
       version: 1,
-      id: clean(previous.id || `epa:${candidate.id || index + 1}`, 200),
+      id: clean(previous.id, 200) || newCaseId(candidate),
       medicationId: clean(candidate.id, 160),
       medicationKey: key,
       medicationName: clean(candidate.name || candidate.sourceText, 240),
@@ -278,12 +338,13 @@ export function buildMedicationEpaCases(encounter = {}, existingCases = [], now 
       nextActionAt: iso(previous.nextActionAt) || plusHours(createdAt, 24),
       createdAt,
       updatedAt: iso(previous.updatedAt) || new Date(now).toISOString(),
-      events: [].concat(previous.events || []).slice(-50).map((event) => ({
-        at: iso(event?.at) || new Date(now).toISOString(),
-        text: clean(event?.text, 300),
-      })).filter((event) => event.text),
+      events: normalizeEvents(previous.events, now),
     };
   });
+  // A case someone started, or marked not needed, stays when its drug leaves the note
+  // and when it was never in the note.
+  const kept = saved.filter((item) => available.has(item) && item.id && (isPriorAuthStarted(item) || isPriorAuthDismissed(item)));
+  return [...fromNote, ...kept.map((item) => normalizePriorAuthCase(item, encounter, now))];
 }
 
 export function providerQuestionSummary(caseItem = {}) {
@@ -349,16 +410,83 @@ export function updateMedicationEpaCase(caseItem = {}, patch = {}, now = new Dat
   return { ok: true, reasons: [], caseItem: updated };
 }
 
+// A new case is due 24 hours after the visit until someone types a date. A typed
+// follow-up date replaces that automatic date. If the next-action date was typed
+// too, the earlier of the two counts, so neither one is missed.
+export function medicationEpaDueAt(caseItem = {}) {
+  const followUpAt = iso(caseItem.submission?.followUpAt);
+  const nextActionAt = iso(caseItem.nextActionAt);
+  if (!followUpAt || !nextActionAt) return followUpAt || nextActionAt;
+  const minute = (value) => Math.floor(new Date(value).getTime() / 6e4); // The form drops the seconds.
+  const automatic = iso(caseItem.createdAt) && minute(nextActionAt) === minute(plusHours(caseItem.createdAt, 24));
+  return automatic || followUpAt < nextActionAt ? followUpAt : nextActionAt;
+}
+
 export function medicationEpaCaseUrgency(caseItem = {}, now = new Date()) {
-  if (TERMINAL_CASE_STATUSES.has(caseItem.status)) return { level: "complete", label: "Complete", overdue: false };
-  const due = new Date(caseItem.nextActionAt).getTime();
+  if (TERMINAL_CASE_STATUSES.has(caseItem.status)) return { level: "complete", label: "Complete", overdue: false, dueAt: "" };
+  const dueAt = medicationEpaDueAt(caseItem);
+  const due = new Date(dueAt).getTime();
   const current = new Date(now).getTime();
-  if (!Number.isFinite(due)) return { level: "warning", label: "Follow-up date needed", overdue: false };
-  if (due <= current) return { level: "overdue", label: "PA follow-up overdue", overdue: true };
+  if (!Number.isFinite(due)) return { level: "warning", label: "Follow-up date needed", overdue: false, dueAt: "" };
+  if (due <= current) return { level: "overdue", label: "PA follow-up overdue", overdue: true, dueAt };
   const hours = (due - current) / 36e5;
-  if (hours <= 4) return { level: "critical", label: "PA follow-up due soon", overdue: false };
-  if (hours <= 24) return { level: "warning", label: "PA follow-up due today", overdue: false };
-  return { level: "ontrack", label: "PA follow-up scheduled", overdue: false };
+  if (hours <= 4) return { level: "critical", label: "PA follow-up due soon", overdue: false, dueAt };
+  if (hours <= 24) return { level: "warning", label: "PA follow-up due within 24 hours", overdue: false, dueAt };
+  return { level: "ontrack", label: "PA follow-up scheduled", overdue: false, dueAt };
+}
+
+// The first and last of the 30/14/7-day tiers in auth-span.mjs.
+export const APPROVAL_REMINDER_DAYS = 30;
+export const APPROVAL_URGENT_DAYS = 7;
+
+function calendarDaysBetween(from, to) {
+  const day = (value) => {
+    const date = new Date(value);
+    return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  };
+  return Math.round((day(to) - day(from)) / 864e5);
+}
+
+// Only an approved case has an expiration to watch. Entering the renewed date, or
+// closing the case because the drug was stopped, ends the reminder.
+export function medicationApprovalExpiry(caseItem = {}, now = new Date()) {
+  const none = { state: "none", level: "", label: "", needsRenewal: false, days: null };
+  if (caseItem.status !== "approved") return none;
+  const expirationAt = iso(caseItem.submission?.expirationAt);
+  if (!expirationAt) return { ...none, state: "date_needed", level: "warning", label: "Add the approval's expiration date" };
+  const days = calendarDaysBetween(now, expirationAt);
+  if (days < 0) return { state: "expired", level: "overdue", label: "Approval expired", needsRenewal: true, days };
+  const label = days === 0 ? "Approval expires today" : `Approval expires in ${days} day${days === 1 ? "" : "s"}`;
+  if (days <= APPROVAL_URGENT_DAYS) return { state: "expiring", level: "critical", label, needsRenewal: true, days };
+  if (days <= APPROVAL_REMINDER_DAYS) return { state: "expiring", level: "warning", label, needsRenewal: true, days };
+  return { state: "active", level: "complete", label: "Approval active", needsRenewal: false, days };
+}
+
+// Approvals to renew across visits, by visit id. A renewal saved under a later visit
+// for the same patient and drug ends the reminder on the earlier one.
+export function medicationApprovalReminders(encounters = [], now = new Date()) {
+  const approvals = [].concat(encounters || []).flatMap((encounter) => (
+    [].concat(encounter?.medicationEpaCases || []).filter((item) => item?.status === "approved").map((caseItem) => ({
+      encounterId: encounter.id,
+      patientId: clean(encounter.bhwPatientId, 80).toUpperCase(),
+      drug: medicationIdentity(caseItem.medicationName || caseItem.sourceText),
+      expirationAt: iso(caseItem.submission?.expirationAt),
+      caseItem,
+    }))
+  ));
+  const reminders = new Map();
+  for (const approval of approvals) {
+    const expiry = medicationApprovalExpiry(approval.caseItem, now);
+    if (!expiry.needsRenewal) continue;
+    const renewed = approval.patientId && approvals.some((other) => (
+      other.patientId === approval.patientId && other.drug === approval.drug && other.expirationAt > approval.expirationAt
+    ));
+    if (renewed) continue;
+    const list = reminders.get(approval.encounterId) || [];
+    list.push({ ...expiry, caseId: approval.caseItem.id, medicationName: approval.caseItem.medicationName });
+    reminders.set(approval.encounterId, list.sort((left, right) => left.days - right.days));
+  }
+  return reminders;
 }
 
 export function medicationEpaSummary(cases = [], now = new Date()) {
