@@ -11,7 +11,7 @@
 import { GUIDE, MEALS } from "./nutrition-meals.mjs";
 import { GAPS, SHEETS } from "./nutrition-section-sheets.mjs";
 import { fillTemplate, readFoodRows, escapeHtml as esc } from "./nutrition-plan-template.mjs";
-import { AVOID_TERMS, HERITAGE, MED_NOTES, OPTIMAL, PRACTICES, QUESTION_USES, UPGRADES } from "./nutrition-plan-rules.mjs";
+import { AVOID_TERMS, DYSAUTONOMIA_SODIUM, HERITAGE, MED_NOTES, OPTIMAL, PRACTICES, QUESTION_USES, UPGRADES } from "./nutrition-plan-rules.mjs";
 
 const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
 const str = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
@@ -53,9 +53,12 @@ export function fuelTargets(cfg = {}) {
   let p = Math.round(((num(cfg.proteinGPerKg) || 1.2) * (num(cfg.proteinRefWeightLb) || w)) / 2.2046);
   if (num(cfg.proteinMinG) && p < cfg.proteinMinG) p = cfg.proteinMinG;
   if (num(cfg.proteinMaxG) && p > cfg.proteinMaxG) p = cfg.proteinMaxG;
+  // Top of the daily protein range, when there is one. The Blueprint's own number stays the low end.
+  let high = num(cfg.proteinGPerKgHigh) ? Math.round((num(cfg.proteinGPerKgHigh) * (num(cfg.proteinRefWeightLb) || w)) / 2.2046) : null;
+  if (high && num(cfg.proteinMaxG)) high = Math.min(high, cfg.proteinMaxG);
   let f = Math.round((t * (num(cfg.fatPct) || 0.3)) / 9), c = Math.round((t - p * 4 - f * 9) / 4);
   if (num(cfg.carbMaxG) && c > cfg.carbMaxG) { f = Math.round(f + ((c - cfg.carbMaxG) * 4) / 9); c = cfg.carbMaxG; }
-  return { kcal: t, protein: p, fat: f, carbs: Math.max(0, c), fiber: num(cfg.fiberG) || Math.round((14 * t) / 1000), waterOz: num(cfg.waterOz), meals: num(cfg.mealsPerDay) || 3, bmr: Math.round(bmr), tdee: Math.round(tdee) };
+  return { kcal: t, protein: p, proteinHigh: high > p ? high : null, fat: f, carbs: Math.max(0, c), fiber: num(cfg.fiberG) || Math.round((14 * t) / 1000), waterOz: num(cfg.waterOz), meals: num(cfg.mealsPerDay) || 3, bmr: Math.round(bmr), tdee: Math.round(tdee) };
 }
 
 const untag = (html = "") => html.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ").replace(/&#39;|&rsquo;/g, "'").replace(/\s+/g, " ").trim();
@@ -223,10 +226,20 @@ export function buildNutritionPlan(input, template) {
   const wantsLoss = goals.includes("Weight / Fat Loss") || /fat loss/i.test(str(a["weight.preferred_direction"]));
   const lossBlocked = pregnant || gentle || unplannedLoss || lowIntake || cond.includes("frailty") || (bmi !== null && bmi < 20);
   const older = age !== null && age >= 65;
+  // Kidney protein, okayed by the provider on Dec 28, 2026: 0.8 g per kg a day, or 0.8 to 1.0 with diabetes (KID-001, KID-002).
+  // The chart box covers diabetes and prediabetes together, so the range also needs an A1C of 6.5 or a medicine used only for diabetes, as on the lab page.
+  const DM_ONLY = /insulin|glargine|lantus|basaglar|toujeo|lispro|humalog|aspart|novolog|degludec|tresiba|levemir|glipizide|glimepiride|glyburide|gliptin|januvia|tradjenta|pioglitazone|repaglinide|nateglinide/i;
+  const diabetesShown = labs.a1c >= 6.5 || DM_ONLY.test(meds), egfrVeryLow = Boolean(labs.egfr && labs.egfr < 25);
+  const proteinRange = ckd && diabetesShown && !egfrVeryLow;
   const suggested = suggestFuel();
-  const fuel = bp?.fuel && fuelTargets(bp.fuel) ? bp.fuel : suggested;
-  const fromBlueprint = fuel === bp?.fuel;
+  const bpFuel = bp?.fuel && fuelTargets(bp.fuel) ? bp.fuel : null;
+  // A Blueprint at 0.8 is the low end of the same range. Any other amount in it was set for this patient, so it stays as it is.
+  const addHigh = Boolean(bpFuel) && proteinRange && num(bpFuel.proteinGPerKg) === 0.8 && !num(bpFuel.proteinGPerKgHigh) && !num(bpFuel.proteinMinG) && !num(bpFuel.proteinMaxG);
+  const fuel = addHigh ? { ...bpFuel, proteinGPerKgHigh: 1 } : bpFuel || suggested;
+  const fromBlueprint = Boolean(bpFuel);
   const T = fuelTargets(fuel);
+  const proTop = T?.proteinHigh || T?.protein, proText = T?.proteinHigh ? `${T.protein}–${T.proteinHigh}` : `${T?.protein}`;
+  const span = (lo, hi) => (round5(lo) === round5(hi) ? `${round5(lo)}` : `${round5(lo)}–${round5(hi)}`);
   function suggestFuel() {
     if (!kg || !cm || !age) return null;
     const goal = !lossBlocked && wantsLoss && bmi >= 25 ? "lose" : (unplannedLoss || cond.includes("frailty") || (bmi !== null && bmi < 18.5)) && !pregnant ? "gain" : "maintain";
@@ -237,7 +250,7 @@ export function buildNutritionPlan(input, template) {
       heightIn: +(cm / 2.54).toFixed(1), weightLb: +(kg * 2.2046).toFixed(1), age, sex: sexKey, goal,
       activityFactor: num(input.activityFactor) || (cond.includes("frailty") || /sit|desk|none|little|not much/i.test(activity) || !activity ? 1.2 : 1.375),
       rateLbPerWeek: goal === "lose" ? 0.75 : null, surplusKcal: goal === "gain" ? 300 : null, minCalories: null,
-      proteinGPerKg: ckd ? 0.8 : goal === "gain" || cond.includes("frailty") ? 1.3 : 1.2,
+      proteinGPerKgHigh: proteinRange ? 1 : null, proteinGPerKg: ckd ? 0.8 : goal === "gain" || cond.includes("frailty") ? 1.3 : 1.2,
       proteinRefWeightLb: +(refKg * 2.2046).toFixed(1), proteinMinG: bariatric && !ckd ? 60 : null, proteinMaxG: null,
       fatPct: 0.3, carbMaxG: null, fiberG: null,
       // Half the body weight in ounces (FOOD-038), and no more than the food guide's 80 (FOOD-073).
@@ -247,10 +260,13 @@ export function buildNutritionPlan(input, template) {
   const goalKind = fuel?.goal || "maintain";
   const waterText = hf ? "the amount your heart team set" : T?.waterOz ? `${T.waterOz} oz a day` : "the amount your care team set";
   const mealCount = T?.meals || (early ? 5 : 3);
-  const perMeal = T ? (mealCount >= 5 ? `about ${round5((T.protein * 0.28))} g at meals and ${round5(T.protein * 0.1)} g at snacks` : ckd ? `about ${round5(T.protein / 3)} g a meal` : `about ${round5(T.protein * 0.28)}–${round5(T.protein * 0.33)} g a meal`) : "";
-  if (T) use("Daily targets", gentle ? "Numbers left out" : `${fmt(T.kcal)} calories, ${T.protein} g protein, ${T.fiber} g fiber, ${waterText} water`, fromBlueprint ? "Copied from the Health Blueprint" : "Worked out with the Blueprint's formula from chart height, weight, age, and activity", fromBlueprint ? "Blueprint fuel plan" : "Chart + Q122", fromBlueprint ? BLUEPRINT : `BSW-102 FOOD-014${ckd ? " KID-001 KID-002" : " FOOD-116"}${hf ? "" : " FOOD-038 FOOD-073"}`);
+  const perMeal = T ? (mealCount >= 5 ? `about ${span(T.protein * 0.28, proTop * 0.28)} g at meals and ${span(T.protein * 0.1, proTop * 0.1)} g at snacks` : ckd ? `about ${span(T.protein / 3, proTop / 3)} g a meal` : `about ${round5(T.protein * 0.28)}–${round5(T.protein * 0.33)} g a meal`) : "";
+  if (T) use("Daily targets", gentle ? "Numbers left out" : `${fmt(T.kcal)} calories, ${proText} g protein, ${T.fiber} g fiber, ${waterText} water`, fromBlueprint ? `Copied from the Health Blueprint${addHigh ? ", with the kidney book's range for protein" : ""}` : "Worked out with the Blueprint's formula from chart height, weight, age, and activity", fromBlueprint ? "Blueprint fuel plan" : "Chart + Q122", fromBlueprint ? `${BLUEPRINT}${addHigh ? " KID-002" : ""}` : `BSW-102 FOOD-014${ckd ? (proteinRange ? " KID-002" : " KID-001") : " FOOD-116"}${hf ? "" : " FOOD-038 FOOD-073"}`);
   if (T && !ckd) differ("Protein: your Blueprint formula starts at 1.2 g for each kilogram. The Macros manual gives 0.8 up to age 50, 1.0 after, and 1 to 1.5 for older adults or low muscle. The plan uses your formula.");
-  if (T && ckd) differ("Protein with kidney disease: your Blueprint template gives 0.6 to 0.8 g for each kilogram. The kidney book gives about 0.8, or 0.8 to 1.0 with diabetes, and says it is passing on a guideline. The plan uses 0.8 unless the Blueprint says otherwise.");
+  if (T && ckd) differ(`Protein with kidney disease: your Blueprint template gives 0.6 to 0.8 g for each kilogram. The kidney book gives about 0.8, or 0.8 to 1.0 with diabetes, and says it is passing on a guideline. You okayed the kidney book's amounts on Dec 28, 2026. They are for kidney disease without dialysis. ${bpFuel && !addHigh && num(bpFuel.proteinGPerKg) !== 0.8 ? "The plan uses the amount in this patient's Blueprint." : `The plan uses ${T.proteinHigh ? "0.8 to 1.0" : "0.8"} for this patient.`}`);
+  if (T && addHigh) checks.push(`Protein: the Blueprint gives ${T.protein} g a day. With diabetes, this plan gives a range that starts there, ${proText} g.`);
+  if (T && ckd && diabetes && !diabetesShown && !egfrVeryLow) checks.push("Protein: the chart box covers diabetes and prediabetes, and no A1C of 6.5 or higher or medicine used only for diabetes is on file here. The plan uses 0.8 g per kg. With diabetes the kidney book gives 0.8 to 1.0.");
+  if (T && ckd && egfrVeryLow) alerts.push(`Protein: eGFR is ${labs.egfr}. Below 25, the kidney book describes about 0.6 g per kg with close dietitian follow-up (ch 9, p 125), and it passes that on from a guideline. The page shows ${T.protein} g a day. Please confirm the amount before this goes out.`);
   if (T && bp?.fuel && suggested) {
     if (Math.abs(fuelTargets(suggested).protein - T.protein) > 15) checks.push(`Protein: the Blueprint says ${T.protein} g; the assessment suggests about ${fuelTargets(suggested).protein} g. The plan uses the Blueprint.`);
     if (goalKind === "lose" && lossBlocked) checks.push("The Blueprint sets a weight-loss goal, but the assessment shows a reason to wait (unplanned loss, low intake, frailty, pregnancy, or low BMI). Please review before this goes out.");
@@ -299,7 +315,7 @@ export function buildNutritionPlan(input, template) {
   if (/0–1/.test(str(a["plants.veg_servings"]))) because("fiber", "you told us you get 0–1 servings of vegetables a day", "Q33", OWN);
   if (/Fewer than 10/.test(str(a["plants.weekly_diversity"]))) because("fiber", "you told us you eat fewer than 10 different plants a week", "Q35", "GUT-104");
   if (gi.includes("Constipation") || /Hard stools/.test(str(a["gi.bowel_pattern"]))) because("fiber", "you told us about constipation", "Q61, Q63", "FOOD-071 GUT-102");
-  because("protein", T && !gentle ? `your goal is about ${T.protein} g a day` : "it keeps you strong and steady", "Targets", T && fromBlueprint ? BLUEPRINT : "FOOD-068");
+  because("protein", T && !gentle ? `your goal is about ${proText} g a day` : "it keeps you strong and steady", "Targets", T && fromBlueprint ? BLUEPRINT : "FOOD-068");
   if (/0–1/.test(str(a["protein.meals_with_protein"]))) because("protein", "you told us protein shows up at one meal or fewer", "Q30", "FOOD-004");
   const nails = signs.some((x) => /nails/i.test(x)), hair = signs.some((x) => /Hair/i.test(x));
   if (nails) because("protein", "brittle nails can go with low protein", "Q110", "FOOD-062");
@@ -420,7 +436,7 @@ export function buildNutritionPlan(input, template) {
         for (const pl of portions) for (const pd of portions) {
           const parts = [[b, 1], [l, pl], [d, pd], ...sn.map((x) => [x, 1])];
           const n = total(parts, DAY_KEYS);
-          let cost = Math.max(0, T.protein - n.protein) / T.protein * 70 + Math.max(0, n.protein - T.protein * (ckd ? 1.02 : 1.12)) / T.protein * (ckd ? 140 : 70);
+          let cost = Math.max(0, T.protein - n.protein) / T.protein * 70 + Math.max(0, n.protein - proTop * (ckd ? 1.02 : 1.12)) / T.protein * (ckd ? 140 : 70);
           cost += (Math.max(0, T.fiber - n.fiber) / T.fiber) * 35;
           for (const k of nutrientNeeds) cost += Math.max(0, 1 - n[k] / (RDA[k]?.[0] || 1)) * 5;
           if (grams(l.m) && grams(l.m) === grams(d.m)) cost += 4;
@@ -444,8 +460,8 @@ export function buildNutritionPlan(input, template) {
     return n;
   }
   if (day && !gentle) {
-    if (day.n.protein < T.protein * 0.8) checks.push(`The sample day counts about ${Math.round(day.n.protein)} g protein against a goal of ${T.protein} g. Foods with no amount in the food guide, such as bread, rice, and nut butter, aren't counted.`);
-    if (ckd && day.n.protein > T.protein * 1.05) checks.push(`The sample day counts about ${Math.round(day.n.protein)} g protein, over the kidney goal of ${T.protein} g.`);
+    if (day.n.protein < T.protein * 0.8) checks.push(`The sample day counts about ${Math.round(day.n.protein)} g protein against a goal of ${proText} g. Foods with no amount in the food guide, such as bread, rice, and nut butter, aren't counted.`);
+    if (ckd && day.n.protein > proTop * 1.05) checks.push(`The sample day counts about ${Math.round(day.n.protein)} g protein, over the kidney goal of ${proText} g.`);
     gap("FOOD-121");
   }
 
@@ -527,7 +543,7 @@ export function buildNutritionPlan(input, template) {
 
   // -- one page
   X.one_lead = goalWords ? `Your goal: “${oneSentence(goalWords)}.” Here's the short version of how food can help.` : "Here's the short version of how food can help.";
-  L.one_tiles = gentle || !T ? [{ value: `${mealCount} times a day`, label: "Eat by the clock" }, { value: "Protein + color", label: "On your plate" }, { value: cap(waterText), label: "Water" }] : [{ value: `${T.protein} g`, label: ckd ? "Protein a day (your kidney goal)" : "Protein a day" }, { value: `${T.fiber} g`, label: "Fiber a day" }, { value: hf ? "Heart team's limit" : T.waterOz ? `${T.waterOz} oz` : "Ask us", label: "Water a day" }, { value: mealCount >= 5 ? "3 small meals + 2 snacks" : day?.parts.length > 4 ? "3 meals + 2 snacks" : "3 meals + 1 snack", label: "Your rhythm" }];
+  L.one_tiles = gentle || !T ? [{ value: `${mealCount} times a day`, label: "Eat by the clock" }, { value: "Protein + color", label: "On your plate" }, { value: cap(waterText), label: "Water" }] : [{ value: `${proText} g`, label: ckd ? "Protein a day (your kidney goal)" : "Protein a day" }, { value: `${T.fiber} g`, label: "Fiber a day" }, { value: hf ? "Heart team's limit" : T.waterOz ? `${T.waterOz} oz` : "Ask us", label: "Water a day" }, { value: mealCount >= 5 ? "3 small meals + 2 snacks" : day?.parts.length > 4 ? "3 meals + 2 snacks" : "3 meals + 1 snack", label: "Your rhythm" }];
   if (highK) L.one_tiles.splice(1, 0, { value: "Small portions", label: "Beans, fruit, and dairy" });
   L.one_steps = L.first_steps.map((s) => ({ title: s.title, text: s.why }));
   const strict = avoid.items.filter((i) => i.kind === "strict"), pauses = avoid.items.filter((i) => i.kind === "pause"), prefs = avoid.items.filter((i) => i.kind === "preference");
@@ -538,11 +554,11 @@ export function buildNutritionPlan(input, template) {
   // -- targets
   X.targets_eyebrow = fromBlueprint ? "The same numbers as your Health Blueprint" : "Worked out the same way as your Health Blueprint";
   X.targets_lead = goalKind === "lose" ? "Your goal is to lose weight gradually while keeping your muscle." : goalKind === "gain" ? "Your goal right now is to gain weight, muscle first." : "Your goal right now is to hold your weight steady and rebuild your stores.";
-  if (T) L.target_tiles = [{ cls: "", value: fmt(T.kcal), label: "Calories", note: "a day" }, { cls: "p", value: `${T.protein} g`, label: "Protein", note: perMeal }, { cls: "c", value: `${T.carbs} g`, label: "Carbs", note: "a day, spread out" }, { cls: "f", value: `${T.fat} g`, label: "Fat", note: "mostly olive oil, nuts, fish" }, { cls: "", value: `${T.fiber} g`, label: "Fiber", note: bloat ? "build up slowly" : "a day" }, { cls: "w", value: hf ? "Your limit" : T.waterOz ? `${T.waterOz} oz` : "Ask us", label: "Water", note: hf ? "set by your heart team" : "a day" }];
+  if (T) L.target_tiles = [{ cls: "", value: fmt(T.kcal), label: "Calories", note: "a day" }, { cls: "p", value: `${proText} g`, label: "Protein", note: perMeal }, { cls: "c", value: `${T.carbs} g`, label: "Carbs", note: "a day, spread out" }, { cls: "f", value: `${T.fat} g`, label: "Fat", note: "mostly olive oil, nuts, fish" }, { cls: "", value: `${T.fiber} g`, label: "Fiber", note: bloat ? "build up slowly" : "a day" }, { cls: "w", value: hf ? "Your limit" : T.waterOz ? `${T.waterOz} oz` : "Ask us", label: "Water", note: hf ? "set by your heart team" : "a day" }];
   if (T && avoidTags.has("fish") && L.target_tiles[3]) L.target_tiles[3].note = avoidTags.has("treenut") ? "mostly olive oil and seeds" : "mostly olive oil, nuts, seeds";
   const limits = [];
   if (highK) { limits.push({ name: "Potassium", limit: "small portions of beans, fruit, and dairy, one of them at a meal", why: `Your potassium was ${labs.k}. We limit it in food when it's above 5.0.`, refs: "KID-013 KID-017" }); gap("KID-101"); }
-  if (ckd && T) limits.push({ name: "Protein", limit: `about ${T.protein} g a day`, why: "Enough to keep muscle, without extra work for your kidneys.", refs: fromBlueprint ? `${BLUEPRINT} KID-008` : "KID-001 KID-002 KID-008" });
+  if (ckd && T) limits.push({ name: "Protein", limit: `about ${proText} g a day`, why: "Enough to keep muscle, without extra work for your kidneys.", refs: `${fromBlueprint ? `${BLUEPRINT} ` : ""}${addHigh || !fromBlueprint ? (proteinRange ? "KID-002 " : "KID-001 ") : ""}KID-008` });
   // The patient's page gives sodium only as an amount to have in a day, since "under" an amount can read as if none is fine. Limits go to the provider.
   const htn = cond.includes("htn"), setSodium = str(input.sodiumGoal).trim();
   const sodiumOff = /^(leave|keep)?\s*(it )?(off|none|no)\b/i.test(setSodium), sodiumCap = /under|less|below|max|limit|no more|at most|up to|[<≤]/i.test(setSodium);
@@ -550,20 +566,25 @@ export function buildNutritionPlan(input, template) {
   if (setSodium && !sodiumOff && !ownSodium) alerts.push(`Sodium: “${setSodium}” isn't on the patient's page. ${sodiumCap ? "It reads as a limit, and you asked for amounts to have." : "Please write it in mg, such as 1,800 mg."}`);
   const lowSodium = [labs.na, labs.sodium].find((v) => v !== null && v !== undefined && v < 135);
   const sodiumRisks = [lowSodium !== undefined && `blood sodium ${lowSodium}`, hf && "heart failure", cond.includes("dysautonomia") && "dysautonomia", pregnant && "pregnancy or breastfeeding", /lithium/i.test(meds) && "lithium", /sodium chloride|salt tab/i.test(meds) && "sodium tablets", gentle && "an eating disorder history"].filter(Boolean);
-  const sodiumWhy = `This is how much to have in a day${htn ? ", for your blood pressure" : ""}. Your body needs some sodium, so please don't aim for none. Food labels list it in mg.`;
+  const dysautonomia = cond.includes("dysautonomia");
+  const sodiumWhy = `This is how much to have in a day${dysautonomia ? "" : htn ? ", for your blood pressure" : ""}. Your body needs some sodium, so please don't aim for none. Food labels list it in mg.`;
   if (sodiumOff) checks.push("Sodium: you chose to leave it off this patient's page.");
   else if (ownSodium) {
     if (!gentle) limits.push({ name: "Sodium", limit: `${ownSodium} mg a day`, why: sodiumWhy, refs: OWN });
     if (gentle) checks.push("Sodium: the amount you set isn't on the patient's page, because amounts are left out with an eating disorder history.");
-  } else if (htn && sodiumRisks.length) alerts.push(`Sodium: this patient has high blood pressure, and also ${joinAnd(sodiumRisks)}, so the 1,500 to 2,000 mg a day range isn't on their page. For your review: that reason to hold it isn't from your books. If you set an amount to have in a day, that shows instead.`);
+  } else if (dysautonomia) {
+    const hold = [htn && "high blood pressure", ckd && "kidney disease", ...sodiumRisks.filter((x) => x !== "dysautonomia")].filter(Boolean);
+    alerts.push(hold.length
+      ? `Sodium: this patient has dysautonomia, and also ${joinAnd(hold)}, so your usual amount for dysautonomia isn't suggested here. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}The amount is yours to set.`
+      : `Sodium, for your approval: about ${DYSAUTONOMIA_SODIUM.mg} mg a day (about ${DYSAUTONOMIA_SODIUM.salt} of salt), as an amount to have. This is your own amount for dysautonomia, not one from your books. It isn't on the patient's page. To approve it, type the amount in the studio's sodium box.${lowSodium === undefined && num(labs.na ?? labs.sodium) === null ? " No blood sodium is on file here." : ""}`);
+  } else if (htn && sodiumRisks.length) alerts.push(`Sodium: this patient has high blood pressure, and also ${joinAnd(sodiumRisks)}, so the 1,500 to 2,000 mg a day range isn't on their page. That is your rule, and it isn't from your books. If you set an amount to have in a day, that shows instead.`);
   else if (htn) {
     limits.push({ name: "Sodium", limit: "1,500 to 2,000 mg a day", why: sodiumWhy, refs: "FOOD-157" });
     differ(`Sodium: the page gives your pick, Houston's 1,500 to 2,000 mg a day for high blood pressure (nutraceuticals book, ch 18, p 306). The next page and the plan table use 1,500 mg or less (pp 307, 317). ${ckd ? "The kidney book says about 2,300 mg or less (ch 8, p 115)." : "Your Blueprint template says under 2,300 mg."}`);
     checks.push(`Before the sodium range goes out, please check for low blood sodium. ${lowSodium === undefined && num(labs.na ?? labs.sodium) === null ? "None is on file here. " : ""}${/hydrochlorothiazide|chlorthalidone|hctz|indapamide/i.test(meds) ? "This patient takes a water pill that can lower it. " : ""}(This check isn't from your books.)`);
-  } else if (ckd || hf || cond.includes("dysautonomia") || lowSodium !== undefined) alerts.push(`Sodium: ${joinAnd([ckd && "kidney disease", ...sodiumRisks].filter(Boolean))}, with no amount on the patient's page. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}If you set an amount to have in a day, it shows on the page.`);
+  } else if (ckd || hf || lowSodium !== undefined) alerts.push(`Sodium: ${joinAnd([ckd && "kidney disease", ...sodiumRisks].filter(Boolean))}, with no amount on the patient's page. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}If you set an amount to have in a day, it shows on the page.`);
   if (!T && limits.some((l) => l.name === "Sodium")) alerts.push("Sodium: the daily targets need a height, weight, and age, so the sodium amount isn't on the page yet.");
   if (hf) limits.push({ name: "Fluids", limit: "the amount your heart team set", why: "Please follow their number over any other in this plan.", refs: OWN });
-  if (ckd) alerts.push("For your review: the protein amount is in the kidney book, which passes it on from kidney guidelines (KDOQI, NKDEP). You asked for no guidelines, so please confirm you want it on the page.");
   L.limits = gentle ? [] : limits.map(({ refs, ...x }) => x);
   limits.forEach((l) => use("Daily targets", `${l.name}: ${l.limit}`, l.why, "Labs, chart", l.refs));
 
@@ -596,7 +617,7 @@ export function buildNutritionPlan(input, template) {
   if (bp?.pattern) { const clash = AVOID_TERMS.filter((t) => t.re.test(bp.pattern.eatMore) && t.tags.some((x) => avoidTags.has(x))); if (clash.length) checks.push(`The Blueprint's “eat more” list includes ${joinAnd(clash.map((c) => c.label.toLowerCase()))}, which the patient leaves out. The plan's meals leave them out; please correct the Blueprint.`); }
   const keto = said(a["pattern.keto_interest"]);
   if (keto && !/not interested|no interest/i.test(keto)) checks.push(`Asked about keto (Q88: “${oneSentence(keto)}”). Your Gentle Nutrition manual calls it very restrictive, with mostly short-term results. The plan keeps carbs in.${/gliflozin|jardiance|farxiga|invokana|insulin|glipizide|glimepiride|glyburide/i.test(meds) ? " This patient also takes a medicine that makes very low-carb eating risky." : ""}`);
-  const thirdPalm = T ? round5(T.protein / 3) : null;
+  const thirdPalm = T ? span(T.protein / 3, proTop / 3) : null;
   L.plate = [
     { cls: "pp", title: "Protein first", text: ckd ? `${thirdPalm && !gentle ? `About ${thirdPalm} g at a meal. ` : ""}${cap(joinAnd([["tofu", ["soy"]], ["eggs", ["egg"]], ["fish", ["fish"]], ["chicken", ["poultry", "meat"]]].filter(([, t]) => fits(t)).slice(0, 3).map(([n]) => n)))} are good picks.` : "About a palm, 20–30 g. Eat it before you fill up." },
     { cls: "pv", title: "Vegetables", text: `About half your plate, in different colors${avoidTags.has("raw") ? ", cooked" : ""}.` },
@@ -618,7 +639,7 @@ export function buildNutritionPlan(input, template) {
   const crash = /afternoon crash|slump/.test(str(a["energy.daily_pattern"])) || sugarSyms.length > 0;
   const T1 = start, T3 = Math.min(start + 285, 13 * 60 + 30), T4 = T3 + 165, dinner = Math.max(T4 + 120, Math.min(Math.max(T4 + 165, 17 * 60 + 30, last !== null ? last - (last > 19 * 60 ? 30 : 0) : 0), latest !== null ? latest : 20 * 60, 20 * 60));
   const at = (m, words) => (shift ? words : `About ${clock(m)}`);
-  const proteinB = T && !gentle ? (ckd ? `${round5(T.protein / 4)}–${round5(T.protein / 3)} g protein` : `${mealCount >= 5 ? round5(T.protein * 0.22) : round5(T.protein * 0.28)}–${round5(T.protein * 0.33)} g protein`) : "protein";
+  const proteinB = T && !gentle ? (ckd ? `${round5(T.protein / 4)}–${round5(proTop / 3)} g protein` : `${mealCount >= 5 ? round5(T.protein * 0.22) : round5(T.protein * 0.28)}–${round5(T.protein * 0.33)} g protein`) : "protein";
   const R = [{ when: at(T1, "Within an hour of waking"), what: `Breakfast with ${proteinB}.${coffeeFirst ? why.iron ? " Coffee comes about 2 hours later, away from your iron." : " Have your coffee with it." : ""}`, why: arr(a["meals.skipped_which"]).includes("Breakfast") || coffeeFirst ? `This is the meal you told us you tend to miss.${sugarOn ? " Having it can soften the sugar rise after lunch." : ""}` : `Insulin works best in the first half of the day.${sugarOn ? " Breakfast can also soften the sugar rise after lunch." : ""}` }];
   const twoSnacks = mealCount >= 5 || day?.parts.length > 4;
   if (twoSnacks) R.push({ when: at(T1 + 150, "2–3 hours later"), what: "A small snack.", why: early ? "Small and often is easier than one big plate." : "It holds you over to lunch." });
@@ -798,7 +819,7 @@ export function buildNutritionPlan(input, template) {
   // -- kidneys: Nutrition Therapy for Chronic Kidney Disease (readable into chapter 8), then the BHW template
   const K = [], kid = (title, chip, text, refs) => K.push({ title, chip, text, refs });
   if (highK) kid("Beans, fruit, and dairy in small portions", "One at a meal", "These are some of the richer sources of potassium. You can keep them. Have a small portion, and pick one of the three at a meal.", "KID-013 KID-017");
-  if (ckd) kid("A planned amount of protein", T && !gentle ? `${T.protein} g a day` : "Steady portions", `It protects your muscle without extra work for your kidneys. ${cap(joinAnd([["eggs", ["egg"]], ["soy foods such as tofu", ["soy"]], ["fish", ["fish"]]].filter(([, t]) => fits(t)).map(([n]) => n)) || "plant proteins")} are good picks.`, "KID-003 KID-004 KID-007 KID-008");
+  if (ckd) kid("A planned amount of protein", T && !gentle ? `${proText} g a day` : "Steady portions", `It protects your muscle without extra work for your kidneys. ${cap(joinAnd([["eggs", ["egg"]], ["soy foods such as tofu", ["soy"]], ["fish", ["fish"]]].filter(([, t]) => fits(t)).map(([n]) => n)) || "plant proteins")} are good picks.`, "KID-003 KID-004 KID-007 KID-008");
   if (highPhos) kid("Look for “phos” on labels", "Added phosphorus", "Words with “phos” in them mean added phosphorus, which your body may take in more easily. Fast food, packaged meals, and some drinks often have it.", "KID-027 KID-029 KID-030 KID-031");
   if (ckd) kid("Ask before you take something new", "Pain relievers count", "Check with us before ibuprofen or naproxen, products with magnesium, extra vitamin C, vitamins A, E, or K, and herbal remedies.", "KID-090 KID-082 KID-078 KID-079 KID-081");
   if (ckd) kid("A dietitian who knows kidneys", "Ask us for a referral", "Working with one is a recommended part of kidney care, and they can fine-tune this plan with you.", "KID-094");
@@ -823,7 +844,7 @@ export function buildNutritionPlan(input, template) {
   const harder = arr(a["function.limitations"]).filter((x) => x !== "None");
   const muscleOn = goals.includes("Muscle Strength / Preservation") || unplannedLoss || cond.includes("frailty") || older || harder.length > 0;
   X.muscle_lead = `${harder.length ? `You told us ${joinAnd(harder.map(lower1))} ${harder.length > 1 ? "have" : "has"} gotten harder. ` : ""}Muscle is built from the protein you eat and the work you ask it to do. It needs both.`;
-  const perM = T ? round5(T.protein * (ckd ? 0.33 : 0.28)) : 25;
+  const perM = !T ? 25 : ckd ? span(T.protein / 3, proTop / 3) : round5(T.protein * 0.28);
   const protFoods = [["3 oz chicken or fish", ["poultry", "fish"]], ["2 eggs plus a cup of yogurt", ["egg", "dairy"]], ["½ cup firm tofu", ["soy"]], ["1 can of tuna or salmon", ["fish"]], ["2 eggs", ["egg"]]].filter(([n, t]) => fits(t) && !nameBlocked(n) && !(highK && /yogurt/.test(n))).map(([n]) => n).slice(0, 3);
   const MC = [{ title: "Protein at each meal", chip: gentle ? "Each meal" : `About ${perM} g`, text: `Spread it across the day. Good choices are ${joinAnd(protFoods).replace(" and ", " or ").replace(", or", ", or")}.`, refs: "FOOD-116 FOOD-096" }, { title: "Give your muscles some work", chip: "2 to 3 times a week", text: `Strength work can build muscle at older ages too. Start small: stand up from a chair a few times, holding the counter if you need to.${older && !ckd ? " Then have a protein food soon after. In a study of older men, that built more thigh muscle than waiting 2 hours." : ""} Follow the movement plan in your Blueprint.`, refs: `BSW-082 BSW-096 FOOD-116${older && !ckd ? " FOOD-154" : ""}` }];
   if (unplannedLoss) MC.push({ title: "Tell us if the weight keeps dropping", chip: "Don't wait", text: "Losing weight without trying is something we want to look into with you, along with the food plan.", refs: "BSW-079" });
@@ -880,7 +901,7 @@ export function buildNutritionPlan(input, template) {
   if (powdersOn) {
     const plant = avoidTags.has("dairy") || prefsP.includes("Dairy-free / Plant-based");
     if (ckd) powder("<b>Ask us first:</b> powders and shakes can push your protein past your kidney goal.", "KID-008 FOOD-013");
-    else if (T && (using.length || lowIntake || unplannedLoss)) powder(`<b>When to use one:</b> on days food falls short.${gentle ? "" : ` Check the label for the protein, and count it toward your ${T.protein} g.`}`, "FOOD-013");
+    else if (T && (using.length || lowIntake || unplannedLoss)) powder(`<b>When to use one:</b> on days food falls short.${gentle ? "" : ` Check the label for the protein, and count it toward your ${proText} g.`}`, "FOOD-013");
     if (!ckd) powder(`<b>Pick:</b> ${plant ? `a plant protein${avoidTags.has("soy") ? " made from pea or rice" : " such as pea, rice, or soy"}, with` : "one with"} simple ingredients you can name, under 5 grams of sugar, and no artificial sweeteners.`, "FOOD-012");
     if (bad) powder(`<b>You told us:</b> ${esc(oneSentence(lower1(toYou(bad))))}. ${/whey/i.test(bad) && plant ? "Whey comes from milk, so a pea or rice protein skips the lactose." : /whey/i.test(bad) ? "Whey comes from milk, so lactose may be part of it. A pea protein skips it." : "Stop that one for a while and see if it settles."}`, /whey/i.test(bad) ? "GUT-037" : "GUT-042");
     if (prefsP.includes("No artificial sweeteners / gums") || bloat) powder("<b>Read the label:</b> sugar alcohols such as sorbitol, xylitol, and mannitol can cause bloating and cramps. Inulin can too if your gut is unsettled.", "FOOD-022 GUT-060");
@@ -936,14 +957,14 @@ export function buildNutritionPlan(input, template) {
   const NAMES = { fiber: "Fiber", protein: "Protein", iron: "Iron", magnesium: "Magnesium", zinc: "Zinc", b12: "Vitamin B12", folate: "Folate", vitc: "Vitamin C", vitd: "Vitamin D", calcium: "Calcium", omega: "Omega-3 (EPA + DHA)", quercetin: "Quercetin", ferment: "Probiotic strains" };
   const chip = (cls, text) => `<span class="lc${cls ? ` ${cls}` : ""}">${esc(text)}</span>`;
   const LABOF = { iron: "ferritin", magnesium: "rbcmg", zinc: "zinc", b12: "b12", vitd: "vitd" };
-  const goalLabel = (id) => (id === "calcium" ? "1,000–1,200 mg" : `${fmt2(RDA[id][0])} ${unitOf(RDA[id][1])}`);
+  const goalLabel = (id) => (id === "protein" && T?.proteinHigh ? `${proText} g` : id === "calcium" ? "1,000–1,200 mg" : `${fmt2(RDA[id][0])} ${unitOf(RDA[id][1])}`);
   L.glance = [];
   for (const id of nutrients) {
     const s = suppFor(id), [rda, unit] = RDA[id] || [null, null], dose = unit ? doseIn(s, unit) : null;
     const goal = dose || rda;
     const chips = [];
     if (s) chips.push(chip("g", `${/^\d/.test(s.dose) ? "Dose: " : ""}${s.dose}`));
-    if (id === "fiber" || id === "protein") { chips.unshift(chip("g", `Goal: about ${goal} g a day`)); if (id === "protein") chips.push(chip("", cap(perMeal))); if (id === "fiber" && T && day) chips.push(chip("w", "Add slowly")); }
+    if (id === "fiber" || id === "protein") { chips.unshift(chip("g", `Goal: about ${id === "protein" && T ? proText : goal} g a day`)); if (id === "protein") chips.push(chip("", cap(perMeal))); if (id === "fiber" && T && day) chips.push(chip("w", "Add slowly")); }
     else if (id === "ferment") chips.push(chip("g", "Goal: 1 small serving a day"), chip("w", "Start with 1 Tbsp"));
     else if (id === "omega" && !s) chips.push(chip("g", avoidTags.has("fish") ? "Plant omega-3 foods most days" : "Food goal: fish 2 to 3 times a week"));
     else if (rda && id !== "quercetin") chips.push(chip(s ? "" : "g", `Food goal: ${goalLabel(id)} a day`));
@@ -977,7 +998,7 @@ export function buildNutritionPlan(input, template) {
     for (const r of ordered) {
       if (picks.length >= (foodGoal ? 4 : 2) || (foodGoal && sum >= foodGoal * 0.95)) break;
       if (id !== "protein" && isFlesh(r) && picks.some(isFlesh)) continue;
-      if (id === "protein" && ckd && sum + r.amount > goal) continue;
+      if (id === "protein" && ckd && sum + r.amount > (proTop || goal)) continue;
       if (picks.some((p) => p.name.split(/[ ,]/)[0] === r.name.split(/[ ,]/)[0])) continue; picks.push(r); sum += r.amount;
     }
     if (!picks.length) picks.push(rows[0]), (sum = rows[0].amount);
