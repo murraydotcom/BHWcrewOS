@@ -318,3 +318,28 @@ test("the studio builds the patient's file from the same data, in the browser on
   const card = await read("nutrition-patient-plan-studio.mjs");
   assert.equal((card.match(/fetch\(/g) || []).length, 1, "the template is the only thing it loads");
 });
+
+test("kidney protein: 0.8 g per kg, or a range up to 1.0 when the chart shows diabetes", () => {
+  const make = (over = {}, fuel) => {
+    const i = inputFor("BHW0002"); Object.assign(i.labs, over.labs); if (over.meds !== undefined) i.meds = over.meds; if (over.conditions) i.conditions = over.conditions;
+    if (fuel) i.blueprint = readBlueprint(madeUpBlueprint({ patientName: "Samira Patel", heightIn: 63.8, weightLb: 180.8, age: 48, sex: "female", activityFactor: 1.375, goal: "maintain", proteinRefWeightLb: 220.46, ...fuel }));
+    return buildNutritionPlan(i, template);
+  };
+  const says = (plan) => (visible(plan.html).match(/([\d–]+) g Protein a day \(your kidney goal\)/) || [])[1];
+  const withDiabetes = make();
+  assert.ok(Math.abs(withDiabetes.targets.proteinHigh / withDiabetes.targets.protein - 1.25) < 0.03);
+  assert.equal(says(withDiabetes), `${withDiabetes.targets.protein}–${withDiabetes.targets.proteinHigh}`);
+  assert.match(visible(section(withDiabetes.html, "kidney")), new RegExp(`${withDiabetes.targets.protein}–${withDiabetes.targets.proteinHigh} g a day`));
+  // 220.46 lb is 100 kg, so the amounts can be read straight off.
+  assert.equal(says(make({}, { proteinGPerKg: 0.8 })), "80–100");
+  assert.equal(says(make({}, { proteinGPerKg: 0.7 })), "70", "an amount set for the patient stays as it is");
+  assert.equal(says(make({}, { proteinGPerKg: 0.8, proteinGPerKgHigh: 0.9 })), "80–90");
+  assert.equal(says(make({ conditions: ["ckd"], labs: { a1c: 5.4 }, meds: "" }, { proteinGPerKg: 0.8 })), "80");
+  const unsure = make({ labs: { a1c: 6 }, meds: "Metformin 500 mg" }, { proteinGPerKg: 0.8 });
+  assert.equal(says(unsure), "80"); assert.ok(unsure.checks.some((c) => /covers diabetes and prediabetes/.test(c)));
+  assert.equal(says(make({ labs: { a1c: 6 }, meds: "Insulin glargine" }, { proteinGPerKg: 0.8 })), "80–100");
+  const low = make({ labs: { egfr: 22 } }, { proteinGPerKg: 0.8 });
+  assert.equal(says(low), "80"); assert.ok(low.alerts.some((a) => /eGFR is 22/.test(a)));
+  assert.equal(make({ conditions: ["t2dm"], labs: { egfr: 90 } }).targets.proteinHigh, null, "no kidney disease, no kidney range");
+  for (const plan of [withDiabetes, low, unsure]) assert.ok(!plan.alerts.some((a) => /For your review: the protein amount/.test(a)), "the amount is settled");
+});
