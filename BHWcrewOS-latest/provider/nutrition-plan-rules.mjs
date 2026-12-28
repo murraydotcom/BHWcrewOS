@@ -2,6 +2,9 @@
 // "refs" are line ids from the section reference sheets (nutrition-section-sheets.mjs), so each clinical line can name its book.
 // "outside" is a caution the assigned books don't cover. It goes to the provider sheet and not to the patient.
 
+// How much sodium to have in a day with dysautonomia. Amaris set it on Dec 28, 2026, for the provider sheet only.
+export const DYSAUTONOMIA_SODIUM = Object.freeze({ mg: "3,000 to 4,000", salt: "7.5 to 10 g" });
+
 // ---------------------------------------------------------------- BHW optimal ranges (Amaris's targets, not lab reference intervals)
 export const OPTIMAL = Object.freeze({
   ferritin: { label: "Ferritin", low: 60, high: 100, unit: "ng/mL", goal: "60–100" },

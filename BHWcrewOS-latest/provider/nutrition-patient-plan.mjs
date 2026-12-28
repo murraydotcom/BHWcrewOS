@@ -11,7 +11,7 @@
 import { GUIDE, MEALS } from "./nutrition-meals.mjs";
 import { GAPS, SHEETS } from "./nutrition-section-sheets.mjs";
 import { fillTemplate, readFoodRows, escapeHtml as esc } from "./nutrition-plan-template.mjs";
-import { AVOID_TERMS, HERITAGE, MED_NOTES, OPTIMAL, PRACTICES, QUESTION_USES, UPGRADES } from "./nutrition-plan-rules.mjs";
+import { AVOID_TERMS, DYSAUTONOMIA_SODIUM, HERITAGE, MED_NOTES, OPTIMAL, PRACTICES, QUESTION_USES, UPGRADES } from "./nutrition-plan-rules.mjs";
 
 const arr = (v) => (Array.isArray(v) ? v : v === undefined || v === null || v === "" ? [] : [v]);
 const str = (v) => (Array.isArray(v) ? v.join(", ") : String(v ?? "")).trim();
@@ -566,17 +566,23 @@ export function buildNutritionPlan(input, template) {
   if (setSodium && !sodiumOff && !ownSodium) alerts.push(`Sodium: “${setSodium}” isn't on the patient's page. ${sodiumCap ? "It reads as a limit, and you asked for amounts to have." : "Please write it in mg, such as 1,800 mg."}`);
   const lowSodium = [labs.na, labs.sodium].find((v) => v !== null && v !== undefined && v < 135);
   const sodiumRisks = [lowSodium !== undefined && `blood sodium ${lowSodium}`, hf && "heart failure", cond.includes("dysautonomia") && "dysautonomia", pregnant && "pregnancy or breastfeeding", /lithium/i.test(meds) && "lithium", /sodium chloride|salt tab/i.test(meds) && "sodium tablets", gentle && "an eating disorder history"].filter(Boolean);
-  const sodiumWhy = `This is how much to have in a day${htn ? ", for your blood pressure" : ""}. Your body needs some sodium, so please don't aim for none. Food labels list it in mg.`;
+  const dysautonomia = cond.includes("dysautonomia");
+  const sodiumWhy = `This is how much to have in a day${dysautonomia ? "" : htn ? ", for your blood pressure" : ""}. Your body needs some sodium, so please don't aim for none. Food labels list it in mg.`;
   if (sodiumOff) checks.push("Sodium: you chose to leave it off this patient's page.");
   else if (ownSodium) {
     if (!gentle) limits.push({ name: "Sodium", limit: `${ownSodium} mg a day`, why: sodiumWhy, refs: OWN });
     if (gentle) checks.push("Sodium: the amount you set isn't on the patient's page, because amounts are left out with an eating disorder history.");
-  } else if (htn && sodiumRisks.length) alerts.push(`Sodium: this patient has high blood pressure, and also ${joinAnd(sodiumRisks)}, so the 1,500 to 2,000 mg a day range isn't on their page. For your review: that reason to hold it isn't from your books. If you set an amount to have in a day, that shows instead.`);
+  } else if (dysautonomia) {
+    const hold = [htn && "high blood pressure", ckd && "kidney disease", ...sodiumRisks.filter((x) => x !== "dysautonomia")].filter(Boolean);
+    alerts.push(hold.length
+      ? `Sodium: this patient has dysautonomia, and also ${joinAnd(hold)}, so your usual amount for dysautonomia isn't suggested here. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}The amount is yours to set.`
+      : `Sodium, for your approval: about ${DYSAUTONOMIA_SODIUM.mg} mg a day (about ${DYSAUTONOMIA_SODIUM.salt} of salt), as an amount to have. This is your own amount for dysautonomia, not one from your books. It isn't on the patient's page. To approve it, type the amount in the studio's sodium box.${lowSodium === undefined && num(labs.na ?? labs.sodium) === null ? " No blood sodium is on file here." : ""}`);
+  } else if (htn && sodiumRisks.length) alerts.push(`Sodium: this patient has high blood pressure, and also ${joinAnd(sodiumRisks)}, so the 1,500 to 2,000 mg a day range isn't on their page. That is your rule, and it isn't from your books. If you set an amount to have in a day, that shows instead.`);
   else if (htn) {
     limits.push({ name: "Sodium", limit: "1,500 to 2,000 mg a day", why: sodiumWhy, refs: "FOOD-157" });
     differ(`Sodium: the page gives your pick, Houston's 1,500 to 2,000 mg a day for high blood pressure (nutraceuticals book, ch 18, p 306). The next page and the plan table use 1,500 mg or less (pp 307, 317). ${ckd ? "The kidney book says about 2,300 mg or less (ch 8, p 115)." : "Your Blueprint template says under 2,300 mg."}`);
     checks.push(`Before the sodium range goes out, please check for low blood sodium. ${lowSodium === undefined && num(labs.na ?? labs.sodium) === null ? "None is on file here. " : ""}${/hydrochlorothiazide|chlorthalidone|hctz|indapamide/i.test(meds) ? "This patient takes a water pill that can lower it. " : ""}(This check isn't from your books.)`);
-  } else if (ckd || hf || cond.includes("dysautonomia") || lowSodium !== undefined) alerts.push(`Sodium: ${joinAnd([ckd && "kidney disease", ...sodiumRisks].filter(Boolean))}, with no amount on the patient's page. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}If you set an amount to have in a day, it shows on the page.`);
+  } else if (ckd || hf || lowSodium !== undefined) alerts.push(`Sodium: ${joinAnd([ckd && "kidney disease", ...sodiumRisks].filter(Boolean))}, with no amount on the patient's page. ${ckd ? "The kidney book says about 2,300 mg a day or less (ch 8, p 115), and it passes that on from a guideline. " : ""}If you set an amount to have in a day, it shows on the page.`);
   if (!T && limits.some((l) => l.name === "Sodium")) alerts.push("Sodium: the daily targets need a height, weight, and age, so the sodium amount isn't on the page yet.");
   if (hf) limits.push({ name: "Fluids", limit: "the amount your heart team set", why: "Please follow their number over any other in this plan.", refs: OWN });
   L.limits = gentle ? [] : limits.map(({ refs, ...x }) => x);

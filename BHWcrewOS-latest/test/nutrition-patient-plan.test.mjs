@@ -295,6 +295,24 @@ test("sodium is an amount to have, for high blood pressure or when the provider 
   assert.ok(make("BHW0002").outsides.some((o) => /^Salt substitutes/.test(o)), "the potassium warning stays with the provider");
 });
 
+test("dysautonomia gets its own sodium amount on the provider sheet, and the patient's page waits for the provider", () => {
+  const word = /sodium|\bsalt(y|s|ed)?\b/i, amount = /3,000 to 4,000 mg a day \(about 7\.5 to 10 g of salt\), as an amount to have/;
+  const make = (over) => { const plan = buildNutritionPlan(inputFor("BHW0001", over), template); return { ...plan, text: visible(plan.html).replace(/made with salt water/g, ""), sheet: visible(renderProviderSheet(plan)) }; };
+  const alone = make({ conditions: ["dysautonomia"] });
+  lacks(alone.text, word, "nothing on the patient's page");
+  assert.match(alone.sheet, amount);
+  const approved = make({ conditions: ["dysautonomia"], sodiumGoal: "3,000 to 4,000" });
+  assert.match(approved.text, /Sodium 3,000 to 4,000 mg a day/);
+  lacks(approved.sheet, /for your approval: about 3,000/, "nothing left to approve");
+  const labs = plain(studio.PATIENT_REGISTRY.BHW0001).labs, patient = inputFor("BHW0001").patient;
+  for (const [over, why] of [[{ conditions: ["dysautonomia", "htn"] }, "high blood pressure"], [{ conditions: ["dysautonomia", "hf"] }, "heart failure"], [{ conditions: ["dysautonomia", "ckd"] }, "kidney disease"], [{ conditions: ["dysautonomia"], labs: { ...labs, egfr: 48 } }, "kidney disease"], [{ conditions: ["dysautonomia", "pregnant"] }, "pregnancy"], [{ conditions: ["dysautonomia"], patient: { ...patient, sex: "pregnant_lactating" } }, "pregnancy"], [{ conditions: ["dysautonomia"], meds: "Lithium 300 mg" }, "lithium"], [{ conditions: ["dysautonomia", "ed_history"] }, "eating disorder"], [{ conditions: ["dysautonomia"], labs: { ...labs, na: 131 } }, "blood sodium 131"]]) {
+    const plan = make(over);
+    lacks(plan.text, word, `${why}: nothing on the patient's page`);
+    lacks(plan.sheet, /3,000 to 4,000/, `${why}: no amount suggested`);
+    assert.ok(plan.alerts.some((x) => x.includes("dysautonomia") && x.includes(why)), why);
+  }
+});
+
 test("a food in “skip or pause” isn't offered anywhere else", () => {
   const yogurt = (plan) => visible(`<body>${["meals", "day", "usual", "shop"].map((id) => section(plan.html, id)).join("")}`);
   const kidney = buildNutritionPlan(inputFor("BHW0002"), template);
