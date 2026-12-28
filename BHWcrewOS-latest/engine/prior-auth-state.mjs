@@ -42,8 +42,10 @@ export function hasPriorAuthWork(item = {}) {
     || typedDueDate;
 }
 
-export const isPriorAuthStarted = (item = {}) => priorAuthMark(item)?.state === "started" || hasPriorAuthWork(item);
-export const isPriorAuthDismissed = (item = {}) => !isPriorAuthStarted(item) && priorAuthMark(item)?.state === "dismissed";
+// "Not needed" is a person's latest word, so it also covers a case taken back after a start.
+// What was entered stays on the case and returns with "Show again".
+export const isPriorAuthDismissed = (item = {}) => priorAuthMark(item)?.state === "dismissed";
+export const isPriorAuthStarted = (item = {}) => !isPriorAuthDismissed(item) && (priorAuthMark(item)?.state === "started" || hasPriorAuthWork(item));
 export const startedPriorAuths = (cases = []) => [].concat(cases || []).filter(isPriorAuthStarted);
 export const suggestedPriorAuths = (cases = []) => [].concat(cases || []).filter((item) => !isPriorAuthStarted(item) && !isPriorAuthDismissed(item));
 
@@ -61,3 +63,15 @@ export function startPriorAuth(item, person, now = new Date()) {
 }
 export const dismissPriorAuth = (item, person, now = new Date()) => (isPriorAuthStarted(item) ? item : marked(item, "dismissed", person, now));
 export const restorePriorAuth = (item, person, now = new Date()) => (isPriorAuthDismissed(item) ? marked(item, "suggested", person, now) : item);
+
+// A case started by mistake can come off the list until a provider signs it or it goes to
+// the plan. After that it ends through its stage, with the outcome recorded.
+export function canTakeBackPriorAuth(item = {}) {
+  const submission = item.submission || {};
+  return isPriorAuthStarted(item)
+    && ["draft", "provider_review"].includes(item.status || "draft")
+    && !item.providerReview?.attested
+    && (submission.method || "none") === "none"
+    && !["reference", "submittedAt", "decisionAt", "expirationAt"].some((field) => Boolean(submission[field]));
+}
+export const takeBackPriorAuth = (item, person, now = new Date()) => (canTakeBackPriorAuth(item) ? marked(item, "dismissed", person, now) : item);

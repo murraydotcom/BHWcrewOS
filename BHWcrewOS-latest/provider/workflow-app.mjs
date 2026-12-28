@@ -44,7 +44,7 @@ import {
 } from "../engine/structured-encounter.mjs";
 import { visitSafetyStrip } from "../engine/visit-safety-strip.mjs";
 import { validateMedicationAuthorizationHandoff } from "../engine/medication-prior-auth.mjs";
-import { dismissPriorAuth, isPriorAuthDismissed, restorePriorAuth, startPriorAuth, startedPriorAuths, suggestedPriorAuths } from "../engine/prior-auth-state.mjs";
+import { canTakeBackPriorAuth, dismissPriorAuth, isPriorAuthDismissed, restorePriorAuth, startPriorAuth, startedPriorAuths, suggestedPriorAuths, takeBackPriorAuth } from "../engine/prior-auth-state.mjs";
 import {
   PRIOR_AUTH_KINDS,
   PRIOR_AUTH_STAGES,
@@ -914,7 +914,7 @@ function renderPriorAuthForm(row, caseItem) {
           <div class="field epa-span"><label>Decision reason / next step</label><textarea data-epa-field="decisionReason" rows="3">${esc(submission.decisionReason)}</textarea></div>
           <div class="field epa-span"><label>Staff notes</label><textarea data-epa-field="submissionNotes" rows="3">${esc(submission.notes)}</textarea></div>
         </div></details>
-        <div class="actions"><button class="btn primary epa-case-save">Save prior authorization</button></div>
+        <div class="actions"><button class="btn primary epa-case-save">Save prior authorization</button>${canTakeBackPriorAuth(caseItem) ? '<button class="btn pa-take-back">Not needed, take off the list</button>' : ""}</div>
         ${events.length ? `<details><summary>PA activity history</summary><div class="audit">${events.map((event) => `<div class="audit-row"><b>${esc(event.text)}</b><div>${new Date(event.at).toLocaleString()}</div></div>`).join("")}</div></details>` : ""}
       </article>`;
 }
@@ -1055,6 +1055,10 @@ function wirePriorAuths(root, row) {
     const next = dismissPriorAuth(item, currentOwnerIdentity);
     const others = row.medicationEpaCases.filter((entry) => entry.id !== item.id);
     changePriorAuths(row, row.medicationEpaCases.includes(item) ? replace(item, next) : [...others, next], `${priorAuthName(item)}: prior authorization marked not needed by ${currentOwnerIdentity}`, "Marked not needed. It comes back if the medicine changes.");
+  });
+  each(".pa-take-back", (button) => {
+    const item = caseOf(button);
+    if (item) changePriorAuths(row, replace(item, takeBackPriorAuth(item, currentOwnerIdentity)), `${priorAuthName(item)}: prior authorization taken off the list by ${currentOwnerIdentity}`, "Taken off the list. To bring it back, open the visit and choose Show again.");
   });
   each(".pa-restore", (button) => {
     const item = caseOf(button);
