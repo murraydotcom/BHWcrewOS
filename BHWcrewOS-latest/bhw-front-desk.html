@@ -679,7 +679,7 @@ function renderMedicationDashboard(items){
 async function loadFaxMode(mode,before='',beforeId=''){
   const key=mode==='completed'?'faxHistory=1':'faxPage=1';
   const cursor=before?`&before=${encodeURIComponent(before)}${beforeId?`&beforeId=${encodeURIComponent(beforeId)}`:''}`:'';
-  const res=await crewFetch(withQuery(`${key}${cursor}`));
+  const res=await crewFetch(`${API}?${key}${cursor}`);
   if(!res.ok)throw new Error('Fax list unavailable');
   const d=await res.json(), incoming=d.faxItems||[];
   FAX_ITEMS=before?[...new Map([...FAX_ITEMS,...incoming].map(i=>[i.id,i])).values()]:incoming;
