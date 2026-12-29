@@ -13,7 +13,7 @@
 
 const https = require("https");
 const { getSession, json } = require("./_lib");
-const { listCloudPatients } = require("./lib/cloud-patients");
+const { cloudRequest, listCloudPatients } = require("./lib/cloud-patients");
 const { checkCoverage, checkRecord } = require("./lib/coverage-check");
 const { saveCheck } = require("./lib/insurance-check-save");
 const { runCheck, shapePatient, stediRequest, stediKey, STEDI_ELIGIBILITY_PATH } = require("./stedi").internals;
@@ -59,7 +59,8 @@ exports.handler = async (event) => {
   let body;
   try { body = JSON.parse(event.body || "{}"); } catch { return json(400, { error: "Bad JSON" }); }
   const id = String(body.patientId || "").trim().toUpperCase();
-  if (!/^BHW\d{4}$/.test(id)) return json(400, { error: "Choose a patient first." });
+  // A new person is checked under the temporary number the Patient Registry gave them.
+  if (!/^(?:BHW\d{4}|TMP-\d{8}-\d{4})$/.test(id)) return json(400, { error: "Choose a patient first." });
   if (id === "BHW0000") return json(409, { error: "BHW0000 is the practice record. It can't be sent to an insurer." });
   const dos = String(body.dos || "");
   if (dos && (!/^\d{4}-\d{2}-\d{2}$/.test(dos) || Number.isNaN(Date.parse(dos)) || new Date(dos).toISOString().slice(0, 10) !== dos)) return json(400, { error: "Enter a valid visit date." });
@@ -73,6 +74,11 @@ exports.handler = async (event) => {
     if (CLOSED.test(raw.patientStatus || raw.status || "")) return json(409, { error: "This record is closed. Review its status before checking insurance." });
     const patient = shapePatient(raw);
     if (!patient.first || !patient.last || !patient.dob) return json(400, { error: "Add the patient's full name and birth date first." });
+    // Ask first whether this check can be kept, so a paid answer is not lost.
+    if (id.startsWith("TMP-")) {
+      try { await cloudRequest(`/v1/insurance-checks?bhwPatientId=${id}`, { actor: session }); }
+      catch { return json(503, { error: "This check can't be saved for a new patient right now, so no insurer was asked. Try again later." }); }
+    }
     const ip = event.headers?.["x-nf-client-connection-ip"] || String(event.headers?.["x-forwarded-for"] || "").split(",")[0].trim() || "";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 

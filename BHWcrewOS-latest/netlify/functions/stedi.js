@@ -103,7 +103,7 @@ function shapePatient(patient) {
 // so the payer label (for example "Medicare Part B of Maryland") no longer
 // decides who is checked.
 function isBatchTarget(p) {
-  return p.id !== "BHW0000" && Boolean(p.mbi) && !/deceased|transferred|inactive|archived|converted/i.test(p.status);
+  return p.id !== "BHW0000" && !/^TMP-/.test(p.id) && Boolean(p.mbi) && !/deceased|transferred|inactive|archived|converted/i.test(p.status);
 }
 
 // APCM enrollments that were closed out in Crew HQ (for example the patients
@@ -141,6 +141,9 @@ async function batchTargets(session, scope) {
 }
 
 async function upsertTracker(patient, parsed, errNote, session, serviceDate, localDate) {
+  // The tracker goes by BHW number. A new person's wellness dates stay on the saved
+  // check, and the Cloud API moves them here when their BHW number is linked.
+  if (/^TMP-/.test(patient.id)) return false;
   const profile = wellnessProfile({ patientId: patient.id, payer: patient.insurance, parsed, error: errNote, serviceDate, localDate });
   if (!profile) return false;
   if (profile.preventiveServices) profile.preventiveMeasureSummary = normalizeHetsMeasures({ preventiveServices: profile.preventiveServices });
@@ -265,6 +268,7 @@ exports.handler = async (event) => {
         });
       }
       if (!patient.mbi) return json(400, { error: "No MBI on file for this patient — add it first" });
+      if (/^TMP-/.test(patient.id)) return json(409, { error: "Use Check insurance for a new patient. It asks Medicare too." });
       const { answer, ...result } = await runCheck(patient, clientIp, session, b.dos || "", 35000, true);
       if (!result.ok || !answer) return json(200, result);
       // The same patient record as Front Desk's insurance check, for Medicare alone.

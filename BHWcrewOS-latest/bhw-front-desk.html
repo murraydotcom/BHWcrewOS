@@ -45,6 +45,7 @@
 
   /* lookup */
   .lookuprow{display:flex;gap:10px}
+  .np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 12px}.np-grid label{font-weight:700;font-size:.78rem}.np-grid input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen)}#np-add{min-height:48px}#np-note .btn{display:block;margin-top:8px;min-height:44px;text-align:left}
   .lookuprow input{flex:1;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
   .lookuprow input:focus{outline:2px solid var(--river);outline-offset:1px;background:var(--white)}
   .btn{padding:13px 22px;border:none;border-radius:10px;background:var(--river);color:#fff;font:inherit;font-weight:700;font-size:.85rem;letter-spacing:.05em;cursor:pointer}
@@ -233,6 +234,21 @@
       <button class="btn" id="go">Look up</button>
     </div>
     <div class="status" id="lkstatus"></div>
+
+    <!-- A new person gets a temporary number of their own, so a check never sits on
+         someone else's record. The BHW number is linked later in the Patient Registry. -->
+    <details class="ins-more" id="new-person"><summary>New patient with no BHW number?</summary>
+      <div class="np-grid">
+        <label>Legal first name<input id="np-first" autocomplete="off"></label>
+        <label>Legal last name<input id="np-last" autocomplete="off"></label>
+        <label>Date of birth<input id="np-dob" type="date"></label>
+        <label>Insurance on the card<input id="np-payer" autocomplete="off"></label>
+        <label>Member ID<input id="np-member" autocomplete="off"></label>
+        <label>Medicare number, if they have one<input id="np-mbi" autocomplete="off"></label>
+      </div>
+      <button class="btn" type="button" id="np-add">Add and choose</button>
+      <div class="status" id="np-note" role="status" aria-live="polite">Adding is free. The check starts when you press Check insurance.</div>
+    </details>
 
     <div class="profile" id="profile">
       <div class="p-head">
@@ -753,6 +769,8 @@ document.getElementById('verify-dos').addEventListener('change',()=>{VERIFIED_RE
 
 /* One press: which plan is active, and who to bill first. */
 const INSURANCE_API='/.netlify/functions/insurance-check';
+/* A BHW number, or the temporary one a new patient has until BHW gives them theirs. */
+const INSURANCE_ID=/^(?:BHW(?!0000)\d{4}|TMP-\d{8}-\d{4})$/i;
 function insuranceSelection(){const p=window.lastPatient||{};return JSON.stringify([String(p.ctl||p.bhwPatientId||'').toUpperCase(),p.name||'',p.dob||p.dateOfBirth||'',document.getElementById('ins-dos').value]);}
 function insuranceMessage(kind,title,text){document.getElementById('ins-result').innerHTML=`<div class="ins-card ${kind}"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}</div>`;}
 function renderInsurance(d){
@@ -789,7 +807,7 @@ async function openEverything(panel){
 async function checkInsurance(){
   const button=document.getElementById('ins-run'),p=window.lastPatient,id=String(p?.ctl||p?.bhwPatientId||'').toUpperCase();
   if(button.disabled)return;
-  if(!/^BHW\d{4}$/.test(id)||id==='BHW0000'){insuranceMessage('unknown','Look up a patient first.',id?'This record has no permanent BHW number, so its insurance can’t be checked yet.':'');return;}
+  if(!INSURANCE_ID.test(id)){insuranceMessage('unknown','Look up a patient first, or add a new one.','');return;}
   const asked=insuranceSelection(),dos=document.getElementById('ins-dos').value;
   button.disabled=true;button.textContent='Checking…';insuranceMessage('','Asking the insurers…','This can take up to 40 seconds.');
   try{
@@ -830,7 +848,7 @@ async function answerInsurance(answer){
 }
 async function loadPastChecks(){
   const id=String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase(),box=document.getElementById('ins-past'),wrap=document.getElementById('ins-history');
-  if(!wrap.open||!/^BHW\d{4}$/.test(id)||id==='BHW0000')return;
+  if(!wrap.open||!INSURANCE_ID.test(id))return;
   box.innerHTML='<p class="sub">Loading…</p>';
   try{
     const data=await insuranceRecords({action:'list',patientId:id});
@@ -867,7 +885,7 @@ async function lookup(){
     const d=await res.json();
     // Back-compat: older responses returned only {patient}; new ones return {matches,[patient]}.
     const matches=d.matches||(d.patient?[{id:d.patient.id,name:d.patient.name,ctl:d.patient.ctl,dob:d.patient.dob,phone:d.patient.phone,status:d.patient.status}]:[]);
-    if(!matches.length){$('lkstatus').textContent='No match found — could be a new patient. Check spelling or search the Master List directly.';return;}
+    if(!matches.length){$('lkstatus').textContent='No match found. Check the spelling, or add them as a new patient below.';$('new-person').open=true;return;}
     if(d.patient){ renderProfile(d.patient,d.requests); return; }   // single hit → straight to the profile
     renderChooser(matches);                                          // multiple → let the desk pick
   }catch(e){$('lkstatus').textContent='Lookup failed — check the connection or search the Master List directly.';}
@@ -896,8 +914,8 @@ async function selectPatient(id){
 function renderProfile(p,requests){
   VERIFIED_RESPONSE=null;
   INSURANCE_SHOWN=null;PAST_CHECKS=[];document.getElementById('ins-result').innerHTML='';document.getElementById('ins-past').innerHTML='';
-  {const history=document.getElementById('ins-history');history.open=false;history.hidden=!/^BHW(?!0000)\d{4}$/i.test(p.ctl||'');}
-  document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',p.ctl].filter(Boolean).join(' · ');
+  {const history=document.getElementById('ins-history');history.open=false;history.hidden=!INSURANCE_ID.test(p.ctl||'');}
+  document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',/^TMP-/.test(p.ctl||'')?'New patient, no BHW number yet':p.ctl].filter(Boolean).join(' · ');
   document.getElementById('verify-result').textContent='Patient selected. Check coverage or resume the same response when switching to wellness.';
   window.lastPatient=p; $('p-name').textContent=p.name;
   $('p-meta').textContent=[p.ctl,p.dob?`DOB ${p.dob}`:null].filter(Boolean).join(' · ');
@@ -932,6 +950,29 @@ function renderProfile(p,requests){
   // Auto-populate the referral form from the Master List record.
   fillReferralPatient(p,{auto:true});
 }
+/* Add a person who has no BHW number yet, then choose them. */
+async function addNewPerson(sure=false){
+  const value=id=>$(id).value.trim(),note=$('np-note'),button=$('np-add');if(button.disabled)return;
+  const person={legalFirstName:value('np-first'),legalLastName:value('np-last'),dob:value('np-dob'),insurance:value('np-payer'),memberId:value('np-member'),mbi:value('np-mbi')};
+  if(!person.legalFirstName||!person.legalLastName||!/^\d{4}-\d{2}-\d{2}$/.test(person.dob)||person.dob>new Date().toLocaleDateString('en-CA')){note.textContent='Enter the legal first name, last name and date of birth.';return;}
+  button.disabled=true;note.textContent='Adding…';
+  try{
+    const res=await crewFetch('/.netlify/functions/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'patient-create',name:person.legalFirstName+' '+person.legalLastName,...person,force:sure})});
+    const d=await res.json().catch(()=>({}));
+    if((d.duplicates||[]).length&&!d.id){
+      note.innerHTML=`<b>Is it one of these?</b>${d.duplicates.map(p=>`<button type="button" class="btn quiet" data-np-use="${esc(p.id)}">${esc(p.name)}${p.dob?` · DOB ${esc(fmtDate(p.dob))}`:''} · ${/^TMP-/.test(p.bhwId||'')?'new patient':esc(p.bhwId||'')}</button>`).join('')}${res.ok?'<button type="button" class="btn quiet" data-np-new>None of these, add them</button>':''}`;return;
+    }
+    if(!res.ok||!d.id)throw new Error(d.error||'Try again in a few minutes.');
+    await useNewPerson(d.id,'Added and chosen. Press Check insurance below. Link their BHW number later in the Patient Registry.');
+  }catch(e){note.textContent='Not added. '+String(e.message||e).slice(0,200);}
+  finally{button.disabled=false;}
+}
+async function useNewPerson(id,message){
+  await selectPatient(id);
+  ['np-first','np-last','np-dob','np-payer','np-member','np-mbi'].forEach(field=>{$(field).value='';});$('np-note').textContent=message;
+}
+$('np-add').addEventListener('click',()=>addNewPerson());
+$('np-note').addEventListener('click',e=>{const use=e.target.closest('[data-np-use]');if(use)useNewPerson(use.dataset.npUse,'Chosen.');else if(e.target.closest('[data-np-new]'))addNewPerson(true);});
 $('go').addEventListener('click',lookup);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')lookup();});
 $('p-link-confirm').addEventListener('click',connectSelectedPatient);
