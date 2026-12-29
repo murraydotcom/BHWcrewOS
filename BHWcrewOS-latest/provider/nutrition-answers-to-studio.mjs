@@ -117,7 +117,12 @@ function labelsOf(contract) {
   return { prompt: (id) => questions.get(id) || KIDNEY[id] || cleanText(id.replace(/[._]/g, " ")), choice: (id, v) => choices.get(`${id}/${v}`) || cleanText(String(v).replace(/_/g, " ")) };
 }
 
-export function studioAnswers(responses = {}, contract = {}) {
+// "n/a" typed in a box is no answer, so it doesn't reach the plan.
+const NOT_APPLICABLE = /^\s*n\s*[/.]\s*a\.?\s*$/i;
+const withoutBlanks = (v) => (typeof v === "string" ? (NOT_APPLICABLE.test(v) ? "" : v) : Array.isArray(v) ? v.map(withoutBlanks) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, withoutBlanks(x)])) : v);
+
+export function studioAnswers(given = {}, contract = {}) {
+  const responses = withoutBlanks(given || {});
   const answers = {}, close = [], check = [], urgent = [], redFlags = [];
   const words = labelsOf(contract);
   const r = (id) => responses[id];
@@ -190,6 +195,7 @@ export function studioAnswers(responses = {}, contract = {}) {
   // -- meals, protein and plants
   const count = Number(r("meals.count")), protein = Number(r("protein.meals"));
   if (present(r("meals.count")) && Number.isFinite(count)) set("meals.count_per_day", count <= 1 ? "1 meal" : count === 2 ? "2 meals" : count === 3 ? "3 meals" : "4 or more smaller meals");
+  else if (present(r("meals.count"))) said("meals.count", r("meals.count"));
   if (present(r("protein.meals")) && Number.isFinite(protein)) set("protein.meals_with_protein", protein <= 1 ? "0–1 meals/day (Low)" : protein === 2 ? "2 meals/day (Moderate)" : "3+ meals/day (Consistent)");
   // The studio asks which foods they usually eat, so a food counts from once or twice a week.
   const grid = (id, map) => uniq(Object.entries(r(id) || {}).filter(([, v]) => weekly(v)).map(([k]) => map[k]));
@@ -263,7 +269,7 @@ export function studioAnswers(responses = {}, contract = {}) {
   if (cooks.length) set("prep.who_cooks", cooks.includes("mixed") || (cooks.includes("self") && other.length) ? "Shared with partner/family" : other.length ? "Partner/family/caregiver cooks" : cooks.includes("self") ? "I cook most meals" : cooks.some((x) => ["restaurant_takeout", "meal_service"].includes(x)) ? "Mostly prepared/restaurant food" : undefined);
   set("pattern.past_attempts", ["tried_patterns", "what_worked", "what_was_hard", "why_stopped"].map((k, i) => { const v = cleanText(arr(last("patterns.history", k)).join(", ")); return v && `${["Tried", "What worked", "What was hard", "Why they stopped"][i]}: ${v}`; }).filter(Boolean).join(". "));
   const product = (x) => cleanText(x.product_name || (x.type ? words.choice("supplements.any", x.type) : "a product"));
-  set("products.details", arr(r("supplements.current")).filter((x) => present(x)).map((x) => uniq([product(x), cleanText(x.serving_text), FREQUENCY_WORDS[x.frequency], x.mix_in && `with ${cleanText(x.mix_in)}`, x.reason && `for ${cleanText(x.reason)}`, cleanText(x.tolerance)]).join(", ")).join("; "));
+  set("products.details", arr(r("supplements.current")).filter((x) => present(x)).map((x) => uniq([product(x), cleanText(x.serving_text), FREQUENCY_WORDS[x.frequency], x.mix_in && !/^nothing\.?$/i.test(cleanText(x.mix_in)) && `with ${cleanText(x.mix_in)}`, x.reason && (/^to /i.test(cleanText(x.reason)) ? lower1(cleanText(x.reason)) : `for ${cleanText(x.reason)}`), cleanText(x.tolerance)]).join(", ")).join("; "));
   set("products.side_effects", arr(r("supplements.tolerance")).filter((x) => present(x) && present(x.symptoms)).map((x) => `${product(x)}: ${cleanText(x.symptoms)}`).join("; "));
 
   // -- parts of the questionnaire the studio has no question for
@@ -275,6 +281,24 @@ export function studioAnswers(responses = {}, contract = {}) {
   for (const [id, v] of Object.entries(responses)) if (!HANDLED.has(id) && present(v)) said(id, typeof v === "object" ? arr(Array.isArray(v) ? v : Object.values(v).flat()).filter(present).map((x) => cleanText(String(typeof x === "object" ? Object.values(x).join(", ") : x).replace(/_/g, " "))).join("; ") : cleanText(String(v).replace(/_/g, " ")));
 
   return { answers, close, check, urgent: uniq(urgent), redFlags: uniq(redFlags), answered: Object.keys(answers).length };
+}
+
+// ------------------------------------------------------------------ answers written down in a file
+// Used when a patient's answers couldn't be saved online, for example when staff read them from a recording the patient sent.
+// The file carries no name. Staff pick the patient, and the name and birth date are still checked against Health Core.
+export const ANSWERS_FILE = "bhw.nutrition-answers-file.v1";
+export function answersFromFile(text) {
+  let file;
+  try { file = JSON.parse(text); } catch { throw new Error("That file isn't a questionnaire answers file, so nothing was loaded."); }
+  const given = file?.questionnaireResponses;
+  if (file?.format !== ANSWERS_FILE || !given || typeof given !== "object" || Array.isArray(given) || !Object.values(given).some(present)) throw new Error("That file isn't a questionnaire answers file, so nothing was loaded.");
+  return { responses: given, from: cleanText(file.answersFrom, 200), notes: arr(file.notes).map((n) => cleanText(n, 300)).filter(Boolean).slice(0, 20) };
+}
+
+export function withFileAnswers(body = {}, file) {
+  const saved = body.workspace?.patientIntake?.questionnaireResponses || {}, draft = body.workspace?.draft?.content?.questionnaireResponses || {};
+  if ([saved, draft].some((x) => Object.values(x).some(present))) throw new Error("This patient has answers saved in Health Core. Choose “Build their nutrition plan” to use those.");
+  return { ...body, workspace: { ...body.workspace, draft: null, updatedAt: "", patientIntake: { questionnaireResponses: file.responses } } };
 }
 
 // ------------------------------------------------------------------ one patient's workspace from Health Core

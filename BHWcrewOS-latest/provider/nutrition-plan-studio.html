@@ -3117,6 +3117,7 @@
   });
   mountNutritionPatientFinder({
     onBuildPlan: (id, record, say) => window.bhwAnswers.load(id, record, say),
+    onAnswersFile: (id, record, say, file) => window.bhwAnswers.load(id, record, say, file),
     onUseInStudio(id) {
       const select = document.getElementById("registry-select");
       if (!select || ![...select.options].some((option) => option.value === id)) return;
