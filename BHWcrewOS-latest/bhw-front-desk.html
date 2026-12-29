@@ -23,7 +23,7 @@
   header{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;padding:6px 2px 14px}
   .head-links{margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
   .head-links .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:46px}
-  @media(max-width:760px){.head-links{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.head-links .btn{padding:10px 12px;font-size:.78rem;letter-spacing:0;line-height:1.3}.head-links .right{grid-column:1/-1;margin-left:0;text-align:left}}
+  @media(max-width:760px){.head-links{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:8px}.lookuprow .btn{padding:13px 16px;white-space:nowrap}.head-links .btn{padding:10px 12px;font-size:.78rem;letter-spacing:0;line-height:1.3}.head-links .right{grid-column:1/-1;margin-left:0;text-align:left}}
   .sun{width:38px;height:19px;position:relative;overflow:visible;flex:none}
   .sun .disc{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:26px;height:13px;background:var(--clay);border-radius:26px 26px 0 0}
   .sun i{position:absolute;bottom:12px;left:50%;width:2px;height:8px;background:var(--clay);border-radius:2px;transform-origin:bottom center}
@@ -81,7 +81,7 @@
   /* lookup */
   .lookuprow{display:flex;gap:10px}
   .np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 12px}.np-grid label{font-weight:700;font-size:.78rem}.np-grid input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen)}#np-add{min-height:48px}#np-note .btn{display:block;margin-top:8px;min-height:44px;text-align:left}
-  .lookuprow input{flex:1;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
+  .lookuprow input{flex:1;min-width:0;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
   .lookuprow input:focus{outline:2px solid var(--river);outline-offset:1px;background:var(--white)}
   .btn{padding:13px 22px;border:none;border-radius:10px;background:var(--river);color:#fff;font:inherit;font-weight:700;font-size:.85rem;letter-spacing:.05em;cursor:pointer}
   .btn:hover{filter:brightness(.95)}
