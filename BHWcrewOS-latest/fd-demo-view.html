@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Test only</title><style>body{margin:0;background:#d9d6d0;font:700 20px Montserrat,sans-serif;color:#22303a}#r{display:flex;gap:40px;justify-content:center;padding:14px}figure{margin:0}figcaption{text-align:center;margin-bottom:8px}.b{overflow:hidden;background:#fff;border-radius:14px}iframe{border:0;display:block;transform-origin:0 0}</style><div id="r"></div><script>
+const q=new URLSearchParams(location.search),w=+q.get('w')||390,h=+q.get('h')||844,s=+q.get('s')||1,vs=(q.get('v')||'before,after').split(','),x=q.get('auto')?'?auto=1':'';
+vs.forEach(v=>r.insertAdjacentHTML('beforeend',`<figure><figcaption>${v[0].toUpperCase()+v.slice(1)}</figcaption><div class="b" style="width:${w*s}px;height:${h*s}px"><iframe title="${v}" src="/fd-demo-${v}.html${x}" width="${w}" height="${h}" style="transform:scale(${s})"></iframe></div></figure>`));
+</script>

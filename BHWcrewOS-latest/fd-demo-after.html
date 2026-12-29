@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script src="/fd-demo-stub.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>BHW Front Desk — crewOS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --river:#80abbd; --linen:#f7f5f2; --clay:#b07a55; --sage:#a8b59a; --sand:#dcc8b1;
+    --ink:#22303a; --ink-soft:#5b6b76; --white:#ffffff; --line:#e6e0d8;
+    --urgent:#b0525a; --ok:#5f8a63;
+    --radius:14px; --shadow:0 2px 10px rgba(34,48,58,.07);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Montserrat',sans-serif;background:var(--linen);color:var(--ink);min-height:100vh}
+  a{color:inherit}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
+
+  /* header */
+  header{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;padding:6px 2px 14px}
+  .head-links{margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .head-links .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:46px}
+  @media(max-width:760px){.head-links{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.head-links .btn{padding:10px 12px;font-size:.78rem;letter-spacing:0;line-height:1.3}.head-links .right{grid-column:1/-1;margin-left:0;text-align:left}}
+  .sun{width:38px;height:19px;position:relative;overflow:visible;flex:none}
+  .sun .disc{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:26px;height:13px;background:var(--clay);border-radius:26px 26px 0 0}
+  .sun i{position:absolute;bottom:12px;left:50%;width:2px;height:8px;background:var(--clay);border-radius:2px;transform-origin:bottom center}
+  header h1{font-size:1.05rem;font-weight:800;letter-spacing:.04em}
+  header .sub{font-size:.7rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
+  header .right{margin-left:auto;font-size:.72rem;color:var(--ink-soft);font-weight:600;text-align:right}
+
+  /* jump bar: every part of the page, one tap away, with what is waiting */
+  .jump{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;position:sticky;top:0;z-index:5;background:var(--linen);padding:8px 0;margin-bottom:10px}
+  .jump a{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:7px 12px;border:1px solid var(--line);border-top:3px solid var(--river);border-radius:11px;background:var(--white);text-decoration:none;font-size:.82rem;font-weight:700;line-height:1.25}
+  .jump a:hover{border-color:var(--river)} .jump a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .jump a.sage{border-top-color:var(--sage)} .jump a.sand{border-top-color:var(--sand)} .jump a.clay{border-top-color:var(--clay)}
+  .jump small{font-size:.7rem;font-weight:600;color:var(--ink-soft);margin-top:1px}
+  section[id],h2[id]{scroll-margin-top:86px}
+  [hidden]{display:none!important}
+  .desk-top{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
+  .desk-top>*{min-width:0} .desk-top .p-grid{grid-template-columns:1fr} .desk-top .p-col+.p-col{border-left:none;border-top:1px solid var(--line)}
+  @media(max-width:860px){.jump{position:static;grid-template-columns:repeat(3,1fr);padding:0;margin-bottom:14px}.jump a{padding:7px 9px;font-size:.78rem}.desk-top{grid-template-columns:1fr}section[id],h2[id]{scroll-margin-top:12px}}
+
+  /* medication refills: counts in view, the log and the guide open on a tap */
+  .med-head{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+  .med-head p{font-size:.8rem;line-height:1.5;color:var(--ink-soft);flex:1 1 300px}
+  .med-head .btn{display:inline-block;text-decoration:none}
+  .med-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .med-counts div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--linen);font-size:.73rem;font-weight:700;color:var(--ink-soft)}
+  .med-counts b{display:block;font-size:1.25rem;font-weight:800;color:var(--ink)}
+  .med-counts .watch{background:#f8f1e7;border-color:var(--sand)} .med-counts .review{background:#eff3ea;border-color:var(--sage)}
+  .fold{margin-top:12px;border-top:1px solid var(--line);padding-top:8px} .fold summary{cursor:pointer;font-weight:700;font-size:.84rem;padding:9px 0}
+  .fold p{margin:4px 0 11px;color:var(--ink-soft);font-size:.78rem;line-height:1.5}
+  .fold iframe{display:block;width:100%;height:1180px;border:1px solid var(--line);border-radius:10px;background:var(--linen)}
+  #medication-queue-list{display:grid;gap:8px;max-height:420px;overflow:auto}
+  @media(max-width:700px){.med-counts{grid-template-columns:1fr 1fr}}
+
+  /* referral cards */
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--river)}
+  .card.clay::before{background:var(--clay)} .card.sage::before{background:var(--sage)} .card.sand::before{background:var(--sand)}
+  .card .k{font-size:1.7rem;font-weight:800;line-height:1.1}
+  .card .l{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-top:4px}
+  .card .hint{font-size:.68rem;color:var(--ink-soft);margin-top:6px}
+  @media(max-width:760px){.cards{grid-template-columns:repeat(2,1fr)}}
+
+  /* sections */
+  section{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:22px}
+  section>h2{font-size:.78rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:14px;display:flex;align-items:center;gap:10px}
+  section>h2::after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* lookup */
+  .lookuprow{display:flex;gap:10px}
+  .np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 12px}.np-grid label{font-weight:700;font-size:.78rem}.np-grid input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen)}#np-add{min-height:48px}#np-note .btn{display:block;margin-top:8px;min-height:44px;text-align:left}
+  .lookuprow input{flex:1;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
+  .lookuprow input:focus{outline:2px solid var(--river);outline-offset:1px;background:var(--white)}
+  .btn{padding:13px 22px;border:none;border-radius:10px;background:var(--river);color:#fff;font:inherit;font-weight:700;font-size:.85rem;letter-spacing:.05em;cursor:pointer}
+  .btn:hover{filter:brightness(.95)}
+  .btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+  .status{font-size:.8rem;color:var(--ink-soft);margin-top:10px;min-height:1.2em}
+
+  /* profile card */
+  .profile{display:none;margin-top:16px;border:1.5px solid var(--river);border-radius:var(--radius);overflow:hidden}
+  .profile.show{display:block}
+  .p-head{background:var(--river);color:#fff;padding:14px 18px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+  .p-head .name{font-size:1.15rem;font-weight:800}
+  .p-head .meta{font-size:.78rem;font-weight:600;opacity:.94}
+  .p-head .p-open{margin-left:auto;font-size:.74rem;font-weight:700;color:#fff;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.5);padding:6px 12px;border-radius:8px;text-decoration:none;white-space:nowrap}
+  .p-head .p-open:hover{background:rgba(255,255,255,.3)}
+  .patient-link-panel{padding:12px 16px;background:#eef5f5;border-bottom:1px solid var(--line);font-size:.76rem;line-height:1.45}.patient-link-panel .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:8px}.patient-link-panel .status{margin-top:7px}
+  .p-grid{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .p-col{padding:14px 18px}
+  .p-col+.p-col{border-left:1px solid var(--line)}
+  .p-col h3{font-size:.66rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
+  .kv{font-size:.85rem;margin-bottom:5px}
+  /* referral generator */
+  .gen-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:760px){.gen-grid{grid-template-columns:1fr}}
+  .gen-col h3{font-size:.72rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--clay);margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .gen-col input,.gen-col select,.gen-col textarea{width:100%;font-family:inherit;font-size:.85rem;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--linen);margin-bottom:7px;color:var(--ink)}
+  .gen-col textarea{resize:vertical}
+  .gen-2col{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .gen-checks{display:flex;flex-direction:column;gap:5px;background:var(--linen);border-radius:10px;padding:10px 12px}
+  .gen-checks label{font-size:.83rem;display:flex;gap:8px;align-items:center}
+  .gen-checks input[type=checkbox]{accent-color:var(--river);width:16px;height:16px}
+  .gen-checks .indent{margin-left:24px;width:calc(100% - 24px);background:var(--white)}
+  .mini{font-size:.66rem;letter-spacing:.04em;text-transform:none;padding:3px 10px;border-radius:14px;border:1px solid var(--line);background:var(--white);cursor:pointer;color:var(--river);font-weight:700}
+  .kv b{font-weight:700}
+  .kv.allergy{background:#fdf3f3;border:1px solid #ecd2d4;border-radius:8px;padding:6px 10px;color:var(--urgent);font-weight:600}
+  .kv.allergy.nkda{background:var(--linen);border-color:var(--line);color:var(--ink-soft)}
+  .kv.medblock{background:var(--linen);border-radius:8px;padding:8px 10px;line-height:1.55;margin-top:8px}
+  .kv.snapnote{font-size:.68rem;color:var(--ink-soft);font-style:italic;margin-top:8px}
+  .req{border-left:3px solid var(--sand);padding:6px 10px;margin-bottom:8px;background:var(--linen);border-radius:0 8px 8px 0;font-size:.8rem}
+  .req .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+  .req .top .when{color:var(--ink-soft);font-weight:600;font-size:.72rem}
+  .req.urgent{border-left-color:var(--urgent)}
+  .req .sub{color:var(--ink-soft);margin-top:2px}
+  .pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:.66rem;font-weight:700;letter-spacing:.05em;background:var(--sand);color:var(--ink)}
+  .pill.open{background:var(--sage);color:#fff}
+  @media(max-width:700px){.p-grid{grid-template-columns:1fr}.p-col+.p-col{border-left:none;border-top:1px solid var(--line)}}
+
+  /* referral finder */
+  .findrow{display:grid;grid-template-columns:1fr 1fr auto;gap:10px}
+  .findrow select{padding:13px 14px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.9rem;background:var(--linen)}
+  .findrow select:focus{outline:2px solid var(--clay);outline-offset:1px;background:var(--white)}
+  @media(max-width:700px){.findrow{grid-template-columns:1fr}}
+  .spec{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+  .spec.preferred{border-color:var(--clay);background:#fdfaf6}
+  .spec .who{flex:1 1 240px}
+  .spec .who .n{font-weight:800;font-size:.95rem}
+  .spec .who .n .star{color:var(--clay)}
+  .spec .who .org{font-size:.78rem;color:var(--ink-soft);margin-top:2px}
+  .spec .contact{font-size:.8rem;line-height:1.5}
+  .spec .contact b{font-weight:700}
+  .copyfax{border:1.5px solid var(--clay);background:transparent;color:var(--clay);padding:8px 14px;border-radius:9px;font:inherit;font-weight:700;font-size:.75rem;cursor:pointer}
+  .copyfax:hover{background:var(--clay);color:#fff}
+  .wait{font-size:.7rem;font-weight:700;padding:3px 10px;border-radius:20px;background:var(--linen);border:1px solid var(--line)}
+  .netlist{font-size:.72rem;color:var(--ink-soft);flex-basis:100%}
+  .empty{padding:22px;text-align:center;color:var(--ink-soft);font-size:.85rem;background:var(--linen);border-radius:10px;margin-top:12px}
+  .samplenote{font-size:.7rem;color:var(--clay);font-weight:700;margin-top:10px}
+
+  /* quick links */
+  .links{display:flex;flex-wrap:wrap;gap:10px}
+  .links a{display:block;padding:11px 16px;border:1.5px solid var(--line);border-radius:10px;background:var(--linen);font-size:.8rem;font-weight:700;text-decoration:none}
+  .links a:hover{border-color:var(--river);background:var(--white)}
+  footer{font-size:.68rem;color:var(--ink-soft);text-align:center;margin-top:8px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <img src="/assets/bhw-medical-logo.png" alt="BHW" style="height:46px;width:auto;flex-shrink:0" onerror="this.style.display='none'">
+    <div>
+      <h1>Front Desk</h1>
+      <div class="sub">BHW Medical Group · crewOS</div>
+    </div>
+    <div class="head-links">
+      <a class="btn" href="/bhw-requests.html">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 3z"/></svg>
+        Requests &amp; Communication Log
+        <span id="reqBadge" style="display:none;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:var(--urgent);color:#fff;font-size:.66rem;font-weight:800;display:none;align-items:center;justify-content:center"></span>
+      </a>
+      <a class="btn" href="/bhw-patient-monitor-list.html" style="background:var(--sage)">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M6.5 10l2.5 2 2-4 2 5 1.5-3H18"/></svg>
+        Patient Monitor
+      </a>
+      <div class="right" id="todaystamp"></div>
+    </div>
+    <script>
+    // Live open-request count on the Patient Requests button — so the front desk
+    // always sees how many patient requests are waiting for an owner.
+    (function(){
+      var token='';try{token=sessionStorage.getItem('crewos_token')||'';}catch(e){}
+      if(!token)return;
+      fetch('/.netlify/functions/frontdesk-data',{headers:{Authorization:'Bearer '+token}}).then(r=>r.ok?r.json():null).then(d=>{
+        if(!d||!Array.isArray(d.items)) return;
+        var open=(d.items||[]).concat(d.faxItems||[]).filter(function(i){
+          if(i.statusCategory)return i.statusCategory==='received';
+          return !/progress|waiting|escalated|done|resolved|complete|closed/i.test(i.status||'');
+        }).length;
+        var b=document.getElementById('reqBadge');
+        try{localStorage.setItem('bhw_open_requests',String(open));}catch(e){}
+        if(open>0&&b){b.textContent=open;b.style.display='inline-flex';}
+      }).catch(function(){});
+    })();
+    </script>
+  </header>
+
+  <!-- JUMP BAR -->
+  <nav class="jump" aria-label="Parts of this page">
+    <a href="#find-patient">Find a patient<small>Phone or name</small></a>
+    <a href="#insurance-verification">Check insurance<small>Who to bill first</small></a>
+    <a class="sage" href="#inboxsection">Messages<small id="jump-messages">Loading…</small></a>
+    <a class="sand" href="#medication-dashboard">Refills<small id="jump-refills">Loading…</small></a>
+    <a class="clay" href="#referrals">Referrals<small>Find, fill in, fax</small></a>
+    <a class="sand" href="#reference-links">Links<small>Directory, SOP</small></a>
+  </nav>
+
+  <!-- Look up a patient and check their insurance side by side; one above the other on a phone. -->
+  <div class="desk-top">
+  <!-- PATIENT LOOKUP -->
+  <section aria-labelledby="lk" id="find-patient">
+    <h2 id="lk">Patient lookup</h2>
+    <div class="lookuprow">
+      <input id="q" type="search" inputmode="tel" placeholder="Phone number or name…" aria-label="Search patient by phone or name">
+      <button class="btn" id="go">Look up</button>
+    </div>
+    <div class="status" id="lkstatus"></div>
+
+    <!-- A new person gets a temporary number of their own, so a check never sits on
+         someone else's record. The BHW number is linked later in the Patient Registry. -->
+    <details class="ins-more" id="new-person"><summary>New patient with no BHW number?</summary>
+      <div class="np-grid">
+        <label>Legal first name<input id="np-first" autocomplete="off"></label>
+        <label>Legal last name<input id="np-last" autocomplete="off"></label>
+        <label>Date of birth<input id="np-dob" type="date"></label>
+        <label>Insurance on the card<input id="np-payer" autocomplete="off"></label>
+        <label>Member ID<input id="np-member" autocomplete="off"></label>
+        <label>Medicare number, if they have one<input id="np-mbi" autocomplete="off"></label>
+      </div>
+      <button class="btn" type="button" id="np-add">Add and choose</button>
+      <div class="status" id="np-note" role="status" aria-live="polite">Adding is free. The check starts when you press Check insurance.</div>
+    </details>
+
+    <div class="profile" id="profile">
+      <div class="p-head">
+        <span class="name" id="p-name"></span>
+        <span class="meta" id="p-meta"></span>
+        <a class="p-open" id="p-open" target="_blank" rel="noopener" style="display:none">Open patient page ↗</a>
+      </div>
+      <div class="patient-link-panel" id="p-link-panel" hidden>
+        <b id="p-link-copy">Confirm the existing Patient Registry record before connecting it.</b>
+        <div class="actions"><button class="act primary" id="p-link-confirm" type="button">Confirm and connect</button><button class="act" id="p-link-cancel" type="button">Cancel</button></div>
+        <div class="status" id="p-link-status" role="status" aria-live="polite"></div>
+      </div>
+      <div class="p-grid">
+        <div class="p-col">
+          <h3>Coverage & contact</h3>
+          <div id="p-info"></div>
+        </div>
+        <div class="p-col">
+          <h3>Recent requests & communications</h3>
+          <div id="p-reqs"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INSURANCE: one press checks Medicare, the plans on file and any plan they name. -->
+  <section aria-labelledby="insurance-verification-title" id="insurance-verification">
+    <h2 id="insurance-verification-title">Check insurance</h2>
+    <p class="sub" id="ins-patient">Look up a patient first.</p>
+    <div class="ins-row">
+      <label for="ins-dos">Visit date <span>(blank means today)</span></label>
+      <input id="ins-dos" type="date">
+      <button class="btn" type="button" id="ins-run">Check insurance</button>
+    </div>
+    <div id="ins-result" role="status" aria-live="polite"></div>
+    <details class="ins-more" id="ins-history" hidden><summary>Past checks</summary><div id="ins-past" role="status" aria-live="polite"></div></details>
+    <p class="sub ins-cost">Each plan asked is one paid Stedi check, usually 1 to 3 a patient.</p>
+    <details class="ins-more"><summary>Wellness visit date and other tools</summary>
+      <p class="sub">This part asks Medicare only.</p>
+      <label for="verify-kind" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">What to show</label>
+      <select id="verify-kind" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:9px">
+        <option value="wellness">Medicare Annual Wellness Visit benefit</option>
+        <option value="coverage">Medicare coverage status</option>
+      </select>
+      <label for="verify-dos" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">Visit date · optional; blank checks today</label>
+      <input id="verify-dos" type="date" style="padding:11px;border:1px solid var(--line);border-radius:9px">
+      <div style="margin-top:12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <button class="btn" type="button" id="verify-run">Check Medicare only</button>
+        <button class="btn" type="button" id="verify-refresh">Request a fresh check</button>
+        <a class="history-link" href="https://rcm.bhwmedical.org/?view=verify" target="_blank" rel="noopener noreferrer">Copays and plan order in RCM</a>
+        <a class="history-link" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage in RCM</a>
+        <span class="status" role="status" aria-live="polite" id="verify-result">Choose a patient first.</span>
+      </div>
+    </details>
+  </section>
+  </div>
+  <style>
+    .ins-row{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;margin-top:12px}.ins-row label{grid-column:1/-1;font-weight:700;font-size:.78rem}.ins-row label span{font-weight:500;color:var(--ink-soft)}
+    .ins-row input{padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen);min-width:0}.ins-row .btn{min-height:48px}
+    .ins-card{margin-top:14px;border-radius:12px;padding:15px 16px;border:1px solid var(--line);background:var(--linen);line-height:1.5;font-size:.86rem}
+    .ins-card.active{background:#eff3ea;border-color:var(--sage)}.ins-card.confirm{background:#f8f1e7;border-color:var(--sand)}.ins-card.none,.ins-card.unknown{background:#f6efe9;border-color:#d9bfa9}.ins-card.mismatch,.ins-card.failed{background:#f8eeee;border-color:#d8b1b4}
+    .ins-card h3{font-size:1.02rem;font-weight:800;margin-bottom:8px}.ins-card dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0}.ins-card dt{font-weight:700;color:var(--ink-soft)}.ins-card dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+    .ins-card p{margin-top:9px}.ins-card .next{font-weight:700}.ins-card .when{font-size:.72rem;color:var(--ink-soft)}
+    .ins-card .btn{display:inline-block;margin-top:11px;text-decoration:none}
+    .ins-saved{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.ins-saved ul{margin:8px 0 0 18px}.ins-saved li{margin-top:3px}.ins-saved .btn+.btn{margin-left:8px}.ins-saved .btn.quiet{background:var(--card,#fff);color:var(--ink);border:1px solid var(--line)}
+    .ins-past{padding:11px 0;border-top:1px solid var(--line);font-size:.82rem;line-height:1.5}.ins-past:first-child{border-top:0}.ins-past b{display:block}.ins-link{background:none;border:0;padding:6px 0;font:inherit;font-weight:700;color:var(--blue-deep,#4f7f92);text-decoration:underline;cursor:pointer;min-height:32px}
+    .ins-all{margin-top:12px}.ins-all summary{cursor:pointer;font-weight:700;font-size:.85rem;padding:10px 0}.ins-all h4{margin:12px 0 0;font-size:.95rem}.ins-all details{border-top:1px solid var(--line)}.ins-all dl{display:block;margin:0 0 8px}.ins-all dt{margin-top:8px}.ins-all dd{margin:0;font-weight:500;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
+    @media(max-width:560px){.ins-saved .btn{width:100%}.ins-saved .btn+.btn{margin-left:0}}
+    .ins-cost{margin-top:10px;font-size:.72rem}.ins-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.ins-more summary{cursor:pointer;font-weight:700;font-size:.8rem;padding:6px 0}
+    @media(max-width:560px){.ins-row{grid-template-columns:1fr}.ins-row .btn{width:100%}}
+  </style>
+
+  <!-- LIVE INBOX -->
+  <section aria-labelledby="li" id="inboxsection">
+    <div class="inbox-head">
+      <h2 id="li">Today's inbox <span id="livechip" style="letter-spacing:0;text-transform:none;font-size:.66rem;background:var(--sage);color:#fff;padding:2px 10px;border-radius:20px">live · refreshes every 60s</span></h2>
+      <div class="inbox-links"><a class="history-link" href="/bhw-requests.html">Open communication log</a><a class="history-link" href="/bhw-requests.html?filter=done">Review completed messages</a></div>
+    </div>
+    <p id="inbox-note" role="status">Loading messages…</p>
+    <div id="inboxcols" hidden>
+      <div><h3 class="colh">📞 Calls & voicemails</h3><div id="col-voice"></div></div>
+      <div><h3 class="colh">💬 Texts & portal</h3><div id="col-text"></div></div>
+      <div><h3 class="colh">📠 Faxes</h3><div class="fax-tools"><button class="act" id="fax-history" type="button">Review completed</button><button class="act" id="fax-older" type="button" hidden>Load older</button></div><div id="fax-mode-label" class="s"></div><div id="col-fax"></div></div>
+    </div>
+  </section>
+  <style>
+    .colh{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
+    .inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.inbox-head h2{font-size:.78rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);display:flex;align-items:center;gap:10px}.inbox-links{display:flex;gap:12px;flex-wrap:wrap}.history-link{font-size:.72rem;font-weight:800;color:var(--river);text-decoration:none}.history-link:hover{text-decoration:underline}
+    .inb{border:1px solid var(--line);border-left:3px solid var(--sand);border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;font-size:.78rem;background:var(--white)}
+    .inb.request-card{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}.inb.request-card:hover{border-color:var(--river);box-shadow:0 4px 14px rgba(25,68,78,.1);transform:translateY(-1px)}.inb.request-card:focus-visible{outline:3px solid rgba(34,111,121,.28);outline-offset:2px}
+    .inb.breach{border-left-color:var(--urgent);background:#fdf6f6}
+    .inb .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+    .inb .t .w{color:var(--ink-soft);font-weight:600;font-size:.68rem;white-space:nowrap}
+    .inb .s{color:var(--ink-soft);margin-top:2px}
+    .inb .done{text-decoration:line-through;opacity:.55}
+    .actrow{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+    .act{border:1.5px solid var(--line);background:var(--linen);border-radius:8px;padding:4px 12px;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer}
+    .act:hover{border-color:var(--river)}
+    .act.primary{border-color:var(--sage);background:var(--sage);color:#fff}
+    .act[disabled]{opacity:.5;cursor:wait}
+    .act.reply{border-color:var(--river);background:var(--river);color:#fff}.act.open-request{background:var(--white)}
+    .act.reply:hover{filter:brightness(.94)}
+    .replybox{margin-top:8px;padding:8px;background:var(--linen);border-radius:8px;display:flex;flex-direction:column;gap:6px}
+    .replybox textarea{font:inherit;font-size:.76rem;padding:7px 9px;border:1.5px solid var(--line);border-radius:7px;background:var(--white)}
+    .replybox textarea{resize:vertical}
+    .replybox textarea:focus{outline:2px solid var(--river);outline-offset:1px}.quick-replies{display:flex;gap:5px;flex-wrap:wrap}.quick-reply{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:4px 8px;font:inherit;font-size:.67rem;font-weight:750;cursor:pointer}.quick-reply:hover{border-color:var(--river);color:var(--river)}.reply-confirm{display:flex;align-items:flex-start;gap:6px;font-size:.68rem;line-height:1.35;color:var(--ink-soft)}.reply-confirm input{margin-top:2px}.reply-status{min-height:1em;font-size:.68rem;color:var(--ink-soft)}.reply-unavailable{margin-top:5px;font-size:.66rem;color:var(--ink-soft)}
+    .fax-tools{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px}.fax-tools .act{background:var(--white)}#fax-mode-label{font-size:.7rem;margin-bottom:7px}
+    #inboxcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    @media(max-width:820px){#inboxcols{grid-template-columns:1fr}}
+    #inbox-note{font-size:.8rem;color:var(--ink-soft)}
+  </style>
+
+  <!-- MEDICATION REFILLS: counts stay in view; the log and the guide open on a tap, so
+       they don't push the rest of the page down. The guide loads when it is opened. -->
+  <section id="medication-dashboard" aria-labelledby="medication-refill-dashboard-title">
+    <h2 id="medication-refill-dashboard-title">Medication refill log</h2>
+    <div class="med-head">
+      <p>Medication requests from Front Desk and myBHW Check In. CharmHealth remains the prescription record.</p>
+      <a class="btn" href="/medrefill.html">New refill request</a><a class="history-link" href="/bhw-requests.html">Open Patient Requests</a>
+    </div>
+    <div class="med-counts" aria-label="Medication refill queue snapshot">
+      <div><b id="med-queue-received">–</b>Received</div>
+      <div class="watch"><b id="med-queue-controlled">–</b>Controlled / MOUD</div>
+      <div class="watch"><b id="med-queue-followup">–</b>Follow-up needed</div>
+      <div class="review"><b id="med-queue-review">–</b>In clinical review</div>
+    </div>
+    <p class="status" id="medication-queue-status" aria-live="polite">Loading medication requests from the protected FrontDesk queue…</p>
+    <details class="fold" id="medication-log"><summary>Show the refill requests</summary>
+      <div id="medication-queue-list"></div>
+    </details>
+    <details class="fold"><summary>Medication finder, routing guide, and CharmHealth workflow</summary><p>This embedded dashboard does not save patient information or prescription details. Use <b>New refill request</b> above to create the patient-linked work item.</p><iframe title="BHW medication refill reference dashboard" src="/medication-refill-dashboard.html#directory" loading="lazy"></iframe></details>
+  </section>
+
+  <!-- REFERRAL FINDER -->
+  <section aria-labelledby="rf" id="referrals">
+    <h2 id="rf">Referral finder</h2>
+    <div class="cards" role="list" aria-label="Referral snapshot">
+      <div class="card" role="listitem"><div class="k" id="c-open">–</div><div class="l">Referrals in progress</div><div class="hint">Sent, not yet scheduled</div></div>
+      <div class="card clay" role="listitem"><div class="k" id="c-await">–</div><div class="l">Awaiting our action</div><div class="hint">Form not yet sent</div></div>
+      <div class="card sage" role="listitem"><div class="k" id="c-spec">–</div><div class="l">Specialists on file</div><div class="hint">In the directory</div></div>
+      <div class="card sand" role="listitem"><div class="k" id="c-pref">–</div><div class="l">⭐ Preferred partners</div><div class="hint">Verified go-tos</div></div>
+    </div>
+    <div class="findrow">
+      <select id="f-spec" aria-label="Specialty"><option value="">Specialty — any</option></select>
+      <select id="f-net" aria-label="Patient's insurance"><option value="">Patient's insurance — any</option></select>
+      <button class="btn" id="f-go" style="background:var(--clay)">Find in-network</button>
+    </div>
+    <div id="results"></div>
+    <div class="samplenote" id="samplenote"></div>
+  </section>
+
+  <!-- REFERRAL GENERATOR -->
+  <section aria-labelledby="rg">
+    <h2 id="rg">Generate referral <span style="letter-spacing:0;text-transform:none;font-size:.66rem;background:var(--clay);color:#fff;padding:2px 10px;border-radius:20px">MD Uniform Form</span></h2>
+    <div class="gen-grid">
+      <div class="gen-col">
+        <h3>1 · Patient <button class="mini" id="g-usepatient" type="button">use last lookup</button></h3>
+        <input id="g-pname" placeholder="Name (Last, First MI)">
+        <div class="gen-2col">
+          <input id="g-pdob" placeholder="DOB (MM/DD/YYYY)" inputmode="numeric">
+          <input id="g-pphone" placeholder="Phone" inputmode="tel">
+        </div>
+        <input id="g-pmember" placeholder="Member #">
+        <h3 style="margin-top:14px">2 · Carrier</h3>
+        <input id="g-cname" placeholder="Carrier / plan name">
+        <input id="g-caddr" placeholder="Carrier referral address">
+        <div class="gen-2col">
+          <input id="g-cphone" placeholder="Carrier phone" inputmode="tel">
+          <input id="g-cfax" placeholder="Carrier fax" inputmode="tel">
+        </div>
+        <h3 style="margin-top:14px">3 · Specialist</h3>
+        <select id="g-spec"><option value="">Choose from directory…</option></select>
+        <input id="g-sname" placeholder="Consultant name (Last, First)">
+        <div class="gen-2col">
+          <input id="g-sspec" placeholder="Specialty">
+          <input id="g-sorg" placeholder="Practice / institution">
+        </div>
+        <input id="g-saddr" placeholder="Address">
+        <div class="gen-2col">
+          <input id="g-sphone" placeholder="Phone" inputmode="tel">
+          <input id="g-sfax" placeholder="Fax" inputmode="tel">
+        </div>
+      </div>
+      <div class="gen-col">
+        <h3>4 · Referral (provider section)</h3>
+        <select id="g-provider">
+          <option value="amaris">Provider: Murray, Amaris CRNP</option>
+          <option value="yahaira">Provider: Matias, Yahaira CRNP</option>
+        </select>
+        <input id="g-reason" placeholder="Reason for referral">
+        <textarea id="g-history" rows="3" placeholder="Brief history, diagnosis and test results"></textarea>
+        <div class="gen-checks">
+          <label><input type="checkbox" id="s-initial"> Initial consultation only</label>
+          <label><input type="checkbox" id="s-diagnostic"> Diagnostic test</label>
+          <input id="sx-diagnostic" placeholder="↳ specify test" class="indent">
+          <label><input type="checkbox" id="s-procedures"> Consultation w/ specific procedures</label>
+          <input id="sx-procedures" placeholder="↳ specify procedures" class="indent">
+          <label><input type="checkbox" id="s-treatment"> Specific treatment</label>
+          <input id="sx-treatment" placeholder="↳ specify treatment" class="indent">
+          <label><input type="checkbox" id="s-globalob"> Global OB care & delivery</label>
+          <label><input type="checkbox" id="s-other"> Other</label>
+          <input id="sx-other" placeholder="↳ explain" class="indent">
+        </div>
+        <div class="gen-checks" style="margin-top:10px">
+          <b style="font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft)">Place of service</b>
+          <label><input type="checkbox" id="p-office" checked> Office</label>
+          <label><input type="checkbox" id="p-outpatient"> Outpatient med/surg center</label>
+          <label><input type="checkbox" id="p-radiology"> Radiology</label>
+          <label><input type="checkbox" id="p-laboratory"> Laboratory</label>
+          <label><input type="checkbox" id="p-inpatient"> Inpatient hospital</label>
+          <label><input type="checkbox" id="p-extended"> Extended care facility</label>
+          <input id="g-facility" placeholder="Specific facility (if required)">
+        </div>
+        <div class="gen-2col" style="margin-top:10px">
+          <input id="g-visits" placeholder="# visits (blank = 1)">
+          <input id="g-valid" placeholder="Valid until (MM/DD/YYYY)">
+        </div>
+        <input id="g-auth" placeholder="Authorization # (if required)">
+        <button class="btn" id="g-make" style="width:100%;margin-top:12px;background:var(--river)">📠 Generate referral PDF</button>
+        <button class="btn" id="g-fax" style="width:100%;margin-top:8px;display:none">📠 Fax to specialist</button>
+        <div class="status" id="g-status"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUICK LINKS -->
+  <section aria-labelledby="ql" id="reference-links">
+    <h2 id="ql">Reference links</h2>
+    <div class="links">
+      <a href="https://app.notion.com/p/8ae69b6a2f1a42679848744f3a17acb6" target="_rel">🩺 Specialist Directory</a>
+      <a href="https://app.notion.com/p/39a580758d3081fcb425cdb1d2b4cb33" target="_rel">📋 Triage SOP</a>
+    </div>
+  </section>
+
+  <footer>Internal tool · patient information governed by BHW privacy policy · lookups query live BHW records when connected<br>Referral form template: BHW-MD-Uniform-Referral-TEMPLATE.pdf</footer>
+</div>
+
+<script>
+/* ================= CONFIG =================
+   When the Netlify function is deployed, set API to
+   '/.netlify/functions/frontdesk-data' and lookups + cards go live.
+   Until then the page runs on the embedded data below.       */
+const API = '/.netlify/functions/frontdesk-data';           // e.g. '/.netlify/functions/frontdesk-data'
+
+function crewSessionToken(){
+  try{return sessionStorage.getItem('crewos_token')||'';}catch(e){return '';}
+}
+
+async function crewFetch(url,options={}){
+  const token=crewSessionToken();
+  if(!token)throw new Error('Sign in to CrewOS again.');
+  return fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}});
+}
+
+async function faxRequest(body){
+  const token=crewSessionToken();
+  if(!token) throw new Error('Sign in to CrewOS before using fax.');
+  const response=await crewFetch(API,{
+    method:'POST',
+    headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+    body:JSON.stringify(body)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.detail||data.error||'Fax service unavailable');
+  return data;
+}
+
+async function waitForFaxDelivery(jobId){
+  for(let attempt=0;attempt<6;attempt++){
+    const status=await faxRequest({action:'fax_status',jobId});
+    if(status.delivered) return status;
+    if(status.terminal) throw new Error(`iFax reported ${status.faxStatus||'a failed transmission'}.`);
+    if(attempt<5) await new Promise(resolve=>setTimeout(resolve,5000));
+  }
+  return {faxStatus:'sending',delivered:false,terminal:false};
+}
+
+/* ============ SPECIALIST DIRECTORY (live from Notion) ============ */
+// Loaded from the Notion "Specialist Referral Directory" via loadDir(). Empty
+// here on purpose — no sample rows; an empty directory shows an empty state.
+const SPECIALISTS = [];
+
+/* ============ EMBEDDED QUEUE SNAPSHOT (optional, non-live mode) ============ */
+const QUEUE_SNAPSHOT = { referralsOpen:null, awaitingAction:null };
+
+/* ================= UI wiring ================= */
+const $=id=>document.getElementById(id);
+$('todaystamp').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+
+/* cards */
+function paintCards(){
+  $('c-spec').textContent=SPECIALISTS.length;
+  $('c-pref').textContent=SPECIALISTS.filter(s=>s.preferred).length;
+  $('c-open').textContent=QUEUE_SNAPSHOT.referralsOpen??'—';
+  $('c-await').textContent=QUEUE_SNAPSHOT.awaitingAction??'—';
+}
+paintCards();
+
+/* finder dropdowns */
+const specs=[...new Set(SPECIALISTS.map(s=>s.specialty))].sort();
+const nets=[...new Set(SPECIALISTS.flatMap(s=>s.networks))].sort();
+specs.forEach(s=>$('f-spec').insertAdjacentHTML('beforeend',`<option>${s}</option>`));
+nets.forEach(n=>$('f-net').insertAdjacentHTML('beforeend',`<option>${n}</option>`));
+$('samplenote').textContent='Loading directory…';
+
+let LAST_HITS=[];
+function findSpecialists(){
+  const pool=(typeof DIR!=='undefined'&&DIR.length)?DIR:SPECIALISTS;
+  const sp=$('f-spec').value, nt=$('f-net').value;
+  const hits=pool.filter(s=>(!sp||s.specialty===sp)&&(!nt||(s.networks||[]).includes(nt)))
+    .sort((a,b)=>((b.preferred?1:0)-(a.preferred?1:0))||a.name.localeCompare(b.name));
+  LAST_HITS=hits;
+  const r=$('results'); r.innerHTML='';
+  if(!hits.length){r.innerHTML='<div class="empty">No in-network match on file yet. Check the Notion directory, or add the specialist after this referral so next time it\u2019s one tap.</div>';return;}
+  hits.forEach((s,i)=>{
+    r.insertAdjacentHTML('beforeend',`
+    <div class="spec ${s.preferred?'preferred':''}">
+      <div class="who"><div class="n">${s.preferred?'<span class="star">⭐</span> ':''}${s.name}</div>
+      <div class="org">${s.specialty} · ${s.org}</div></div>
+      <div class="contact"><b>Ph</b> ${s.phone}<br><b>Fax</b> ${s.fax}</div>
+      <span class="wait">${s.wait||''}</span>
+      <button class="copyfax" onclick="navigator.clipboard.writeText('${s.fax}').then(()=>{this.textContent='Copied ✓';setTimeout(()=>this.textContent='Copy fax',1400)})">Copy fax</button>
+      <button class="copyfax" style="background:var(--river);color:#fff;border-color:var(--river)" onclick="useInReferral(${i})">→ Use in referral</button>
+      <div class="netlist">${(s.networks||[]).join(' · ')}${s.notes?' — '+s.notes:''}</div>
+    </div>`);
+  });
+}
+function useInReferral(i){
+  const s=LAST_HITS[i]; if(!s)return;
+  $('g-sname').value=s.name||''; $('g-sspec').value=s.specialty||'';
+  $('g-sorg').value=s.org||''; $('g-saddr').value=s.address||'';
+  $('g-sphone').value=s.phone||''; $('g-sfax').value=s.fax||'';
+  document.getElementById('rg').scrollIntoView({behavior:'smooth'});
+  $('g-status').textContent=`Specialist loaded: ${s.name} — now tap "use last lookup" for the patient, or fill the fields.`;
+}
+$('f-go').addEventListener('click',findSpecialists);
+
+/* live inbox feed */
+function bucket(src){ if(/voicemail|phone/i.test(src))return'voice'; if(/text|sms|portal|website|email/i.test(src))return'text'; return'fax'; }
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function requestUrl(id,completed=false){return `/bhw-requests.html?request=${encodeURIComponent(String(id||''))}${completed?'&filter=done':''}`;}
+function openRequest(id,completed=false){if(id)location.assign(requestUrl(id,completed));}
+function awaitsFrontDeskAction(it){
+  const category=String(it.statusCategory||'').toLowerCase();
+  if(category)return category==='received';
+  return !/progress|waiting|escalated|done|resolved|complete|closed/i.test(it.status||'');
+}
+let INBOX_ITEMS=[], FAX_ITEMS=[], FAX_NEXT='', FAX_NEXT_ID='', FAX_MODE='open', FAX_WAITING=0;
+function renderInbox(items,faxItems=FAX_ITEMS){
+  $('inboxcols').hidden=false;$('inbox-note').hidden=true;
+  const cols={voice:[],text:[],fax:[]};
+  const today=new Date().toISOString().slice(0,10);
+  // FrontDeskOS is an intake queue. Once staff start, reply, escalate, or
+  // complete an item, its durable record remains in Patient Requests and its
+  // communications log but it no longer stays in the intake columns.
+  items.forEach(it=>{if(awaitsFrontDeskAction(it))cols[bucket(it.source||'')].push(it);});
+  cols.fax=FAX_MODE==='completed'?faxItems:faxItems.filter(awaitsFrontDeskAction);
+  ['voice','text','fax'].forEach(k=>{
+    const el=$('col-'+k); el.innerHTML='';
+    if(!cols[k].length){el.innerHTML='<div class="inb"><div class="s">Nothing waiting.</div></div>';return;}
+    cols[k].slice(0,k==='fax'?FAX_ITEMS.length:10).forEach(it=>{
+      const breach=/BREACH|At risk/i.test(it.sla||'');
+      const done=/done|resolved|complete|closed/i.test(it.status||'');
+      const started=/progress/i.test(it.status||'');
+      const when=it.received? (it.received.slice(0,10)===today? (it.received.slice(11,16)||'today') : it.received.slice(5,10)) : '';
+      const id=esc(it.id), rawLabel=it.name||it.type||it.source||'Message', label=esc(rawLabel);
+      const unmatched=it.patientMatchStatus==='unmatched'||!it.bhwPatientId;
+      const connect=unmatched?`<button class="act link-patient" data-id="${id}" data-version="${Number(it.version)||1}" data-query="${esc(rawLabel)}">Connect existing patient</button>`:'';
+      const btn = done
+        ? `${connect}<button class="act" data-id="${id}" data-a="reopen">Reopen</button><button class="act open-request" data-id="${id}" data-completed="1">View full history</button>`
+        : `${connect}${it.canSms?`<button class="act reply" data-id="${id}">Reply by text</button>`:''}${started?'':`<button class="act" data-id="${id}" data-a="start">Start</button>`}<button class="act primary" data-id="${id}" data-a="done">✓ Done</button><button class="act open-request" data-id="${id}">Open request</button>`;
+      const unavailable=!done&&k!=='fax'&&!it.canSms?`<div class="reply-unavailable">${unmatched?'Choose Connect existing patient; shared or uncertain matches stay unlinked.':'Text reply needs an active verified mobile number and current consent.'}</div>`:'';
+      el.insertAdjacentHTML('beforeend',`<article class="inb request-card ${breach?'breach':''}" data-request-id="${id}" data-completed="${done?'1':''}" tabindex="0" role="group" aria-label="${label} request; press Enter to open">
+        <div class="t ${done?'done':''}"><span>${label}${it.type?' · '+esc(it.type):''}</span><span class="w">${esc(when)}</span></div>
+        <div class="s ${done?'done':''}">${esc(it.summary||it.source||'')}${it.assigned?' — '+esc(it.assigned):''}${breach?' · <b style="color:var(--urgent)">'+esc(it.sla)+'</b>':''}</div>
+        <div class="actrow">${btn}</div>
+        ${unavailable}
+      </article>`);
+    });
+  });
+  if(FAX_MODE==='open')FAX_WAITING=cols.fax.length;
+  $('jump-messages').textContent=`${cols.voice.length+cols.text.length+FAX_WAITING}${FAX_NEXT&&FAX_MODE==='open'?'+':''} waiting`;
+  renderMedicationDashboard(items);
+  // cards from live data
+  const openRef=items.filter(i=>/referral/i.test(i.type||'')&&!/done/i.test(i.status||''));
+  $('c-open').textContent=openRef.filter(i=>/progress|scheduled|sent/i.test(i.status||'')).length||openRef.length;
+  $('c-await').textContent=items.filter(i=>!/done/i.test(i.status||'')&&/BREACH|At risk/i.test(i.sla||'')).length;
+  $('fax-mode-label').textContent=FAX_MODE==='completed'?'Completed fax history — records remain available and can be reopened.':'Open fax work — completed records move to review history.';
+  $('fax-history').textContent=FAX_MODE==='completed'?'Back to open faxes':'Review completed';
+  $('fax-older').hidden=!FAX_NEXT;
+}
+function medicationRequestDetails(item){
+  const context=item.workflowContext||{};
+  const needs=Array.isArray(context.needs)?context.needs.join(' '):context.needs;
+  return [item.type,item.requestType,item.summary,item.status,context.details,needs].filter(Boolean).join(' ');
+}
+function renderMedicationDashboard(items){
+  const queue=$('medication-queue-list'),status=$('medication-queue-status');
+  const requests=items.filter(item=>item.type==='medication'||item.requestType==='medication');
+  const controlled=/\b(?:controlled|epcs|suboxone|buprenorphine|zubsolv|bunavail|cassipa)\b/i;
+  const followUp=/\b(?:screen(?:ing)?|questionnaire|recovery stability|substance[ -]?use|follow[- ]?up)\b/i;
+  const received=requests.filter(awaitsFrontDeskAction).length;
+  $('med-queue-received').textContent=received;$('jump-refills').textContent=`${received} received`;
+  $('med-queue-controlled').textContent=requests.filter(item=>controlled.test(medicationRequestDetails(item))).length;
+  $('med-queue-followup').textContent=requests.filter(item=>followUp.test(medicationRequestDetails(item))).length;
+  $('med-queue-review').textContent=requests.filter(item=>!awaitsFrontDeskAction(item)&&item.statusCategory!=='completed').length;
+  status.textContent=requests.length
+    ? `${requests.length} medication request${requests.length===1?'':'s'} in the recent Front Desk feed. Open Patient Requests for additional history.`
+    : 'No medication requests in the recent Front Desk feed.';
+  queue.innerHTML=requests.map(item=>{
+    const source=item.fromCheckIn?'myBHW Check In':item.source==='care-connect'?'myBHW':item.source;
+    const phase=item.status||(awaitsFrontDeskAction(item)?'Received':'Clinical review');
+    const date=item.received?.slice(0,10);
+    return `<article class="inb">
+      <div class="t">${esc(item.summary||'Medication request')}</div>
+      <div class="s">${[item.name,source,date,phase].filter(Boolean).map(esc).join(' · ')}</div>
+      <div class="actrow"><button type="button" class="act open-request" data-id="${esc(item.id)}" data-completed="${item.statusCategory==='completed'?'1':''}">Open request</button></div>
+    </article>`;
+  }).join('');
+}
+async function loadFaxMode(mode,before='',beforeId=''){
+  const key=mode==='completed'?'faxHistory=1':'faxPage=1';
+  const cursor=before?`&before=${encodeURIComponent(before)}${beforeId?`&beforeId=${encodeURIComponent(beforeId)}`:''}`:'';
+  const res=await crewFetch(withQuery(`${key}${cursor}`));
+  if(!res.ok)throw new Error('Fax list unavailable');
+  const d=await res.json(), incoming=d.faxItems||[];
+  FAX_ITEMS=before?[...new Map([...FAX_ITEMS,...incoming].map(i=>[i.id,i])).values()]:incoming;
+  FAX_NEXT=d.faxNextBefore||''; FAX_NEXT_ID=d.faxNextBeforeId||''; FAX_MODE=mode; renderInbox(INBOX_ITEMS,FAX_ITEMS);
+}
+async function poll(){
+  if(!API)return;
+  try{
+    const res=await crewFetch(API);
+    if(!res.ok)throw new Error('Front Desk feed unavailable');
+    const d=await res.json();
+    if(d.items){
+      INBOX_ITEMS=d.items;
+      if(FAX_MODE==='open'){FAX_ITEMS=d.faxItems||[];FAX_NEXT=d.faxNextBefore||'';FAX_NEXT_ID=d.faxNextBeforeId||'';}
+      renderInbox(INBOX_ITEMS,FAX_ITEMS);
+    }
+  }catch(e){
+    if($('inboxcols').hidden){$('inbox-note').textContent='Messages could not load. Sign in to CrewOS or retry shortly.';$('jump-messages').textContent=$('jump-refills').textContent='Not loaded';}
+    $('medication-queue-status').textContent='The medication log could not refresh. Sign in to CrewOS or retry shortly.';
+  }
+}
+poll(); setInterval(poll,60000);
+$('fax-history').addEventListener('click',async()=>{try{await loadFaxMode(FAX_MODE==='completed'?'open':'completed');}catch(e){$('fax-mode-label').textContent=String(e.message||e);}});
+$('fax-older').addEventListener('click',async()=>{if(!FAX_NEXT)return;const b=$('fax-older');b.disabled=true;try{await loadFaxMode(FAX_MODE,FAX_NEXT,FAX_NEXT_ID);}catch(e){$('fax-mode-label').textContent=String(e.message||e);}finally{b.disabled=false;}});
+
+/* write-back: Start / Done / Reopen buttons -> BHW Cloud */
+const CANNED = [
+  ["Message received","Hi, this is BHW Medical — we received your message and someone will follow up shortly. Thank you!"],
+  ["Please call us","Hi, this is BHW Medical. Please call us at 443-762-5343 so we can help. Thank you!"],
+  ["In progress","Hi, this is BHW Medical — your request is in progress. We will contact you when there is an update."],
+];
+function openReply(btn){
+  const card=btn.closest('.inb');
+  if(card.querySelector('.replybox')){card.querySelector('textarea').focus();return;}
+  const quick=CANNED.map((c,i)=>`<button type="button" class="quick-reply" data-index="${i}">${esc(c[0])}</button>`).join('');
+  card.insertAdjacentHTML('beforeend',`
+    <div class="replybox" aria-label="Reply by text">
+      <div class="quick-replies" aria-label="Quick replies">${quick}</div>
+      <textarea rows="3" maxlength="500" placeholder="Type a reply — sends from the BHW main line" aria-label="Text reply"></textarea>
+      <label class="reply-confirm"><input class="no-phi" type="checkbox"> I confirmed this text contains no patient name, diagnosis, medication name, date of birth, member ID, or other PHI.</label>
+      <div class="actrow"><button class="act primary send" disabled>Send text</button><button class="act cancel" type="button">Cancel</button><button class="act open-request" type="button" data-id="${esc(btn.dataset.id)}">Open conversation history</button></div>
+      <div class="reply-status" role="status" aria-live="polite"></div>
+    </div>`);
+  const box=card.querySelector('.replybox');
+  const textarea=box.querySelector('textarea'), confirmBox=box.querySelector('.no-phi'), send=box.querySelector('.send'), status=box.querySelector('.reply-status');
+  const replyKey=`frontdesk-reply:${crypto.randomUUID()}`;
+  const update=()=>{send.disabled=!(textarea.value.trim()&&confirmBox.checked);};
+  box.querySelectorAll('.quick-reply').forEach(quickBtn=>quickBtn.addEventListener('click',()=>{textarea.value=CANNED[+quickBtn.dataset.index][1];textarea.focus();update();}));
+  textarea.addEventListener('input',update);confirmBox.addEventListener('change',update);
+  box.querySelector('.cancel').addEventListener('click',()=>box.remove());
+  send.addEventListener('click',async()=>{
+    const msg=textarea.value.trim();
+    if(!msg||!confirmBox.checked)return;
+    send.disabled=true; send.textContent='Sending…';status.textContent='Sending from the BHW main line…';
+    try{
+      const res=await crewFetch(API,{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'sms',pageId:btn.dataset.id,text:msg,noPhiAttestation:true,idempotencyKey:replyKey})
+      });
+      const result=await res.json().catch(()=>({}));
+      if(!res.ok&&result.communicationSaved){send.textContent='Retry queue move';send.disabled=false;status.textContent=result.error||'The text is saved; retry to finish moving it to the communication log.';return;}
+      if(!res.ok)throw new Error(result.error||'Text was not sent');
+      const delivery=String(result.status||'sent').toLowerCase();
+      if(!result.movedToCommunicationLog){send.textContent='Review and retry';send.disabled=false;status.textContent=result.statusReason||'Not sent — it remains in the Front Desk queue for correction.';return;}
+      send.textContent=delivery==='queued'?'Queued ✓':'Sent ✓';status.textContent=delivery==='queued'?'Queued and moved to the communication log.':'Sent and moved to the communication log.';
+      setTimeout(()=>box.remove(),1200);poll();
+    }catch(error){send.textContent='Retry send';send.disabled=false;status.textContent=String(error.message||'Text was not sent.').slice(0,140);}
+  });
+  textarea.focus();
+}
+let PENDING_PATIENT_LINK=null;
+function beginPatientLink(btn){
+  PENDING_PATIENT_LINK={requestId:btn.dataset.id,expectedVersion:Number(btn.dataset.version)||1};
+  const hint=String(btn.dataset.query||'').trim();
+  $('q').value=/unmatched|shared number|\//i.test(hint)?'':hint;
+  $('lkstatus').textContent='Search the existing Patient Registry, verify the BHW ID and DOB, then confirm the connection below. No new patient will be created.';
+  $('profile').classList.remove('show');$('p-link-panel').hidden=true;
+  document.getElementById('lk').scrollIntoView({behavior:'smooth',block:'start'});
+  $('q').focus();
+  if($('q').value)lookup();
+}
+async function connectSelectedPatient(){
+  const pending=PENDING_PATIENT_LINK,p=window.lastPatient,button=$('p-link-confirm'),status=$('p-link-status');
+  const patientStatus=String(p?.status||'').toLowerCase();
+  if(!pending||!p||!/^BHW\d{4}$/.test(p.ctl||'')||p.ctl==='BHW0000'||patientStatus!=='active'){
+    status.textContent='Choose one active, non-synthetic Patient Registry record first.';return;
+  }
+  button.disabled=true;button.textContent='Connecting…';status.textContent='Saving to BHW Cloud and verifying the request connection…';
+  try{
+    const res=await crewFetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'link_patient',pageId:pending.requestId,bhwPatientId:p.ctl,expectedVersion:pending.expectedVersion})});
+    const result=await res.json().catch(()=>({}));
+    if(!res.ok||result.bhwPatientId!==p.ctl)throw new Error(result.error||'The connection was not confirmed.');
+    status.textContent=`Saved to BHW Cloud · ${p.ctl} connected. Opening the request history…`;button.textContent='Connected ✓';
+    const requestId=pending.requestId;PENDING_PATIENT_LINK=null;await poll();setTimeout(()=>openRequest(requestId),900);
+  }catch(error){status.textContent=String(error.message||'Not saved.').slice(0,180);button.disabled=false;button.textContent='Retry connection';}
+}
+document.addEventListener('click', async e=>{
+  if(e.target.closest('.fax-tools'))return;
+  const link=e.target.closest('.link-patient');if(link){beginPatientLink(link);return;}
+  const open=e.target.closest('.open-request'); if(open){openRequest(open.dataset.id,open.dataset.completed==='1');return;}
+  const r=e.target.closest('.reply'); if(r){openReply(r);return;}
+  const b=e.target.closest('.act');
+  if(b&&API&&!b.classList.contains('send')&&!b.classList.contains('cancel')){
+    b.disabled=true; b.textContent='…';
+    try{
+      const res=await crewFetch(API,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({pageId:b.dataset.id,action:b.dataset.a})
+      });
+      if(res.ok){if(FAX_MODE==='completed')await loadFaxMode('completed');else await poll();}else{b.textContent='Retry';b.disabled=false;}
+    }catch(_){b.textContent='Retry';b.disabled=false;}
+    return;
+  }
+  if(e.target.closest('button,a,input,textarea,select,label'))return;
+  const card=e.target.closest('.request-card');if(card)openRequest(card.dataset.requestId,card.dataset.completed==='1');
+});
+document.addEventListener('keydown',e=>{const card=e.target.closest('.request-card');if(card&&e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openRequest(card.dataset.requestId,card.dataset.completed==='1');}});
+
+
+/* Selected-patient verification — uses authenticated CrewOS Medicare endpoint. */
+const VERIFY_API = '/.netlify/functions/stedi';
+let VERIFIED_RESPONSE=null;
+function verificationContext(){const p=window.lastPatient||{};return JSON.stringify([p.ctl||p.bhwPatientId||'',p.dob||p.dateOfBirth||'',p.name||'',p.payer||'',p.mco||'',p.medicareMbi||'',p.updatedAt||'',document.getElementById('verify-dos').value]);}
+function showVerification(data,reused){
+  const kind=document.getElementById('verify-kind').value;
+  // Medicare answers "active" for people whose claims go to a Medicare Advantage
+  // plan. Say that first, or staff bill Original Medicare and the claim is denied.
+  const advantage=data.planType==='Medicare Advantage'||data.advantagePlan?'Medicare Advantage: '+(data.advantagePlan||'plan name not returned')+'. Bill this plan, not Original Medicare, and check it is active with the plan.':'';
+  const parts=kind==='wellness'?['AWV: '+(data.awvStatus||'Unknown'),'Next eligible: '+(data.awvNext||'Not returned')]:['Medicare status: '+(data.active===true?'Active':data.active===false?'Inactive':'Unknown'),'Benefit scope: '+(data.requestScope||'Not returned')];
+  document.getElementById('verify-result').textContent=(advantage?advantage+' ':'')+parts.join(' · ')+' · Service date: '+(data.dateOfService||'payer default today')+' · Checked '+new Date(data.checkedAt).toLocaleString()+(reused?' · Existing response; no new request.':'.')+(reused||!data.saved?' Confirm in the protected patient record.':data.saved.check?' Saved to the patient’s record. '+(data.saved.check.file?.why||''):' '+data.saved.note);
+}
+async function verifySelectedPatient(fresh=false){
+  const result=document.getElementById('verify-result');
+  const kind=document.getElementById('verify-kind').value;
+  const patient=window.lastPatient;
+  const id=String(patient?.ctl||patient?.bhwPatientId||'').toUpperCase();
+  if(!/^BHW\d{4}$/.test(id) || id==='BHW0000'){
+    result.textContent='Select a verified, non-synthetic Patient Registry record first.';return;
+  }
+  if(!['coverage','wellness'].includes(kind)){
+    result.textContent='This option requires the existing RCM payer-specific API; no live result has been requested.';return;
+  }
+  if(!/medicare/i.test(String(patient?.payer||'')+' '+String(patient?.mco||''))){
+    result.textContent='The connected HETS workflow is Medicare-only. Use the RCM payer workflow for this plan.';return;
+  }
+  const button=document.getElementById('verify-run');
+  const context=verificationContext();
+  if(!fresh&&VERIFIED_RESPONSE?.context===context){showVerification(VERIFIED_RESPONSE.data,true);return;}
+  if(button.disabled)return;
+  button.disabled=true;result.textContent='Checking Medicare HETS…';
+  document.getElementById('verify-refresh').disabled=true;
+  try{
+    const dos=document.getElementById('verify-dos').value;
+    const response=await crewFetch(VERIFY_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'check',patientId:id,...(dos?{dos}:{})})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok || data.error)throw new Error((data.error||'Eligibility request failed')+(data.reason?' — '+data.reason:''));
+    if(verificationContext()!==context){result.textContent='Patient or service date changed. This result was not displayed for the new selection.';return;}
+    VERIFIED_RESPONSE={context,data:{...data,checkedAt:data.checkedAt||new Date().toISOString()}};showVerification(VERIFIED_RESPONSE.data,false);
+  }catch(e){result.textContent='Not verified: '+String(e.message||e).slice(0,180);}
+  finally{button.disabled=false;document.getElementById('verify-refresh').disabled=false;}
+}
+document.getElementById('verify-run').addEventListener('click',()=>verifySelectedPatient(false));
+document.getElementById('verify-refresh').addEventListener('click',()=>verifySelectedPatient(true));
+document.getElementById('verify-kind').addEventListener('change',()=>{if(['coverage','wellness'].includes(document.getElementById('verify-kind').value)&&VERIFIED_RESPONSE?.context===verificationContext())showVerification(VERIFIED_RESPONSE.data,true);else document.getElementById('verify-result').textContent='Use the RCM links for payer-specific benefits, or check the selected patient and date.';});
+document.getElementById('verify-dos').addEventListener('change',()=>{VERIFIED_RESPONSE=null;document.getElementById('verify-result').textContent='Service date changed. Check the selected date before relying on a result.';});
+
+/* One press: which plan is active, and who to bill first. */
+const INSURANCE_API='/.netlify/functions/insurance-check';
+/* A BHW number, or the temporary one a new patient has until BHW gives them theirs. */
+const INSURANCE_ID=/^(?:BHW(?!0000)\d{4}|TMP-\d{8}-\d{4})$/i;
+function insuranceSelection(){const p=window.lastPatient||{};return JSON.stringify([String(p.ctl||p.bhwPatientId||'').toUpperCase(),p.name||'',p.dob||p.dateOfBirth||'',document.getElementById('ins-dos').value]);}
+function insuranceMessage(kind,title,text){document.getElementById('ins-result').innerHTML=`<div class="ins-card ${kind}"><h3>${esc(title)}</h3>${text?`<p>${esc(text)}</p>`:''}</div>`;}
+function renderInsurance(d){
+  const plan=x=>esc(x.plan)+(x.memberId?`<br><span style="font-weight:500">Member ID ${esc(x.memberId)}</span>`:'');
+  const rows=[];
+  if(d.billFirst)rows.push(['Bill first',plan(d.billFirst)+(d.billFirst.confirmed?'':'<br><span style="font-weight:500">Not confirmed with the plan yet</span>')]);
+  (d.thenBill||[]).forEach((x,i)=>rows.push([i?'':'Then',plan(x)]));
+  if((d.inactive||[]).length)rows.push(['Not active',d.inactive.map(x=>esc(x.plan)+(x.ends?` (ended ${esc(fmtDate(x.ends))})`:'')).join('<br>')]);
+  (d.problems||[]).forEach(x=>rows.push([esc(x.plan),`<span style="font-weight:500">${esc(x.reason)}</span>`]));
+  document.getElementById('ins-result').innerHTML=`<div class="ins-card ${esc(d.state)}"><h3>${esc(d.headline)}</h3>${rows.length?`<dl>${rows.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`:''}${(d.notes||[]).map(n=>`<p>${esc(n)}</p>`).join('')}<p class="next">${esc(d.nextStep)}</p>${d.needsDiscovery?'<a class="btn" href="https://rcm.bhwmedical.org/?view=discovery" target="_blank" rel="noopener noreferrer">Search for other coverage</a>':''}<p class="when">For ${esc(fmtDate(d.dateOfService))} · checked ${esc(new Date(d.checkedAt).toLocaleString())}.${d.billFirst?' Active coverage isn’t a promise of payment.':''}</p><div id="ins-saved"></div></div>`;
+  renderSaved(d);
+}
+/* What happened to the record: saved with a PDF, sent to Care Management, and any
+   change to the file that waits for a person to say yes. */
+const wellnessLine=w=>!w||!(w.next||w.last)?'':`Wellness visit: ${w.status==='Due now'?'due now':w.next?'covered from '+fmtDate(w.next):'last one '+fmtDate(w.last)}.${w.sentToCareManagement?' Sent to Care Management.':''}`;
+function renderSaved(d,message){
+  const box=document.getElementById('ins-saved'),c=d.saved?.check,w=wellnessLine(d.wellness);if(!box)return;
+  if(!c){box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p class="when">${esc(d.saved?.note||'This check was not saved.')}</p></div>`;return;}
+  const f=c.file||{},open=c.canDecide&&!c.decision;
+  const note=c.decision?(c.decision.auto?f.why:c.decision.action==='apply'?'The Patient Registry is updated.':'The file stays as it was.'):open?'':f.notBefore&&!c.canDecide&&f.status==='waiting'?`This plan starts ${fmtDate(f.notBefore)}. Update the file on or after that day.`:f.why||'';
+  box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p><b>Saved to the patient’s record.</b> ${esc(c.reason.label)}. <button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button></p>
+    ${(f.changes||[]).length&&!c.decision?`<p><b>${open?'Does the card match this?':'Different from the file:'}</b></p><ul>${f.changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+    ${open?`<button type="button" class="btn" data-ins-answer="apply">Yes, update the file</button><button type="button" class="btn quiet" data-ins-answer="keep">No, keep the file</button>`:''}
+    ${note?`<p>${esc(note)}</p>`:''}${c.hasDetails?`<details class="ins-all" data-ins-all="${esc(c.id)}"><summary>What the insurer returned</summary><div role="status" aria-live="polite"></div></details>`:''}<p class="when" id="ins-saved-note">${esc(message||'')}</p></div>`;
+}
+/* Copays, limits, authorization, screenings, contacts: whatever each insurer sent. */
+const everythingHtml=insurers=>insurers.map(x=>`<h4>${esc(x.payer)}</h4>${x.note?`<p class="when">${esc(x.note)}</p>`:''}${x.sections.map(s=>`<details><summary>${esc(s.title)}</summary><dl>${s.rows.map(r=>`<dt>${esc(r.label)}</dt><dd>${[r.value&&`<b>${esc(r.value)}</b>`,[r.services.join(', '),...r.lines].filter(Boolean).map(esc).join(' · ')].filter(Boolean).join('<br>')||'Listed'}</dd>`).join('')}</dl></details>`).join('')||'<p class="when">The answer held no details.</p>'}`).join('');
+async function openEverything(panel){
+  const box=panel.querySelector('div');if(!panel.open||panel.dataset.loaded)return;
+  panel.dataset.loaded='1';box.innerHTML='<p class="when">Loading…</p>';
+  try{const d=await insuranceRecords({action:'details',checkId:panel.dataset.insAll});box.innerHTML=everythingHtml(d.insurers||[])+(d.note?`<p class="when">${esc(d.note)}</p>`:'');}
+  catch(e){delete panel.dataset.loaded;box.innerHTML=`<p class="when">${esc(String(e.message||e).slice(0,200))} Close this and open it again to retry.</p>`;}
+}
+async function checkInsurance(){
+  const button=document.getElementById('ins-run'),p=window.lastPatient,id=String(p?.ctl||p?.bhwPatientId||'').toUpperCase();
+  if(button.disabled)return;
+  if(!INSURANCE_ID.test(id)){insuranceMessage('unknown','Look up a patient first, or add a new one.','');return;}
+  const asked=insuranceSelection(),dos=document.getElementById('ins-dos').value;
+  button.disabled=true;button.textContent='Checking…';insuranceMessage('','Asking the insurers…','This can take up to 40 seconds.');
+  try{
+    const response=await crewFetch(INSURANCE_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:id,...(dos?{dos}:{})})});
+    const data=await response.json().catch(()=>({}));
+    if(insuranceSelection()!==asked){insuranceMessage('unknown','The patient or date changed.','That answer was for the earlier choice, so it isn’t shown.');return;}
+    if(!response.ok||data.error)throw new Error(data.error||'The check didn’t finish. Try again in a few minutes.');
+    if(data.patientId!==id)throw new Error('The answer was for a different BHW number, so it isn’t shown.');
+    INSURANCE_SHOWN=data;renderInsurance(data);loadPastChecks();
+  }catch(e){if(insuranceSelection()===asked)insuranceMessage('failed','Not checked.',String(e.message||e).slice(0,200));}
+  finally{button.disabled=false;button.textContent='Check insurance';}
+}
+let INSURANCE_SHOWN=null,PAST_CHECKS=[];
+const RECORDS_API='/.netlify/functions/insurance-records';
+async function insuranceRecords(body){
+  const response=await crewFetch(RECORDS_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),data=await response.json().catch(()=>({}));
+  if(!response.ok||data.error)throw new Error(data.error||'Saved checks aren’t available right now.');
+  return data;
+}
+// The tab opens on the press itself; phones block one that opens after a wait.
+async function openInsurancePdf(checkId,button){
+  const tab=window.open('','_blank');button.disabled=true;
+  try{
+    const {name,base64}=await insuranceRecords({action:'pdf',checkId});
+    const url=URL.createObjectURL(new File([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],name,{type:'application/pdf'}));
+    if(tab)tab.location=url;else{const a=document.createElement('a');a.href=url;a.download=name;a.click();}
+    setTimeout(()=>URL.revokeObjectURL(url),60000);button.textContent='Open the PDF';
+  }catch(e){tab?.close();button.textContent='The PDF didn’t open. Try again.';}
+  finally{button.disabled=false;}
+}
+async function answerInsurance(answer){
+  const shown=INSURANCE_SHOWN,check=shown?.saved?.check;if(!check||check.busy||check.decision)return;
+  check.busy=true;document.querySelectorAll('[data-ins-answer]').forEach(b=>{b.disabled=true;});
+  let message='';
+  try{shown.saved.check=(await insuranceRecords({action:'decide',checkId:check.id,answer})).check;}
+  catch(e){message='Not changed. '+String(e.message||e).slice(0,200);}
+  delete check.busy;if(INSURANCE_SHOWN===shown){renderSaved(shown,message);loadPastChecks();}
+}
+async function loadPastChecks(){
+  const id=String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase(),box=document.getElementById('ins-past'),wrap=document.getElementById('ins-history');
+  if(!wrap.open||!INSURANCE_ID.test(id))return;
+  box.innerHTML='<p class="sub">Loading…</p>';
+  try{
+    const data=await insuranceRecords({action:'list',patientId:id});
+    if(String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase()!==id||data.patientId!==id)return;
+    PAST_CHECKS=data.checks||[];
+    box.innerHTML=(PAST_CHECKS.map((c,i)=>`<div class="ins-past"><b>${esc(new Date(c.checkedAt).toLocaleDateString())} · ${esc(c.reason.label)}</b>${esc(c.result.headline)}${(c.changes||[]).length?`<br>${c.changes.map(esc).join('<br>')}`:''}<br><span class="when">Visit date ${esc(fmtDate(c.dateOfService))} · ${esc(c.app)} · ${esc(c.checkedBy)}${c.decision?` · ${c.decision.auto?'saved to the Patient Registry':`${c.decision.action==='apply'?'file updated':'file kept'} by ${esc(c.decision.by)}`}`:''}</span><br><button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button>${c.canDecide?` <button type="button" class="ins-link" data-ins-show="${i}">Update the file</button>`:''}</div>`).join('')||'<p class="sub">No saved checks yet.</p>')
+      +(data.otherIdentity?`<p class="sub">${data.otherIdentity} older check${data.otherIdentity===1?' is':'s are'} saved under this number with a different name or birth date, so ${data.otherIdentity===1?'it isn’t':'they aren’t'} shown.</p>`:'');
+  }catch(e){box.innerHTML=`<p class="sub">${esc(String(e.message||e).slice(0,200))}</p>`;}
+}
+// A saved check that still waits for an answer, shown again without a new paid check.
+function showSavedCheck(c){INSURANCE_SHOWN={...c.result,dateOfService:c.dateOfService,checkedAt:c.checkedAt,wellness:c.wellness,saved:{check:c}};renderInsurance(INSURANCE_SHOWN);document.getElementById('ins-result').scrollIntoView?.({behavior:'smooth',block:'nearest'});}
+document.getElementById('insurance-verification').addEventListener('click',event=>{
+  const pdf=event.target.closest('[data-ins-pdf]'),answer=event.target.closest('[data-ins-answer]'),show=event.target.closest('[data-ins-show]');
+  if(pdf)openInsurancePdf(pdf.dataset.insPdf,pdf);else if(answer)answerInsurance(answer.dataset.insAnswer);else if(show)showSavedCheck(PAST_CHECKS[Number(show.dataset.insShow)]);
+});
+document.getElementById('ins-history').addEventListener('toggle',loadPastChecks);
+document.getElementById('insurance-verification').addEventListener('toggle',event=>{if(event.target.matches?.('[data-ins-all]'))openEverything(event.target);},true);
+document.getElementById('ins-run').addEventListener('click',checkInsurance);
+document.getElementById('ins-dos').addEventListener('change',()=>{INSURANCE_SHOWN=null;document.getElementById('ins-result').innerHTML='';});
+
+/* patient lookup */
+async function lookup(){
+  const q=$('q').value.trim();
+  if(!q){$('lkstatus').textContent='Enter a phone number or name to search.';return;}
+  $('profile').classList.remove('show');
+  if(!API){
+    $('lkstatus').textContent='The protected Patient Registry is unavailable. No older patient list is being shown; sign in again or try later, and do not create a duplicate list.';
+    return;
+  }
+  $('lkstatus').textContent='Searching…';
+  try{
+    const res=await crewFetch(`${API}?q=${encodeURIComponent(q)}`);
+    if(!res.ok)throw new Error(res.status);
+    const d=await res.json();
+    // Back-compat: older responses returned only {patient}; new ones return {matches,[patient]}.
+    const matches=d.matches||(d.patient?[{id:d.patient.id,name:d.patient.name,ctl:d.patient.ctl,dob:d.patient.dob,phone:d.patient.phone,status:d.patient.status}]:[]);
+    if(!matches.length){$('lkstatus').textContent='No match found. Check the spelling, or add them as a new patient below.';$('new-person').open=true;return;}
+    if(d.patient){ renderProfile(d.patient,d.requests); return; }   // single hit → straight to the profile
+    renderChooser(matches);                                          // multiple → let the desk pick
+  }catch(e){$('lkstatus').textContent='Lookup failed — check the connection or search the Master List directly.';}
+}
+// When a name matches more than one patient (e.g. two "Amaris"), show every
+// match and let the front desk choose the right person.
+function renderChooser(matches){
+  $('profile').classList.remove('show');
+  const rows=matches.map(m=>`<button type="button" onclick="selectPatient('${m.id}')" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font:inherit">
+      <b>${esc(m.name)}</b><span style="color:var(--ink-soft)">${m.dob?` · DOB ${fmtDate(m.dob)}`:''}${m.ctl?` · ${esc(m.ctl)}`:''}${m.phone?` · ${esc(m.phone)}`:''}${m.status&&m.status!=='active'?` · ${esc(m.status)}`:''}</span>
+    </button>`).join('');
+  $('lkstatus').innerHTML=`<div style="margin-top:8px"><div style="font-weight:600;margin-bottom:4px">${matches.length} patients match — choose one:</div>${rows}</div>`;
+}
+// Load full detail for the chosen patient.
+async function selectPatient(id){
+  $('lkstatus').textContent='Loading…';
+  try{
+    const res=await crewFetch(`${API}?pid=${encodeURIComponent(id)}`);
+    if(!res.ok)throw new Error(res.status);
+    const d=await res.json();
+    if(!d.patient){$('lkstatus').textContent='Could not load that patient — try again.';return;}
+    renderProfile(d.patient,d.requests);
+  }catch(e){$('lkstatus').textContent='Lookup failed — try again.';}
+}
+// Render one patient's profile card + their logged requests.
+function renderProfile(p,requests){
+  VERIFIED_RESPONSE=null;
+  INSURANCE_SHOWN=null;PAST_CHECKS=[];document.getElementById('ins-result').innerHTML='';document.getElementById('ins-past').innerHTML='';
+  {const history=document.getElementById('ins-history');history.open=false;history.hidden=!INSURANCE_ID.test(p.ctl||'');}
+  document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',/^TMP-/.test(p.ctl||'')?'New patient, no BHW number yet':p.ctl].filter(Boolean).join(' · ');
+  document.getElementById('verify-result').textContent='Patient selected. Check coverage or resume the same response when switching to wellness.';
+  window.lastPatient=p; $('p-name').textContent=p.name;
+  $('p-meta').textContent=[p.ctl,p.dob?`DOB ${p.dob}`:null].filter(Boolean).join(' · ');
+  const open=$('p-open');
+  if(p.pageUrl){ open.href=p.pageUrl; open.style.display=''; } else { open.style.display='none'; }
+  $('p-info').innerHTML=[
+    p.allergies?`<div class="kv allergy"><b>⚠️ Allergies:</b> ${p.allergies}</div>`:'<div class="kv allergy nkda"><b>Allergies:</b> not on file — verify</div>',
+    p.phone?`<div class="kv"><b>Phone:</b> ${p.phone}</div>`:'',
+    p.payer?`<div class="kv"><b>Payer:</b> ${p.payer}${p.mco?' — '+p.mco:''}</div>`:'',
+    p.member?`<div class="kv"><b>Member #:</b> ${p.member}</div>`:'',
+    p.lastVisit?`<div class="kv"><b>Last visit:</b> ${p.lastVisit.slice(0,10)}</div>`:'',
+    p.nextVisit?`<div class="kv"><b>Next visit:</b> ${p.nextVisit.slice(0,10)}</div>`:'<div class="kv"><b>Next visit:</b> none scheduled</div>',
+    p.status?`<div class="kv"><b>Status:</b> <span class="pill open">${p.status}</span></div>`:'',
+    p.meds?`<div class="kv medblock"><b>Medications:</b><br>${p.meds.replace(/\n/g,'<br>')}</div>`:'',
+    p.snapshot?`<div class="kv snapnote">Clinical snapshot as of ${p.snapshot.slice(0,10)} — chart is source of truth</div>`:''
+  ].join('');
+  $('p-reqs').innerHTML=(requests&&requests.length)?requests.map(r=>`
+    <div class="req ${/urgent/i.test(r.priority||'')?'urgent':''}">
+      <div class="top"><span>${r.type||'Request'} · ${r.source||''}</span><span class="when">${r.received||''}</span></div>
+      <div class="sub">${r.summary||''} ${r.status?`— <b>${r.status}</b>`:''}</div>
+    </div>`).join(''):'<div class="req"><div class="sub">No logged requests yet.</div></div>';
+  $('profile').classList.add('show');
+  $('lkstatus').textContent='';
+  const linkPanel=$('p-link-panel'),linkButton=$('p-link-confirm'),patientStatus=String(p.status||'').toLowerCase();
+  if(PENDING_PATIENT_LINK){
+    const eligible=/^BHW\d{4}$/.test(p.ctl||'')&&p.ctl!=='BHW0000'&&patientStatus==='active';
+    linkPanel.hidden=false;$('p-link-copy').textContent=eligible
+      ? `Connect this Front Desk item to ${p.name} (${p.ctl})? Verify the name, DOB, and BHW ID above before continuing.`
+      : 'This record cannot be connected to new work. It must be active, canonical, and non-synthetic.';
+    $('p-link-status').textContent='';linkButton.disabled=!eligible;linkButton.textContent='Confirm and connect';
+  }else linkPanel.hidden=true;
+  // Auto-populate the referral form from the Master List record.
+  fillReferralPatient(p,{auto:true});
+}
+/* Add a person who has no BHW number yet, then choose them. */
+async function addNewPerson(sure=false){
+  const value=id=>$(id).value.trim(),note=$('np-note'),button=$('np-add');if(button.disabled)return;
+  const person={legalFirstName:value('np-first'),legalLastName:value('np-last'),dob:value('np-dob'),insurance:value('np-payer'),memberId:value('np-member'),mbi:value('np-mbi')};
+  if(!person.legalFirstName||!person.legalLastName||!/^\d{4}-\d{2}-\d{2}$/.test(person.dob)||person.dob>new Date().toLocaleDateString('en-CA')){note.textContent='Enter the legal first name, last name and date of birth.';return;}
+  button.disabled=true;note.textContent='Adding…';
+  try{
+    const res=await crewFetch('/.netlify/functions/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'patient-create',name:person.legalFirstName+' '+person.legalLastName,...person,force:sure})});
+    const d=await res.json().catch(()=>({}));
+    if((d.duplicates||[]).length&&!d.id){
+      note.innerHTML=`<b>Is it one of these?</b>${d.duplicates.map(p=>`<button type="button" class="btn quiet" data-np-use="${esc(p.id)}">${esc(p.name)}${p.dob?` · DOB ${esc(fmtDate(p.dob))}`:''} · ${/^TMP-/.test(p.bhwId||'')?'new patient':esc(p.bhwId||'')}</button>`).join('')}${res.ok?'<button type="button" class="btn quiet" data-np-new>None of these, add them</button>':''}`;return;
+    }
+    if(!res.ok||!d.id)throw new Error(d.error||'Try again in a few minutes.');
+    await useNewPerson(d.id,'Added and chosen. Press Check insurance. Link their BHW number later in the Patient Registry.');
+  }catch(e){note.textContent='Not added. '+String(e.message||e).slice(0,200);}
+  finally{button.disabled=false;}
+}
+async function useNewPerson(id,message){
+  await selectPatient(id);
+  ['np-first','np-last','np-dob','np-payer','np-member','np-mbi'].forEach(field=>{$(field).value='';});$('np-note').textContent=message;
+}
+$('np-add').addEventListener('click',()=>addNewPerson());
+$('np-note').addEventListener('click',e=>{const use=e.target.closest('[data-np-use]');if(use)useNewPerson(use.dataset.npUse,'Chosen.');else if(e.target.closest('[data-np-new]'))addNewPerson(true);});
+$('go').addEventListener('click',lookup);
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter')lookup();});
+$('p-link-confirm').addEventListener('click',connectSelectedPatient);
+$('p-link-cancel').addEventListener('click',()=>{PENDING_PATIENT_LINK=null;$('p-link-panel').hidden=true;$('p-link-status').textContent='';});
+/* jump bar: Refills also opens the log, Find a patient puts the cursor in the search box */
+document.querySelector('.jump').addEventListener('click',e=>{
+  const to=e.target.closest('a')?.hash;
+  if(to==='#medication-dashboard')$('medication-log').open=true;
+  if(to==='#find-patient')setTimeout(()=>$('q').focus({preventScroll:true}));
+});
+
+/* ============ REFERRAL GENERATOR ============ */
+const REF_API = API ? API.replace('frontdesk-data','referral-pdf') : '';
+const REF_SYNC_API = '/.netlify/functions/referral-sync';
+let DIR = [];
+async function syncReferralTracking(action,payload){
+  const r=await crewFetch(REF_SYNC_API,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...payload})
+  });
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.error||`tracking ${r.status}`);
+  return d;
+}
+async function loadDir(){
+  if(API){
+    try{
+      const r = await crewFetch(`${API}?dir=1`);
+      const d = await r.json();
+      if(d.specialists && d.specialists.length){ DIR = d.specialists; }
+    }catch(e){}
+  }
+  const sn=$('samplenote');
+  if(sn) sn.textContent = DIR.length ? '' : 'No specialists in the directory yet — add them in the Notion “Specialist Referral Directory” and they appear here automatically.';
+  $('c-spec').textContent = DIR.length;
+  $('c-pref').textContent = DIR.filter(s=>s.preferred).length;
+  const sel = $('g-spec');
+  DIR.sort((a,b)=> (b.preferred?1:0)-(a.preferred?1:0) || a.name.localeCompare(b.name));
+  DIR.forEach((s,i)=>{
+    const o=document.createElement('option'); o.value=i;
+    o.textContent=`${s.preferred?'⭐ ':''}${s.name} — ${s.specialty}${s.org?' · '+s.org:''}`;
+    sel.appendChild(o);
+  });
+  // refresh the finder dropdowns from the live directory too
+  const fs=$('f-spec'), fn=$('f-net');
+  fs.innerHTML='<option value="">Specialty — any</option>';
+  fn.innerHTML='<option value="">Patient\u2019s insurance — any</option>';
+  [...new Set(DIR.map(s=>s.specialty).filter(Boolean))].sort().forEach(s=>fs.insertAdjacentHTML('beforeend',`<option>${s}</option>`));
+  [...new Set(DIR.flatMap(s=>s.networks||[]))].sort().forEach(n=>fn.insertAdjacentHTML('beforeend',`<option>${n}</option>`));
+}
+loadDir();
+$('g-spec').addEventListener('change',e=>{
+  const s = DIR[e.target.value]; if(!s) return;
+  $('g-sname').value=s.name||''; $('g-sspec').value=s.specialty||'';
+  $('g-sorg').value=s.org||''; $('g-saddr').value=s.address||'';
+  $('g-sphone').value=s.phone||''; $('g-sfax').value=s.fax||'';
+});
+function fillReferralPatient(p,{auto}={}){
+  if(!p) return false;
+  $('g-pname').value=p.name||'';
+  $('g-pdob').value=p.dob?fmtDate(p.dob):'';
+  $('g-pphone').value=p.phone||'';
+  $('g-pmember').value=(p.member||'').includes('●')?'':(p.member||'');
+  $('g-cname').value=[p.payer,p.mco].filter(Boolean).join(' — ');
+  $('g-status').textContent = auto
+    ? `Referral pre-filled for ${p.name||'this patient'} from the Master List ✓ — pick a specialist above, then verify member #.`
+    : 'Patient loaded from lookup ✓ — verify member # against the card.';
+  return true;
+}
+$('g-usepatient').addEventListener('click',()=>{
+  if(!fillReferralPatient(window.lastPatient)){ $('g-status').textContent='Look up a patient first — then tap this.'; }
+});
+function fmtDate(d){ const m=String(d).match(/(\d{4})-(\d{2})-(\d{2})/); return m?`${m[2]}/${m[3]}/${m[1]}`:String(d); }
+$('g-make').addEventListener('click', async ()=>{
+  const st=$('g-status');
+  if(!REF_API){ st.textContent='Connect the API first (set the API constant).'; return; }
+  if(!$('g-pname').value.trim()){ st.textContent='Patient name is required.'; return; }
+  const svc=[], sx={};
+  [['initial'],['diagnostic'],['procedures'],['treatment'],['globalob'],['other']].forEach(([k])=>{
+    if($('s-'+k)?.checked) svc.push(k);
+    const x=$('sx-'+k); if(x&&x.value.trim()) sx[k]=x.value.trim();
+  });
+  const place=['office','outpatient','radiology','laboratory','inpatient','extended']
+    .filter(k=>$('p-'+k)?.checked);
+  st.textContent='Generating…';
+  try{
+    const res = await crewFetch(REF_API,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        provider: $('g-provider').value,
+        date: new Date().toLocaleDateString('en-US'),
+        patient:{ name:$('g-pname').value, dob:$('g-pdob').value, phone:$('g-pphone').value, member:$('g-pmember').value },
+        carrier:{ name:$('g-cname').value, address:$('g-caddr').value, phone:$('g-cphone').value, fax:$('g-cfax').value },
+        consultant:{ name:$('g-sname').value, specialty:$('g-sspec').value, org:$('g-sorg').value,
+          address:$('g-saddr').value, phone:$('g-sphone').value, fax:$('g-sfax').value },
+        referral:{ reason:$('g-reason').value, history:$('g-history').value,
+          services:svc, specify:sx, place, facility:$('g-facility').value,
+          visits:$('g-visits').value, auth:$('g-auth').value, validUntil:$('g-valid').value },
+      })});
+    if(!res.ok){ st.textContent='Error generating — '+(await res.text()).slice(0,120); return; }
+    const { pdf } = await res.json();
+    const bytes = Uint8Array.from(atob(pdf), c=>c.charCodeAt(0));
+    const blob = new Blob([bytes],{type:'application/pdf'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download=`Referral - ${$('g-pname').value.split(',')[0]||'patient'} - ${$('g-sspec').value||'specialist'}.pdf`;
+    a.click();
+    window.open(url,'_blank');
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    // keep the PDF + destination so it can be faxed straight to the specialist
+    window.lastReferralPdf = pdf;
+    window.lastReferralName = `Referral - ${($('g-pname').value.split(',')[0]||'patient').trim()}.pdf`;
+    window.lastFaxJobId = '';
+    window.lastFaxDeliveredJobId = '';
+    const fx=$('g-fax'), sfax=($('g-sfax').value||'').replace(/\D/g,'');
+    if(fx){ fx.style.display=sfax?'block':'none'; fx.textContent=sfax?`📠 Fax to ${$('g-sspec').value||'specialist'} (${$('g-sfax').value})`:'📠 Fax to specialist'; fx.disabled=false; }
+    const patientId=(window.lastPatient?.bhwPatientId||window.lastPatient?.bhwId||window.lastPatient?.ctl||'').toUpperCase();
+    let tracking='Not saved to BHW Cloud — select the patient through lookup first.';
+    if(/^BHW\d{4}$/.test(patientId)){
+      try{
+        const saved=await syncReferralTracking('create',{
+          bhwPatientId:patientId,
+          destination:$('g-sspec').value||$('g-sname').value||'Specialty referral',
+          priority:'routine',
+          idempotencyKey:`front-desk-referral:${crypto.randomUUID()}`
+        });
+        window.lastReferralRequestId=saved.requestId;
+        window.lastReferralVersion=saved.version;
+        tracking=`Saved to BHW Cloud · ${new Date(saved.savedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · ${saved.requestId}`;
+      }catch(error){ tracking=`Not saved to BHW Cloud — ${String(error.message||error).slice(0,100)}`; }
+    }
+    st.textContent='✓ Referral generated — downloaded and opened for printing.'+(sfax?' Tap “Fax to specialist” to send it now. ':' Add the specialist’s fax to send it from here. ')+tracking;
+  }catch(e){ st.textContent='Error: '+e; }
+});
+$('g-fax').addEventListener('click', async ()=>{
+  const st=$('g-status');
+  const to=($('g-sfax').value||'').replace(/\D/g,'');
+  if(window.lastFaxDeliveredJobId){ st.textContent='This generated referral already has confirmed fax delivery.'; return; }
+  if(!window.lastReferralPdf){ st.textContent='Generate the referral first.'; return; }
+  if(!to){ st.textContent='Add the specialist’s fax number first.'; return; }
+  const fx=$('g-fax'); fx.disabled=true; const label=fx.textContent; fx.textContent='Faxing…';
+  try{
+    let jobId=window.lastFaxJobId;
+    if(!jobId){
+      const accepted=await faxRequest({
+        action:'fax',to,pdf:window.lastReferralPdf,filename:window.lastReferralName||'referral.pdf',
+        subject:'BHW Medical Group referral',fromName:'BHW Medical Group',toName:$('g-sspec').value||$('g-sname').value||''
+      });
+      jobId=accepted.jobId;
+      if(!jobId) throw new Error('iFax did not return a tracking ID.');
+      window.lastFaxJobId=jobId;
+    }
+    fx.textContent='Checking delivery…';
+    const delivery=await waitForFaxDelivery(jobId);
+    if(delivery.delivered){
+      window.lastFaxDeliveredJobId=jobId;
+      fx.textContent='Fax delivered ✓';
+      let tracking='Referral faxed, but no patient-linked workflow record was available to update.';
+      if(window.lastReferralRequestId){
+        try{
+          const saved=await syncReferralTracking('milestone',{
+            requestId:window.lastReferralRequestId,
+            status:'referral_sent',
+            expectedVersion:window.lastReferralVersion,
+            idempotencyKey:`front-desk-referral-sent:${window.lastReferralRequestId}`
+          });
+          window.lastReferralVersion=saved.version;
+          tracking=`Saved to BHW Cloud · ${new Date(saved.savedAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})} · Referral sent (not scheduled)`;
+        }catch(error){ tracking=`Fax sent; workflow status not saved — ${String(error.message||error).slice(0,100)}`; }
+      }
+      st.textContent=`✓ iFax confirmed delivery to ${$('g-sspec').value||'the specialist'} at ${$('g-sfax').value}. ${tracking}`;
+      // The durable workflow record and provider job ID remain available; the
+      // browser no longer retains a potentially large base64 PDF after delivery.
+      window.lastReferralPdf='';
+      window.lastReferralName='';
+    }else{
+      fx.textContent='Check fax status';
+      fx.disabled=false;
+      st.textContent=`iFax accepted job ${jobId} and is still sending. Referral status was not advanced; use “Check fax status” again.`;
+    }
+  }catch(e){ fx.textContent=window.lastFaxJobId?'Check fax status':label; fx.disabled=false; st.textContent='Fax not delivered — '+String(e.message||e).slice(0,160); }
+});
+</script>
+<script src="/staff-chat-launcher.js" defer></script>
+</body>
+</html>
