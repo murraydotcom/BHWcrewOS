@@ -31,6 +31,12 @@
   header .sub{font-size:.7rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
   header .right{margin-left:auto;font-size:.72rem;color:var(--ink-soft);font-weight:600;text-align:right}
 
+  /* sign-in prompt: alone on the page until something has loaded, above the work after that */
+  .signin{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;background:var(--white);border:1px solid var(--line);border-left:5px solid var(--clay);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:14px;position:sticky;top:0;z-index:20}
+  .signin div{flex:1 1 260px} .signin b{display:block;font-size:1.05rem;font-weight:800} .signin p{font-size:.85rem;line-height:1.5;color:var(--ink-soft);margin-top:3px}
+  .signin .btn{min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
+  .signed-out header .head-links,.signed-out .jump,.signed-out section,.signed-out .desk-top{display:none}
+
   /* jump bar: every part of the page, one tap away, with what is waiting */
   .jump{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;position:sticky;top:0;z-index:5;background:var(--linen);padding:8px 0;margin-bottom:10px}
   .jump a{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:7px 12px;border:1px solid var(--line);border-top:3px solid var(--river);border-radius:11px;background:var(--white);text-decoration:none;font-size:.82rem;font-weight:700;line-height:1.25}
@@ -189,6 +195,12 @@
     })();
     </script>
   </header>
+
+  <!-- SIGN-IN PROMPT: CrewHQ keeps a sign-in in the tab it was made in, so a new tab starts signed out. -->
+  <div class="signin" id="signin" role="alert" hidden>
+    <div><b id="signin-title"></b><p id="signin-text"></p></div>
+    <a class="btn" id="signin-go" target="_top">Sign in</a>
+  </div>
 
   <!-- JUMP BAR -->
   <nav class="jump" aria-label="Parts of this page">
@@ -473,10 +485,29 @@ function crewSessionToken(){
   try{return sessionStorage.getItem('crewos_token')||'';}catch(e){return '';}
 }
 
+/* Signed out is not a lost connection, so it gets its own message and a way back in. */
+let SIGNED_IN=false;
+function askToSignIn(){
+  const ended=Boolean(crewSessionToken()),$=id=>document.getElementById(id);
+  $('signin-title').textContent=ended?'Your sign-in has ended.':'You’re signed out in this tab.';
+  $('signin-text').textContent=SIGNED_IN?'Sign in to keep working. You’ll come back to Front Desk, and anything typed here and not sent will clear.':'Sign in to use Front Desk. You’ll come right back here.';
+  $('signin-go').href='/crewos?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+  $('signin').hidden=false;document.body.classList.toggle('signed-out',!SIGNED_IN);
+  return Object.assign(new Error('Sign in to CrewHQ again.'),{signIn:true});
+}
+function crewSessionEnded(token){
+  try{return Date.now()>JSON.parse(atob(token.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).exp;}catch(e){return false;}
+}
+
 async function crewFetch(url,options={}){
   const token=crewSessionToken();
-  if(!token)throw new Error('Sign in to CrewOS again.');
-  return fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}});
+  if(!token)throw askToSignIn();
+  const response=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}});
+  // Only the Front Desk service's own 401, or a sign-in past its time, means signed out.
+  // Another service can pass on a 401 that has nothing to do with this person.
+  if(response.status===401&&(url.startsWith(API)||crewSessionEnded(token)))throw askToSignIn();
+  if(response.ok&&url.startsWith(API)){SIGNED_IN=true;document.getElementById('signin').hidden=true;document.body.classList.remove('signed-out');}
+  return response;
 }
 
 async function faxRequest(body){
@@ -666,7 +697,7 @@ async function poll(){
       renderInbox(INBOX_ITEMS,FAX_ITEMS);
     }
   }catch(e){
-    if($('inboxcols').hidden){$('inbox-note').textContent='Messages could not load. Sign in to CrewOS or retry shortly.';$('jump-messages').textContent=$('jump-refills').textContent='Not loaded';}
+    if($('inboxcols').hidden){$('inbox-note').textContent='Messages could not load. This page tries again every minute.';$('jump-messages').textContent=$('jump-refills').textContent='Not loaded';}
     $('medication-queue-status').textContent='The medication log could not refresh. Sign in to CrewOS or retry shortly.';
   }
 }
@@ -937,7 +968,7 @@ async function lookup(){
     if(!matches.length){$('lkstatus').textContent='No match found. Check the spelling, or add them as a new patient below.';$('new-person').open=true;return;}
     if(d.patient){ renderProfile(d.patient,d.requests); return; }   // single hit → straight to the profile
     renderChooser(matches);                                          // multiple → let the desk pick
-  }catch(e){$('lkstatus').textContent='Lookup failed — check the connection or search the Master List directly.';}
+  }catch(e){$('lkstatus').textContent=e.signIn?'Not searched. Sign in first, then look them up again.':'Lookup failed — check the connection or search the Master List directly.';}
 }
 // When a name matches more than one patient (e.g. two "Amaris"), show every
 // match and let the front desk choose the right person.
@@ -957,7 +988,7 @@ async function selectPatient(id){
     const d=await res.json();
     if(!d.patient){$('lkstatus').textContent='Could not load that patient — try again.';return;}
     renderProfile(d.patient,d.requests);
-  }catch(e){$('lkstatus').textContent='Lookup failed — try again.';}
+  }catch(e){$('lkstatus').textContent=e.signIn?'Not opened. Sign in first, then look them up again.':'Lookup failed — try again.';}
 }
 // Render one patient's profile card + their logged requests.
 function renderProfile(p,requests){
