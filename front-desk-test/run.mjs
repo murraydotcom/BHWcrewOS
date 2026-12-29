@@ -19,6 +19,7 @@ const top = (p, sel) => p.evaluate((s) => Math.round(document.querySelector(s).g
 
 await Promise.all(Object.keys(SIZES).flatMap((size) => [["before", before], ["after", after]].map(async ([which, base]) => {
     const p = await open(size, { url: `${base}/bhw-front-desk.html` });
+    lines.push(`INFO ${size} ${which}: a second after opening, the page has moved ${await p.evaluate(() => Math.round(scrollY))} down by itself`);
     lines.push(`INFO ${size} ${which}: page is ${await p.evaluate(() => document.documentElement.scrollHeight)} tall, ${await p.evaluate(() => document.documentElement.scrollWidth)} wide on ${SIZES[size].width}; Patient lookup starts at ${await top(p, "#q")}, Check insurance at ${await top(p, "#ins-run")}, messages at ${await top(p, "#inboxsection")}, refills at ${await top(p, "#medication-dashboard")}`);
     await shot(p, `${size.replace(" ", "-")}-${which}`); await shot(p, `${size.replace(" ", "-")}-${which}-full`, { fullPage: true });
     if (which === "after") { for (const r of await p.evaluate(() => window.DEMO_RUN())) say(r.startsWith("PASS"), `${size}: ${r.slice(5)}`); say(!p.errors.length, `${size}: no script errors ${p.errors.join("; ")}`); }

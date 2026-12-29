@@ -71,6 +71,8 @@
     const btn=(root,text)=>[...document.querySelectorAll(root+' button')].find(b=>b.textContent.includes(text));
     await t('page is not wider than the screen',()=>document.documentElement.scrollWidth<=innerWidth);
     await t('messages load in three columns',()=>until(()=>$('col-voice').querySelector('.inb')&&$('col-text').querySelector('.inb')&&$('col-fax').querySelector('.inb')));
+    await t('page opens at the top',()=>scrollY===0);
+    await t('buttons stay inside their cards',()=>[...document.querySelectorAll('section button,section input,section select')].every(b=>{const r=b.getBoundingClientRect(),c=b.closest('section').getBoundingClientRect();return !r.width||r.right<=c.right-8;}));
     await t('no paid check runs by itself',()=>!n('insurance-check')&&!n('stedi'));
     await t('jump bar counts match the queue',()=>!$('jump-messages')||($('jump-messages').textContent==='6 waiting'&&$('jump-refills').textContent==='4 received'));
     await t('refill counts',()=>['received','controlled','followup','review'].map(k=>$('med-queue-'+k).textContent).join()==='4,1,1,2');
@@ -79,7 +81,7 @@
     await t('refill log lists all six',()=>$('medication-queue-list').querySelectorAll('.inb').length===6);
     if($('medication-log'))await t('refill log folds and opens',async()=>{$('medication-log').open=false;await press($('medication-log').querySelector('summary'));return $('medication-log').open&&$('medication-queue-list').getBoundingClientRect().height>100;});
     await t('refill Open request points at that request',()=>[...$('medication-queue-list').querySelectorAll('.open-request')].every((b,i)=>b.dataset.id==='m'+i));
-    await t('medication guide opens and loads',async()=>{const f=document.querySelector('#medication-dashboard iframe'),d=f.closest('details');if(!d.open)await press(d.querySelector('summary'));f.scrollIntoView();return until(()=>f.contentDocument&&f.contentDocument.body&&f.contentDocument.body.textContent.length>400);});
+    await t('medication guide opens and loads',async()=>{const f=document.querySelector('#medication-dashboard iframe'),d=f.closest('details');if(!d.open)await press(d.querySelector('summary'));f.scrollIntoView();const ok=await until(()=>f.contentDocument&&f.contentDocument.readyState==='complete'&&f.contentDocument.body.textContent.length>400);await wait(500);return ok;});
     await t('New refill request link',()=>!!document.querySelector('#medication-dashboard a[href="/medrefill.html"]'));
     await t('lookup by name offers both matches',async()=>{type('q','madeup');await press($('go'));return until(()=>/2 patients match/.test($('lkstatus').textContent));});
     await t('choosing a match shows the patient',async()=>{await press($('lkstatus').querySelector('button'));return until(()=>$('profile').classList.contains('show')&&/BHW9001/.test($('ins-patient').textContent));});
