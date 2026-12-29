@@ -3,14 +3,14 @@ on:
   pull_request:
     paths: ["front-desk-test/**"]
 permissions:
-  contents: read
+  contents: write
 jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
-        with: { path: test }
+        with: { path: test, ref: claude/front-desk-layout-test-only }
       - uses: actions/checkout@v4
         with: { ref: main, path: before }
       - uses: actions/checkout@v4
@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1 && cp test/front-desk-test/run.mjs run.mjs && node run.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Keep the pictures on this test branch
         if: always()
-        with: { name: front-desk-pictures, path: out, retention-days: 3 }
+        run: |
+          rm -rf test/front-desk-test/pictures && cp -r out test/front-desk-test/pictures && cd test
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add front-desk-test/pictures && git commit -qm "Test only: pictures" && git push -q

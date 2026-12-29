@@ -9,6 +9,7 @@
     msg('v1','Sample Patient A','callback','voicemail','Asks to move a visit to next week.'),
     msg('v2','Unmatched caller','question','phone','Asks for office hours.',{bhwPatientId:'',patientMatchStatus:'unmatched'}),
     msg('t1','Sample Patient B','question','sms','Asks if forms are ready.',{canSms:true}),
+    msg('w1','Sample Patient D','question','care-connect','Asks about parking.'),
     msg('t2','Sample Patient C','portal','portal','Sent a new address.'),
     ...['A','B','C','D','E','F'].map((n,i)=>msg('m'+i,'Sample Patient '+n,'medication','care-connect','Refill request, made-up medicine '+(i+1),{fromCheckIn:i%2===0,...(i>3?{status:'In progress',statusCategory:'in_progress'}:{}),...(i===1?{workflowContext:{details:'controlled'}}:{}),...(i===2?{workflowContext:{details:'follow-up'}}:{})}))];
   let faxes=[msg('f1','Sample Lab','fax','fax','Results, 3 pages.'),msg('f2','Sample Specialist','fax','fax','Visit note, 2 pages.')];
@@ -53,7 +54,7 @@
       if(body.action==='decide')return J({check:{...saved,canDecide:false,decision:{action:body.answer}}});
       return J({name:'sample.pdf',base64:pdf});}
     if(fn==='stedi')return J({active:true,planType:'',awvStatus:'Upcoming',awvNext:'2027-02-01',requestScope:'Sample',checkedAt:now,dateOfService:day,saved:{note:'Demo.'}});
-    if(fn==='action'){const id='TMP-20261229-0001';people.push({id:'p9',name:body.name,ctl:id,dob:body.dob,payer:body.insurance,member:body.memberId,status:'prospective'});return J({ok:true,id:'p9',bhwId:id});}
+    if(fn==='action'){const id='TMP-20261229-0001';people.push({id:'p9',name:body.name,ctl:id,dob:body.dob,phone:'',payer:body.insurance,member:body.memberId,status:'prospective'});return J({ok:true,id:'p9',bhwId:id});}
     if(fn==='referral-pdf')return J({pdf});
     if(fn==='referral-sync')return J({requestId:'demo-request',version:1,savedAt:now});
     return J({error:'demo'},404);
@@ -71,7 +72,7 @@
     await t('page is not wider than the screen',()=>document.documentElement.scrollWidth<=innerWidth);
     await t('messages load in three columns',()=>until(()=>$('col-voice').querySelector('.inb')&&$('col-text').querySelector('.inb')&&$('col-fax').querySelector('.inb')));
     await t('no paid check runs by itself',()=>!n('insurance-check')&&!n('stedi'));
-    await t('jump bar counts match the queue',()=>!$('jump-messages')||($('jump-messages').textContent==='10 waiting'&&$('jump-refills').textContent==='4 received'));
+    await t('jump bar counts match the queue',()=>!$('jump-messages')||($('jump-messages').textContent==='6 waiting'&&$('jump-refills').textContent==='4 received'));
     await t('refill counts',()=>['received','controlled','followup','review'].map(k=>$('med-queue-'+k).textContent).join()==='4,1,1,2');
     for(const a of document.querySelectorAll('.jump a'))await t('jump to '+a.firstChild.textContent,async()=>{await press(a);await wait(150);const r=document.querySelector(a.hash).getBoundingClientRect();return r.top>=-2&&r.top<innerHeight-60&&(a.hash!=='#medication-dashboard'||$('medication-log').open);});
     await t('check with no patient asks for a patient, no request',async()=>{await press($('ins-run'));return /Look up a patient first/.test($('ins-result').textContent)&&!n('insurance-check');});

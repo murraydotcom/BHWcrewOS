@@ -17,15 +17,14 @@ async function open(size, { flags = "", url }) {
 const shot = (p, name, o = {}) => p.screenshot({ path: `out/${name}.png`, ...o });
 const top = (p, sel) => p.evaluate((s) => Math.round(document.querySelector(s).getBoundingClientRect().top + scrollY), sel);
 
-for (const size of Object.keys(SIZES)) {
-  for (const [which, base] of [["before", before], ["after", after]]) {
+await Promise.all(Object.keys(SIZES).flatMap((size) => [["before", before], ["after", after]].map(async ([which, base]) => {
     const p = await open(size, { url: `${base}/bhw-front-desk.html` });
     lines.push(`INFO ${size} ${which}: page is ${await p.evaluate(() => document.documentElement.scrollHeight)} tall, ${await p.evaluate(() => document.documentElement.scrollWidth)} wide on ${SIZES[size].width}; Patient lookup starts at ${await top(p, "#q")}, Check insurance at ${await top(p, "#ins-run")}, messages at ${await top(p, "#inboxsection")}, refills at ${await top(p, "#medication-dashboard")}`);
     await shot(p, `${size.replace(" ", "-")}-${which}`); await shot(p, `${size.replace(" ", "-")}-${which}-full`, { fullPage: true });
     if (which === "after") { for (const r of await p.evaluate(() => window.DEMO_RUN())) say(r.startsWith("PASS"), `${size}: ${r.slice(5)}`); say(!p.errors.length, `${size}: no script errors ${p.errors.join("; ")}`); }
+    if (which === "after") lines.push(`INFO ${size}: a myBHW question that isn't a refill shows in the inbox: ${await p.evaluate(() => /parking/.test(document.getElementById("inboxcols").textContent))}`);
     await p.context().close();
-  }
-}
+})));
 /* A patient looked up and checked, pressed the way a person would. */
 for (const size of ["computer", "phone"]) {
   const p = await open(size, { url: `${after}/bhw-front-desk.html` });
