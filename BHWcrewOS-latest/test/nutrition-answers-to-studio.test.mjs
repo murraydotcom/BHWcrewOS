@@ -4,7 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { buildNutritionPlan } from "../provider/nutrition-patient-plan.mjs";
 import { loadProblem, renderAnswersReview } from "../provider/nutrition-answers-studio.mjs";
-import { cleanText, MANY, NOT_ASKED, PICK, studioAnswers, studioPatient } from "../provider/nutrition-answers-to-studio.mjs";
+import { ANSWERS_FILE, answersFromFile, cleanText, MANY, NOT_ASKED, PICK, studioAnswers, studioPatient, withFileAnswers } from "../provider/nutrition-answers-to-studio.mjs";
 
 const read = (name) => readFile(new URL(`../provider/${name}`, import.meta.url), "utf8");
 const studioHtml = await read("nutrition-plan-studio.html");
@@ -148,4 +148,27 @@ test("the studio is plain about practice records and what isn't saved", () => {
   assert.doesNotMatch(studioHtml, /Issue ID<|Health Core Chart Save Verified|Save to Health Core Chart/);
   assert.match(studioHtml, /Nothing was saved to Health Core or Charm/);
   assert.match(studioHtml, /"PRACTICE-" \+/);
+});
+
+test("answers written down in a file load for the patient staff pick, and are marked as not saved", () => {
+  const text = JSON.stringify({ format: ANSWERS_FILE, answersFrom: "a recording the patient sent", notes: ["The meals box showed a range."], questionnaireResponses: { ...full, "meals.count": "2-3" } });
+  const file = answersFromFile(text), empty = body("BHW0001", {});
+  const loaded = studioPatient(withFileAnswers(empty, file), "BHW0001", listed);
+  assert.equal(loaded.answers["goals.readiness"], "7");
+  assert.equal(loaded.answers["meals.count_per_day"], undefined, "a range isn't turned into a number");
+  assert.ok(loaded.check.some((c) => c.answer === "2-3"), "staff see the range the patient typed");
+  const html = renderAnswersReview({ ...loaded, file });
+  assert.match(html, /aren't saved in Health Core/);
+  assert.match(html, /The meals box showed a range/);
+  assert.doesNotMatch(html, /hasn't submitted/);
+  assert.throws(() => studioPatient(withFileAnswers(empty, file), "BHW0001", { ...listed, dateOfBirth: "1981-01-01" }), /birth date/);
+  assert.throws(() => withFileAnswers(body("BHW0001", full), file), /has answers saved/);
+  for (const wrong of ["not json", "{}", JSON.stringify({ format: ANSWERS_FILE, questionnaireResponses: {} }), JSON.stringify({ format: "other", questionnaireResponses: full })]) assert.throws(() => answersFromFile(wrong), /isn't a questionnaire answers file/);
+});
+
+test("n/a typed in a box is left out, and a product's reason reads naturally", () => {
+  const { answers } = studioAnswers({ "meals.dinner": { choices: ["leftovers"], detail: "n/a" }, "culture.traditions": "N/A", "supplements.current": [{ product_name: "Made-up shake", mix_in: "Nothing", reason: "To get more protein" }] });
+  assert.doesNotMatch(JSON.stringify(answers), /n\/a/i);
+  assert.equal(answers["culture.heritage_keep"], undefined);
+  assert.equal(answers["products.details"], "Made-up shake, to get more protein");
 });
