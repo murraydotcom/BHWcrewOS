@@ -72,6 +72,9 @@ export async function createPatientRegistryClient(fetchImpl = fetch, storage = g
     savePatient(patient, expectedUpdatedAt = patient?.updatedAt || "") {
       return request("save-patient", { patient, expectedUpdatedAt });
     },
+    linkNumber(temporaryPatientId, bhwPatientId) {
+      return request("link-number", { temporaryPatientId, bhwPatientId });
+    },
     recordingConsent(bhwPatientId) {
       return request("recording-consent", { bhwPatientId });
     },

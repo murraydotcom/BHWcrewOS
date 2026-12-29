@@ -435,7 +435,9 @@ exports.handler = async (event) => {
       }
 
       case "patient-create": {
-        const parsedName = parsePatientName(b.name, b.nameSuffix);
+        // Front Desk sends the legal first and last name apart, as insurers match on them.
+        const first = String(b.legalFirstName || "").trim(), last = String(b.legalLastName || "").trim();
+        const parsedName = first && last ? { ...parsePatientName(`${first} ${last}`, b.nameSuffix), legalFirstName: first, legalLastName: last } : parsePatientName(b.name, b.nameSuffix);
         const name = parsedName.name;
         if (!name) return json(400, { error: "Patient name is required" });
         if (!b.dob) return json(400, { error: "Date of birth is required" });
@@ -452,7 +454,7 @@ exports.handler = async (event) => {
         // Search the one protected registry. A newly entered person receives a
         // temporary holding ID until CharmHealth assigns the canonical BHW ID.
         const cloudPatients = await listCloudPatients(session);
-        const existing = cloudPatients.map((patient) => ({
+        const existing = cloudPatients.filter((patient) => !/^(converted|archived)$/i.test(patient.patientStatus || patient.status || "")).map((patient) => ({
           id: patient.bhwPatientId,
           name: patient.name,
           bhwId: patient.bhwPatientId,

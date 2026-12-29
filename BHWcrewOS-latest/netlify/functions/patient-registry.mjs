@@ -184,6 +184,10 @@ function patientId(value) {
   return id;
 }
 
+// A new person's temporary number, until BHW gives them their own.
+const TEMPORARY_ID = /^TMP-\d{8}-\d{4}$/;
+const registryId = (value) => TEMPORARY_ID.test(String(value || "").trim().toUpperCase()) ? String(value).trim().toUpperCase() : patientId(value);
+
 function billingToolkitPatientId(value) {
   const id = String(value || "").trim().toUpperCase();
   if (!/^BHW\d{4}$/.test(id)) throw Object.assign(new Error("A BHW Patient ID is required"), { status: 400 });
@@ -303,7 +307,7 @@ export default async (request) => {
       }
       case "save-patient": {
         const patient = pick(body.patient, PATIENT_FIELDS);
-        patient.bhwPatientId = patientId(patient.bhwPatientId);
+        patient.bhwPatientId = registryId(patient.bhwPatientId);
         const expectedUpdatedAt = String(body.expectedUpdatedAt || "").trim().slice(0, 40);
         try {
           if (patient.medicareMbi !== undefined) patient.medicareMbi = normalizeMedicareMbi(patient.medicareMbi);
@@ -318,6 +322,13 @@ export default async (request) => {
           method: "PUT",
           body: { ...patient, ...(expectedUpdatedAt ? { expectedUpdatedAt } : {}) },
         }));
+      }
+      // The Cloud API links the number only when it is unused, or already holds the same
+      // legal name and birth date.
+      case "link-number": {
+        const temporaryPatientId = String(body.temporaryPatientId || "").trim().toUpperCase();
+        if (!TEMPORARY_ID.test(temporaryPatientId)) return response(400, { ok: false, error: "Choose a patient with a temporary number first." });
+        return response(200, await cloudRequest(`/v1/prospective-patients/${temporaryPatientId}/promote`, session, { method: "POST", body: { bhwPatientId: patientId(body.bhwPatientId) } }));
       }
       case "notify-billing-toolkit-provider": {
         const receipt = validateHealthCoreDraftReceipt(body.receipt);

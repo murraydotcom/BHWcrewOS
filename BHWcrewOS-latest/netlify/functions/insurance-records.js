@@ -24,7 +24,7 @@ exports.handler = async (event) => {
   try {
     if (body.action === "list") {
       const id = String(body.patientId || "").trim().toUpperCase();
-      if (!/^BHW\d{4}$/.test(id) || id === "BHW0000") return json(400, { error: "Choose a patient first." });
+      if (!/^(?:BHW\d{4}|TMP-\d{8}-\d{4})$/.test(id) || id === "BHW0000") return json(400, { error: "Choose a patient first." });
       const { checks, otherIdentity, bhwPatientId } = await cloudRequest(`/v1/insurance-checks?bhwPatientId=${id}`, { actor: session });
       return json(200, { patientId: bhwPatientId, checks, otherIdentity });
     }

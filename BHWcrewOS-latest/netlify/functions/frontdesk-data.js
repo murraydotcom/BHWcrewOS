@@ -383,7 +383,7 @@ async function handle(event, { queryOperationalImpl = queryOperational } = {}) {
       };
     }
 
-    const results = searchCloudPatients(await listCloudPatients(session), q, 25).filter(r => r.name);
+    const results = searchCloudPatients(await listCloudPatients(session), q, 25).filter(r => r.name && r.status !== 'converted');
     if (!results.length) return { statusCode: 200, body: JSON.stringify({ matches: [], patient: null }) };
 
     // Return EVERY match so the desk can pick the right person when names
