@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 const GROUPS = [
   ['Patients & Follow-up', [
+    ['Front Desk','Look up a patient, check insurance, and work messages, refills and referrals.','/bhw-front-desk.html'],
     ['Patient Registry','Find a patient and open their record.','/provider/patient-registry.html'],
     ['Patient Requests','Open the existing shared patient-request workflow.','/bhw-requests.html'],
     ['Patient Monitor','Review check-ins and follow-up activity.','/bhw-patient-monitor-list.html'],
