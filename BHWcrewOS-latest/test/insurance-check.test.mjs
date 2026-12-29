@@ -25,7 +25,7 @@ function load({ patients = [base], answers = {}, session = { staffId: "synthetic
   const cloudPatients = { cloudRequest: async (path, options) => { cloud.push({ path, body: options.body }); if (path === "/v1/insurance-checks") return saving ? saving() : { check: { id: "saved-1" } }; return {}; }, listCloudPatients: async () => patients, resolveMedicareMbi: (p) => p.medicareMbi || "", normalizeMedicareMbi: (v) => v, isValidMedicareMbi: () => true };
   const run = (path, extra = {}) => { const exports = {};
     vm.runInNewContext(read(path), { Buffer, exports, console: { log() {} }, URL, encodeURIComponent, setTimeout, clearTimeout, process: { env: { STEDI_KEY_PREFIX: "synthetic-", STEDI_KEY_SUFFIX: "key" } },
-      require: (id) => ({ https, "./_lib": lib, "./lib/cloud-patients": cloudPatients, "./lib/hets-preventive": hets, "./lib/coverage-check": coverage, "./lib/medicare-wellness": require("../netlify/functions/lib/medicare-wellness.js"), ...extra })[id] }); return exports; };
+      require: (id) => ({ https, "./_lib": lib, "./lib/cloud-patients": cloudPatients, "./lib/hets-preventive": hets, "./lib/coverage-check": coverage, "./lib/medicare-wellness": require("../netlify/functions/lib/medicare-wellness.js"), "./lib/insurer-person": require("../netlify/functions/lib/insurer-person.js"), ...extra })[id] }); return exports; };
   const keep = { module: {} };
   vm.runInNewContext(read("../netlify/functions/lib/insurance-check-save.js"), { ...keep, console: { log() {} }, setTimeout, clearTimeout, require: (id) => ({ "./cloud-patients": cloudPatients, "./coverage-check": coverage })[id] });
   const stedi = run("../netlify/functions/stedi.js", { "./lib/insurance-check-save": keep.module.exports });
@@ -100,7 +100,7 @@ test("a payer-directory lookup carries the plan name and no patient details", as
 const page = read("../bhw-front-desk.html");
 function ui(fetcher, patient = { ctl: "BHW0999", name: "Synthetic Patient", dob: "1950-01-02" }) {
   const fields = new Map(), get = (id) => { if (!fields.has(id)) fields.set(id, { value: "", innerHTML: "", textContent: "", disabled: false, on: {}, addEventListener(t, f) { this.on[t] = f; } }); return fields.get(id); };
-  const context = { document: { getElementById: get, querySelectorAll: () => [] }, window: { lastPatient: patient }, crewFetch: fetcher, Date };
+  const context = { document: { getElementById: get, querySelectorAll: () => [], dispatchEvent() {} }, CustomEvent, window: { lastPatient: patient }, crewFetch: fetcher, Date };
   vm.runInNewContext(page.match(/^const esc=.*$/m)[0] + "\n" + page.match(/^function fmtDate.*$/m)[0] + "\n" + page.slice(page.indexOf("const INSURANCE_API="), page.indexOf("/* patient lookup */")), context);
   return { get, context, press: () => get("ins-run").on.click(), saved: () => get("ins-saved").innerHTML, answer: (a) => get("insurance-verification").on.click({ target: { closest: (q) => q === "[data-ins-answer]" ? { dataset: { insAnswer: a } } : null } }), html: () => get("ins-result").innerHTML };
 }

@@ -44,7 +44,8 @@ const PROOF_PREVIEW_PATIENT = {
 
 let client = null;
 let patients = [];
-let selectedId = "";
+// Front Desk links here with the patient it has open.
+let selectedId = /^(?:BHW\d{4}|TMP-[\d-]+)$/.exec(new URLSearchParams(location.search).get("patient") || "")?.[0] || "";
 let registryFormDirty = false;
 let registryRefreshPromise = null;
 let registryLoaded = false;

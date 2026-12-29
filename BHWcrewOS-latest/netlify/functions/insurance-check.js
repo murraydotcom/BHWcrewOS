@@ -16,6 +16,7 @@ const { getSession, json } = require("./_lib");
 const { cloudRequest, listCloudPatients } = require("./lib/cloud-patients");
 const { checkCoverage, checkRecord } = require("./lib/coverage-check");
 const { saveCheck } = require("./lib/insurance-check-save");
+const { insurerPerson } = require("./lib/insurer-person");
 const { runCheck, shapePatient, stediRequest, stediKey, STEDI_ELIGIBILITY_PATH } = require("./stedi").internals;
 
 const CLOSED = /deceased|archived|converted/i;
@@ -97,7 +98,7 @@ exports.handler = async (event) => {
     console.log(`[insurance-check] state=${result.state} checks=${result.checksUsed}`);
     const dateOfService = dos || today, checkedAt = new Date().toISOString();
     const saved = await saveCheck(checkRecord({ app: "CrewHQ Front Desk", patient: person, result, dateOfService, checkedAt, wellness }), result, session);
-    return json(200, { ...result, patientId: id, dateOfService, checkedAt, wellness, saved });
+    return json(200, { ...result, patientId: id, dateOfService, checkedAt, wellness, saved, found: insurerPerson(result, person) });
   } catch {
     console.log("[insurance-check] failed");
     return json(502, { error: "The check didn't finish. Try again in a few minutes. This doesn't mean there's no coverage." });
