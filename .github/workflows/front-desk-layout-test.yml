@@ -1,0 +1,25 @@
+name: Front Desk layout browser test (test only)
+on:
+  pull_request:
+    paths: ["front-desk-test/**"]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: test }
+      - uses: actions/checkout@v4
+        with: { ref: main, path: before }
+      - uses: actions/checkout@v4
+        with: { ref: claude/front-desk-layout, path: after }
+      - uses: actions/checkout@v4
+        with: { ref: claude/home-front-desk-link, path: home }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright-core@1 && cp test/front-desk-test/run.mjs run.mjs && node run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: front-desk-pictures, path: out, retention-days: 3 }

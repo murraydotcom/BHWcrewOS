@@ -1,6 +1,8 @@
 /* TEST ONLY. Made-up people. Every request the page makes is answered here; nothing leaves the browser. */
 (function(){
-  try{sessionStorage.setItem('crewos_token','demo');}catch(e){}
+  if(!location.protocol.startsWith('http'))return;
+  const token=exp=>btoa(JSON.stringify({exp,staffId:'s1',name:'Sample Staff',role:'Admin'}))+'.sig';
+  if(!window.DEMO_SIGNED_OUT)try{sessionStorage.setItem('crewos_token',token(Date.now()+9e6));}catch(e){}
   const day=new Date().toISOString().slice(0,10),now=day+'T14:05:00Z';
   const msg=(id,name,type,source,summary,x={})=>({id,name,type,source,summary,status:'New',statusCategory:'received',received:now,version:1,bhwPatientId:'BHW9001',patientMatchStatus:'matched',...x});
   let items=[
@@ -23,6 +25,12 @@
     const fn=u.pathname.split('/').pop();calls.push({fn,q:u.search,body});
     const J=(d,s=200)=>Response.json(JSON.parse(JSON.stringify(d)),{status:s});
     await new Promise(r=>setTimeout(r,60));
+    if(fn==='auth'){
+      if(body.action==='roster')return J({staff:[{id:'s1',name:'Sample Staff',role:'Front Desk'}]});
+      if(body.action==='login')return J({token:token(Date.now()+9e6)});
+      return J({error:'expired'},401);}
+    if(window.DEMO_DOWN)throw new TypeError('Failed to fetch');
+    if(window.DEMO_ENDED||!sessionStorage.getItem('crewos_token')||!/^Bearer .+/.test((o.headers||{}).Authorization||''))return J({error:'Sign in to CrewOS again'},401);
     if(fn==='frontdesk-data'&&!body){
       if(q.get('dir'))return J({specialists:[{name:'Sample Heart Doctor',specialty:'Cardiology',org:'Sample Heart Group',phone:'410-555-0110',fax:'410-555-0111',address:'1 Sample St',networks:['Sample Dual Plan'],preferred:true,wait:'2 weeks'},{name:'Sample Skin Doctor',specialty:'Dermatology',org:'Sample Skin Group',phone:'410-555-0120',fax:'410-555-0121',networks:['Sample Health Plan']}]});
       if(q.get('q')){const m=people.filter(p=>p.name.toLowerCase().includes(q.get('q').toLowerCase())||p.phone.replace(/\D/g,'').includes(q.get('q').replace(/\D/g,'')||'x'));return J(m.length===1?{matches:m,patient:m[0],requests:[]}:{matches:m});}
@@ -50,10 +58,9 @@
     if(fn==='referral-sync')return J({requestId:'demo-request',version:1,savedAt:now});
     return J({error:'demo'},404);
   };
-  if(!new URLSearchParams(location.search).has('auto'))return;
+  window.DEMO_RUN=async()=>{
   /* Drives every control in the real browser and prints what happened. */
   window.open=()=>null;
-  addEventListener('load',async()=>{
     const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),out=[];
     const until=async f=>{for(let i=0;i<60;i++){let v;try{v=f();}catch(e){}if(v)return v;await wait(100);}return false;};
     const t=async(name,f)=>{let ok=false,why='';try{ok=await f();}catch(e){why=' '+e.message;}out.push((ok?'PASS ':'FAIL ')+name+why);};
@@ -101,8 +108,6 @@
     await t('Fax to specialist',async()=>{await press($('g-fax'));return until(()=>/confirmed delivery/.test($('g-status').textContent));});
     await t('reference links',()=>document.querySelectorAll('.links a').length===2);
     await t('page is still not wider than the screen',()=>document.documentElement.scrollWidth<=innerWidth);
-    scrollTo(0,0);
-    const box=document.createElement('pre');box.id='demo-results';box.style.cssText='position:fixed;inset:0;z-index:99;background:#fff;color:#000;overflow:auto;padding:12px;font:11px/1.35 monospace;white-space:pre-wrap';
-    box.textContent=`RESULTS width ${innerWidth}: ${out.filter(x=>x[0]==='P').length} pass, ${out.filter(x=>x[0]==='F').length} fail\n`+out.join('\n');document.body.append(box);
-  });
+    return out;
+  };
 })();
