@@ -19,7 +19,8 @@ const {
   isValidMedicareMbi,
   resolveMedicareMbi,
 } = require("./lib/cloud-patients");
-const { identityCheck } = require("./lib/coverage-check");
+const { checkRecord, identityCheck, readAnswer, singleResult } = require("./lib/coverage-check");
+const { saveCheck } = require("./lib/insurance-check-save");
 const { awvStatus, dashDate, parse271, wellnessProfile } = require("./lib/medicare-wellness");
 const { HETS_MEDICARE_SERVICE_BUNDLE, normalizeHetsMeasures } = require("./lib/hets-preventive");
 const BHW_NPI = "1306511597";
@@ -264,8 +265,13 @@ exports.handler = async (event) => {
         });
       }
       if (!patient.mbi) return json(400, { error: "No MBI on file for this patient — add it first" });
-      const result = await runCheck(patient, clientIp, session,b.dos||'');
-      return json(200, result);
+      const { answer, ...result } = await runCheck(patient, clientIp, session, b.dos || "", 35000, true);
+      if (!result.ok || !answer) return json(200, result);
+      // The same patient record as Front Desk's insurance check, for Medicare alone.
+      const row = readAnswer(answer, { payer: { id: "CMS", name: "Medicare", source: "file" }, patient, medicare: true });
+      const only = singleResult(row, answer), wellness = { status: result.awvStatus, next: result.awvNext || "", last: result.awvLast || "", screenings: result.preventiveMeasureCount || 0, sentToCareManagement: Boolean(result.trackerUpdated) };
+      const saved = await saveCheck(checkRecord({ app: "CrewHQ Medicare check", patient, result: only, dateOfService: result.dateOfService, checkedAt: result.checkedAt, wellness, single: true }), only, session);
+      return json(200, { ...result, saved });
     }
 
     const scope = b.scope === "apcm" ? "apcm" : "all";

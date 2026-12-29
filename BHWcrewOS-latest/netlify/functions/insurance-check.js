@@ -7,16 +7,17 @@
 //
 // Each plan asked is one paid Stedi check; a press stops at MAX_CHECKS.
 // The Medicare part is the existing stedi.js check, so the Medicare tracker and
-// AWV dates in Care Management keep updating. The patient's insurance on file is
-// not changed here: staff confirm a change through insurance-records.js.
+// AWV dates in Care Management keep updating. The Cloud API writes a check that
+// matches, or fills an empty file, to the Patient Registry as it is saved. Any other
+// change waits for staff, through insurance-records.js.
 
 const https = require("https");
 const { getSession, json } = require("./_lib");
-const { cloudRequest, listCloudPatients } = require("./lib/cloud-patients");
-const { checkCoverage, checkRecord, saveable } = require("./lib/coverage-check");
+const { listCloudPatients } = require("./lib/cloud-patients");
+const { checkCoverage, checkRecord } = require("./lib/coverage-check");
+const { saveCheck } = require("./lib/insurance-check-save");
 const { runCheck, shapePatient, stediRequest, stediKey, STEDI_ELIGIBILITY_PATH } = require("./stedi").internals;
 
-const SAVE_TIMEOUT_MS = 10000;
 const CLOSED = /deceased|archived|converted/i;
 const ORDER = { primary: 0, secondary: 1, tertiary: 2, other: 3 };
 
@@ -49,25 +50,6 @@ function searchPayer(name) {
     req.setTimeout?.(5000, () => req.destroy(new Error("payer search timed out")));
     req.end();
   });
-}
-
-// The answer was paid for, so a failed save never hides it.
-async function saveCheck(record, result, session) {
-  const why = saveable(result);
-  if (why) return { check: null, note: why };
-  let timer;
-  try {
-    const saved = await Promise.race([
-      cloudRequest("/v1/insurance-checks", { actor: session, method: "POST", body: record }),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("timeout")), SAVE_TIMEOUT_MS); }),
-    ]);
-    return { check: saved.check, note: "" };
-  } catch (error) {
-    console.log(`[insurance-check] not-saved status=${error.status || 0}`);
-    // The Cloud API answers this until its version with saved checks is running.
-    if (error.status === 404 && error.message === "not found") return { check: null, note: "Saving isn't turned on yet, so please write this result in the patient's chart." };
-    return { check: null, note: error.status === 409 ? error.message : "Shown here, but not saved to the patient's record. Tell Amaris if this keeps happening." };
-  } finally { clearTimeout(timer); }
 }
 
 exports.handler = async (event) => {

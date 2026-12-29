@@ -1,3 +1,4 @@
+import { createInsurancePanel } from "./insurance-check-panel.mjs";
 import { createPatientRegistryClient } from "./patient-registry-client.mjs";
 import {
   COVERAGE_ORDERS,
@@ -49,6 +50,10 @@ let registryRefreshPromise = null;
 let registryLoaded = false;
 let insuranceImportPlan = null;
 let insuranceImportRunning = false;
+const showInsuranceChecks = createInsurancePanel({
+  client: { list: (id) => client.insuranceChecks("list", { patientId: id }), pdf: (checkId) => client.insuranceChecks("pdf", { checkId }), details: (checkId) => client.insuranceChecks("details", { checkId }), answer: (checkId, answer) => client.insuranceChecks("decide", { checkId, answer }) },
+  mayChange: () => !registryFormDirty, onChanged: () => refreshPatients({ force: true }),
+});
 
 function showToast(message) {
   showCrewToast($("toast"), message);
@@ -569,7 +574,7 @@ function renderDetail() {
     return;
   }
   const displayedLastName = `${patient.legalLastName}${patient.nameSuffix ? ` ${patient.nameSuffix}` : ""}`;
-  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="guardianAccessPanel"><div class="privacy">Loading parent access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
+  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions"><a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a><button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter">Create encounter</button></div><div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="insuranceChecksPanel"></div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="guardianAccessPanel"><div class="privacy">Loading parent access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
   registryFormDirty = false;
   document.querySelectorAll("#patientMasterFields input, #patientMasterFields select").forEach((control) => {
     control.addEventListener("input", () => { registryFormDirty = true; });
@@ -617,6 +622,7 @@ function renderDetail() {
     sessionStorage.setItem(PENDING_PATIENT_KEY, patient.bhwPatientId);
     location.href = "workflow.html";
   };
+  void showInsuranceChecks($("insuranceChecksPanel"), patient);
   void renderRecordingConsent(patient.bhwPatientId);
   void renderEducationCommunication(patient.bhwPatientId);
   void renderPortalAccess(patient.bhwPatientId);

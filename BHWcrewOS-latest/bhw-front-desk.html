@@ -714,7 +714,7 @@ function showVerification(data,reused){
   // plan. Say that first, or staff bill Original Medicare and the claim is denied.
   const advantage=data.planType==='Medicare Advantage'||data.advantagePlan?'Medicare Advantage: '+(data.advantagePlan||'plan name not returned')+'. Bill this plan, not Original Medicare, and check it is active with the plan.':'';
   const parts=kind==='wellness'?['AWV: '+(data.awvStatus||'Unknown'),'Next eligible: '+(data.awvNext||'Not returned')]:['Medicare status: '+(data.active===true?'Active':data.active===false?'Inactive':'Unknown'),'Benefit scope: '+(data.requestScope||'Not returned')];
-  document.getElementById('verify-result').textContent=(advantage?advantage+' ':'')+parts.join(' · ')+' · Service date: '+(data.dateOfService||'payer default today')+' · Checked '+new Date(data.checkedAt).toLocaleString()+(reused?' · Existing response; no new request.':'.')+' Confirm in the protected patient record.';
+  document.getElementById('verify-result').textContent=(advantage?advantage+' ':'')+parts.join(' · ')+' · Service date: '+(data.dateOfService||'payer default today')+' · Checked '+new Date(data.checkedAt).toLocaleString()+(reused?' · Existing response; no new request.':'.')+(reused||!data.saved?' Confirm in the protected patient record.':data.saved.check?' Saved to the patient’s record. '+(data.saved.check.file?.why||''):' '+data.saved.note);
 }
 async function verifySelectedPatient(fresh=false){
   const result=document.getElementById('verify-result');
@@ -772,7 +772,7 @@ function renderSaved(d,message){
   const box=document.getElementById('ins-saved'),c=d.saved?.check,w=wellnessLine(d.wellness);if(!box)return;
   if(!c){box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p class="when">${esc(d.saved?.note||'This check was not saved.')}</p></div>`;return;}
   const f=c.file||{},open=c.canDecide&&!c.decision;
-  const note=c.decision?(c.decision.action==='apply'?'The patient’s file is updated.':'The file stays as it was.'):open?'':f.notBefore&&!c.canDecide&&f.status==='waiting'?`This plan starts ${fmtDate(f.notBefore)}. Update the file on or after that day.`:f.why||'';
+  const note=c.decision?(c.decision.auto?f.why:c.decision.action==='apply'?'The Patient Registry is updated.':'The file stays as it was.'):open?'':f.notBefore&&!c.canDecide&&f.status==='waiting'?`This plan starts ${fmtDate(f.notBefore)}. Update the file on or after that day.`:f.why||'';
   box.innerHTML=`<div class="ins-saved">${w?`<p>${esc(w)}</p>`:''}<p><b>Saved to the patient’s record.</b> ${esc(c.reason.label)}. <button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button></p>
     ${(f.changes||[]).length&&!c.decision?`<p><b>${open?'Does the card match this?':'Different from the file:'}</b></p><ul>${f.changes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
     ${open?`<button type="button" class="btn" data-ins-answer="apply">Yes, update the file</button><button type="button" class="btn quiet" data-ins-answer="keep">No, keep the file</button>`:''}
@@ -836,7 +836,7 @@ async function loadPastChecks(){
     const data=await insuranceRecords({action:'list',patientId:id});
     if(String(window.lastPatient?.ctl||window.lastPatient?.bhwPatientId||'').toUpperCase()!==id||data.patientId!==id)return;
     PAST_CHECKS=data.checks||[];
-    box.innerHTML=(PAST_CHECKS.map((c,i)=>`<div class="ins-past"><b>${esc(new Date(c.checkedAt).toLocaleDateString())} · ${esc(c.reason.label)}</b>${esc(c.result.headline)}${(c.changes||[]).length?`<br>${c.changes.map(esc).join('<br>')}`:''}<br><span class="when">Visit date ${esc(fmtDate(c.dateOfService))} · ${esc(c.app)} · ${esc(c.checkedBy)}${c.decision?` · ${c.decision.action==='apply'?'file updated':'file kept'} by ${esc(c.decision.by)}`:''}</span><br><button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button>${c.canDecide?` <button type="button" class="ins-link" data-ins-show="${i}">Update the file</button>`:''}</div>`).join('')||'<p class="sub">No saved checks yet.</p>')
+    box.innerHTML=(PAST_CHECKS.map((c,i)=>`<div class="ins-past"><b>${esc(new Date(c.checkedAt).toLocaleDateString())} · ${esc(c.reason.label)}</b>${esc(c.result.headline)}${(c.changes||[]).length?`<br>${c.changes.map(esc).join('<br>')}`:''}<br><span class="when">Visit date ${esc(fmtDate(c.dateOfService))} · ${esc(c.app)} · ${esc(c.checkedBy)}${c.decision?` · ${c.decision.auto?'saved to the Patient Registry':`${c.decision.action==='apply'?'file updated':'file kept'} by ${esc(c.decision.by)}`}`:''}</span><br><button type="button" class="ins-link" data-ins-pdf="${esc(c.id)}">Open the PDF</button>${c.canDecide?` <button type="button" class="ins-link" data-ins-show="${i}">Update the file</button>`:''}</div>`).join('')||'<p class="sub">No saved checks yet.</p>')
       +(data.otherIdentity?`<p class="sub">${data.otherIdentity} older check${data.otherIdentity===1?' is':'s are'} saved under this number with a different name or birth date, so ${data.otherIdentity===1?'it isn’t':'they aren’t'} shown.</p>`:'');
   }catch(e){box.innerHTML=`<p class="sub">${esc(String(e.message||e).slice(0,200))}</p>`;}
 }

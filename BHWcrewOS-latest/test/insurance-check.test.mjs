@@ -26,8 +26,11 @@ function load({ patients = [base], answers = {}, session = { staffId: "synthetic
   const run = (path, extra = {}) => { const exports = {};
     vm.runInNewContext(read(path), { Buffer, exports, console: { log() {} }, URL, encodeURIComponent, setTimeout, clearTimeout, process: { env: { STEDI_KEY_PREFIX: "synthetic-", STEDI_KEY_SUFFIX: "key" } },
       require: (id) => ({ https, "./_lib": lib, "./lib/cloud-patients": cloudPatients, "./lib/hets-preventive": hets, "./lib/coverage-check": coverage, "./lib/medicare-wellness": require("../netlify/functions/lib/medicare-wellness.js"), ...extra })[id] }); return exports; };
-  const { handler } = run("../netlify/functions/insurance-check.js", { "./stedi": run("../netlify/functions/stedi.js") });
-  return { sent, cloud, post: async (body) => { const r = await handler({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "192.0.2.44" }, body: JSON.stringify(body) }); return { code: r.statusCode, ...JSON.parse(r.body) }; } };
+  const keep = { module: {} };
+  vm.runInNewContext(read("../netlify/functions/lib/insurance-check-save.js"), { ...keep, console: { log() {} }, setTimeout, clearTimeout, require: (id) => ({ "./cloud-patients": cloudPatients, "./coverage-check": coverage })[id] });
+  const stedi = run("../netlify/functions/stedi.js", { "./lib/insurance-check-save": keep.module.exports });
+  const { handler } = run("../netlify/functions/insurance-check.js", { "./stedi": stedi, "./lib/insurance-check-save": keep.module.exports });
+  return { sent, cloud, medicare: async (body) => { const r = await stedi.handler({ httpMethod: "POST", headers: {}, body: JSON.stringify(body) }); return { code: r.statusCode, ...JSON.parse(r.body) }; }, post: async (body) => { const r = await handler({ httpMethod: "POST", headers: { "x-nf-client-connection-ip": "192.0.2.44" }, body: JSON.stringify(body) }); return { code: r.statusCode, ...JSON.parse(r.body) }; } };
 }
 
 test("one press checks Medicare, Medicaid and the named Advantage plan, and still updates the Medicare tracker", async () => {
@@ -126,7 +129,7 @@ test("the card says it was saved, shows the change and updates the file only whe
   await u.press();
   assert.match(u.saved(), /covered from 02\/01\/2027\. Sent to Care Management[\s\S]*Saved to the patient’s record[\s\S]*Open the PDF[\s\S]*Does the card match this\?[\s\S]*&lt;i&gt;Plan[\s\S]*Yes, update the file[\s\S]*No, keep the file/); assert.equal(sent.length, 1);
   await u.answer("apply"); await new Promise((r) => setTimeout(r)); assert.deepEqual(sent[1][1], { action: "decide", checkId: waiting.id, answer: "apply" });
-  assert.match(u.saved(), /file is updated/); assert.doesNotMatch(u.saved(), /Yes, update/);
+  assert.match(u.saved(), /Patient Registry is updated/); assert.doesNotMatch(u.saved(), /Yes, update/);
 });
 
 test("no buttons for a plan that hasn't started, a billing question or an unsaved check", async () => {
@@ -149,4 +152,15 @@ test("each screening reaches Care Management as one row with its dates", async (
   await h.post({ patientId: "BHW0999" });
   const rows = h.cloud.find((c) => c.path === "/v1/panel/profiles").body.preventiveServices;
   assert.deepEqual(rows.map((r) => [r.code, r.dates.map((d) => d.date)]), [["77067", ["2027-03-01"]], ["90677", ["2024-10-03"]]]);
+});
+
+test("the Medicare-only check goes on the patient's record too, and the whole answer stays off the screen", async () => {
+  const h = load({ answers: { CMS: active(awv, { ...sub, memberId: "1EG4TE5MK73" }) } }), r = await h.medicare({ action: "check", patientId: "BHW0999" });
+  assert.equal(r.code, 200); assert.equal(r.saved.check.id, "saved-1"); assert.ok(!("answer" in r)); assert.equal(h.sent.length, 1, "one paid check");
+  const record = h.cloud.find((c) => c.path === "/v1/insurance-checks").body;
+  assert.equal(record.type, "single"); assert.equal(record.result.billFirst.kind, "original-medicare"); assert.equal(record.result.billFirst.personConfirmed, true); assert.equal(record.wellness.next, soon(60)); assert.ok(record.fullAnswers);
+  const named = load({ answers: { CMS: active(ma) } }); await named.medicare({ action: "check", patientId: "BHW0999" });
+  assert.equal(named.cloud.find((c) => c.path === "/v1/insurance-checks").body.result.billFirst.confirmed, false, "the plan Medicare names isn't confirmed by Medicare alone");
+  const other = load({ answers: { CMS: active({}, { ...sub, dateOfBirth: "1971-07-07" }) } }), wrong = await other.medicare({ action: "check", patientId: "BHW0999" });
+  assert.equal(wrong.error, "Different person"); assert.ok(!("answer" in wrong)); assert.equal(other.cloud.length, 0);
 });

@@ -1,4 +1,5 @@
 const REGISTRY_URL = "/.netlify/functions/patient-registry";
+const INSURANCE_URL = "/.netlify/functions/insurance-records";
 export const CREW_SESSION_EXPIRED = "CREWHQ_SESSION_EXPIRED";
 
 function sessionError(message = "CrewHQ session expired. Sign in again in this tab.") {
@@ -31,10 +32,10 @@ export async function verificationEvidencePayload(file, purpose = "patient-porta
 }
 
 export async function createPatientRegistryClient(fetchImpl = fetch, storage = globalThis.sessionStorage) {
-  async function request(action, values = {}) {
+  async function request(action, values = {}, url = REGISTRY_URL) {
     const crewToken = storage?.getItem("crewos_token") || "";
     if (!crewToken) throw sessionError();
-    const apiResponse = await fetchImpl(REGISTRY_URL, {
+    const apiResponse = await fetchImpl(url, {
       method: "POST",
       credentials: "same-origin",
       cache: "no-store",
@@ -63,6 +64,10 @@ export async function createPatientRegistryClient(fetchImpl = fetch, storage = g
     async contentAssignments(bhwPatientId, limit = 100) {
       const body = await request("content-assignments", { bhwPatientId, limit });
       return Array.isArray(body.assignments) ? body.assignments : [];
+    },
+    // Saved insurance checks: "list", "pdf", "details" and "decide".
+    insuranceChecks(action, values) {
+      return request(action, values, INSURANCE_URL);
     },
     savePatient(patient, expectedUpdatedAt = patient?.updatedAt || "") {
       return request("save-patient", { patient, expectedUpdatedAt });
