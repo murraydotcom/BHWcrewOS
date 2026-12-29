@@ -109,6 +109,7 @@ async function stediCheck(benefitDescription) {
       if (id === "./lib/coverage-check") return require("../netlify/functions/lib/coverage-check.js");
       if (id === "./lib/medicare-wellness") return require("../netlify/functions/lib/medicare-wellness.js");
       if (id === "./lib/hets-preventive") return require("../netlify/functions/lib/hets-preventive.js");
+      if (id === "./lib/insurance-check-save") return {};
       throw new Error(`Unexpected require: ${id}`);
     },
   });

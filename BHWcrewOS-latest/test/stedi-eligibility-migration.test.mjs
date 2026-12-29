@@ -70,6 +70,7 @@ async function loadHarness({ response, statusCode = 200, patients = [syntheticPa
       if (id === "./lib/hets-preventive") return hetsPreventive;
       if (id === "./lib/coverage-check") return coverageCheck;
       if (id === "./lib/medicare-wellness") return require("../netlify/functions/lib/medicare-wellness.js");
+      if (id === "./lib/insurance-check-save") return { saveCheck: async () => ({ check: null, note: "" }) };
       throw new Error(`Unexpected require: ${id}`);
     },
   };

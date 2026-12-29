@@ -391,12 +391,20 @@ function saveable(result) {
   return answered ? "" : "No insurer answered, so nothing was saved.";
 }
 
-// What the RCM Cloud API needs to keep a finished check.
-function checkRecord({ app, patient, result, dateOfService, checkedAt, wellness = null }) {
+// What the RCM Cloud API needs to keep a finished check. `single`: one plan was asked
+// by itself, so the check can't say who pays first.
+function checkRecord({ app, patient, result, dateOfService, checkedAt, wellness = null, single = false }) {
   const { state, headline, billFirst, thenBill, inactive, problems, notes, nextStep, checked } = result;
-  return { bhwPatientId: patient.id, app, identity: { first: patient.first, last: patient.last, dob: patient.dob }, dateOfService, checkedAt, wellness,
+  return { ...(single ? { type: "single" } : {}), bhwPatientId: patient.id, app, identity: { first: patient.first, last: patient.last, dob: patient.dob }, dateOfService, checkedAt, wellness,
     checked: (checked || []).map((row) => ({ state: row.state })), result: { state, headline, billFirst, thenBill, inactive, problems, notes, nextStep },
     fullAnswers: packAnswers(result.answers) };
 }
 
-module.exports = { MAX_CHECKS, saveable, packAnswers, checkRecord, KNOWN_PAYERS, checkCoverage, decide, readAnswer, resolvePayer, pickSearchedPayer, identityCheck, isOriginalMedicareName };
+// One answer from a check that asked a single plan, in the same shape as a full check.
+function singleResult(row, answer) {
+  const result = { ...decide([row]), checked: [{ state: row.state }] };
+  Object.defineProperty(result, "answers", { value: [{ payer: row.payer, payerId: row.payerId, note: "", data: answer }] });
+  return result;
+}
+
+module.exports = { MAX_CHECKS, singleResult, personConfirmed, planKind, saveable, packAnswers, checkRecord, KNOWN_PAYERS, checkCoverage, decide, readAnswer, resolvePayer, pickSearchedPayer, identityCheck, isOriginalMedicareName };
