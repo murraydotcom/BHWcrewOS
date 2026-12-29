@@ -1,56 +1,20 @@
-138 pass, 10 fail
-INFO inside crewOS after: page is 2810 tall, 990 wide on 990; Patient lookup starts at 272, Check insurance at 326, messages at 495, refills at 880
+154 pass, 0 fail
+INFO computer after: a second after opening, the page has moved 0 down by itself
 INFO computer after: page is 2752 tall, 1280 wide on 1280; Patient lookup starts at 214, Check insurance at 268, messages at 437, refills at 822
-INFO computer before: page is 4570 tall, 1280 wide on 1280; Patient lookup starts at 2655, Check insurance at 2929, messages at 2220, refills at 214
-INFO phone after: page is 4978 tall, 390 wide on 390; Patient lookup starts at 377, Check insurance at 716, messages at 899, refills at 1886
-INFO phone before: page is 6230 tall, 594 wide on 390; Patient lookup starts at 3433, Check insurance at 3773, messages at 2629, refills at 402
+INFO inside crewOS after: a second after opening, the page has moved 0 down by itself
+INFO phone after: a second after opening, the page has moved 0 down by itself
+INFO inside crewOS after: page is 2810 tall, 990 wide on 990; Patient lookup starts at 272, Check insurance at 326, messages at 495, refills at 880
+INFO phone after: page is 4967 tall, 390 wide on 390; Patient lookup starts at 377, Check insurance at 705, messages at 888, refills at 1875
+INFO inside crewOS before: a second after opening, the page has moved 1026 down by itself
+INFO computer before: a second after opening, the page has moved 996 down by itself
 INFO inside crewOS before: page is 4601 tall, 990 wide on 990; Patient lookup starts at 2686, Check insurance at 2959, messages at 2251, refills at 226
-PASS computer: page is not wider than the screen
-PASS computer: messages load in three columns
-PASS computer: no paid check runs by itself
-PASS computer: jump bar counts match the queue
-PASS computer: refill counts
-PASS computer: jump to Find a patient
-PASS computer: jump to Check insurance
-PASS computer: jump to Messages
-PASS computer: jump to Refills
-PASS computer: jump to Referrals
-PASS computer: jump to Links
-PASS computer: check with no patient asks for a patient, no request
-PASS computer: refill log lists all six
-PASS computer: refill log folds and opens
-PASS computer: refill Open request points at that request
-PASS computer: medication guide opens and loads
-PASS computer: New refill request link
-PASS computer: lookup by name offers both matches
-PASS computer: choosing a match shows the patient
-PASS computer: referral form fills from lookup
-PASS computer: Check insurance shows who to bill first
-PASS computer: saved PDF button
-PASS computer: what the insurer returned
-PASS computer: Yes, update the file
-PASS computer: Past checks
-PASS computer: visit date clears the old answer
-PASS computer: Medicare-only check
-PASS computer: Medicare fresh check
-PASS computer: new patient form asks for the missing fields
-PASS computer: new patient is added and chosen, no paid check
-PASS computer: Check insurance for the new patient
-PASS computer: no match opens the new patient form
-PASS computer: Start moves a message out of the queue
-PASS computer: Done moves a message out of the queue
-PASS computer: Reply by text opens, needs the tick, sends
-PASS computer: Review completed faxes, then back
-PASS computer: Connect existing patient
-PASS computer: referral snapshot counts
-PASS computer: referral finder and Use in referral
-PASS computer: Generate referral PDF
-PASS computer: Fax to specialist
-PASS computer: reference links
-PASS computer: page is still not wider than the screen
-PASS computer: no script errors 
+INFO phone before: a second after opening, the page has moved 965 down by itself
+INFO computer before: page is 4570 tall, 1280 wide on 1280; Patient lookup starts at 2655, Check insurance at 2929, messages at 2220, refills at 214
+INFO phone before: page is 6230 tall, 594 wide on 390; Patient lookup starts at 3433, Check insurance at 3773, messages at 2629, refills at 402
 PASS phone: page is not wider than the screen
 PASS phone: messages load in three columns
+PASS phone: page opens at the top
+PASS phone: buttons stay inside their cards
 PASS phone: no paid check runs by itself
 PASS phone: jump bar counts match the queue
 PASS phone: refill counts
@@ -93,10 +57,56 @@ PASS phone: Fax to specialist
 PASS phone: reference links
 PASS phone: page is still not wider than the screen
 PASS phone: no script errors 
-INFO phone: a myBHW question that isn't a refill shows in the inbox: false
-INFO computer: a myBHW question that isn't a refill shows in the inbox: false
+PASS computer: page is not wider than the screen
+PASS computer: messages load in three columns
+PASS computer: page opens at the top
+PASS computer: buttons stay inside their cards
+PASS computer: no paid check runs by itself
+PASS computer: jump bar counts match the queue
+PASS computer: refill counts
+PASS computer: jump to Find a patient
+PASS computer: jump to Check insurance
+PASS computer: jump to Messages
+PASS computer: jump to Refills
+PASS computer: jump to Referrals
+PASS computer: jump to Links
+PASS computer: check with no patient asks for a patient, no request
+PASS computer: refill log lists all six
+PASS computer: refill log folds and opens
+PASS computer: refill Open request points at that request
+PASS computer: medication guide opens and loads
+PASS computer: New refill request link
+PASS computer: lookup by name offers both matches
+PASS computer: choosing a match shows the patient
+PASS computer: referral form fills from lookup
+PASS computer: Check insurance shows who to bill first
+PASS computer: saved PDF button
+PASS computer: what the insurer returned
+PASS computer: Yes, update the file
+PASS computer: Past checks
+PASS computer: visit date clears the old answer
+PASS computer: Medicare-only check
+PASS computer: Medicare fresh check
+PASS computer: new patient form asks for the missing fields
+PASS computer: new patient is added and chosen, no paid check
+PASS computer: Check insurance for the new patient
+PASS computer: no match opens the new patient form
+PASS computer: Start moves a message out of the queue
+PASS computer: Done moves a message out of the queue
+PASS computer: Reply by text opens, needs the tick, sends
+PASS computer: Review completed faxes, then back
+PASS computer: Connect existing patient
+PASS computer: referral snapshot counts
+PASS computer: referral finder and Use in referral
+PASS computer: Generate referral PDF
+PASS computer: Fax to specialist
+PASS computer: reference links
+PASS computer: page is still not wider than the screen
+PASS computer: no script errors 
 PASS inside crewOS: page is not wider than the screen
 PASS inside crewOS: messages load in three columns
+PASS inside crewOS: page opens at the top
+PASS inside crewOS: buttons stay inside their cards
 PASS inside crewOS: no paid check runs by itself
 PASS inside crewOS: jump bar counts match the queue
 PASS inside crewOS: refill counts
@@ -112,17 +122,17 @@ PASS inside crewOS: refill log folds and opens
 PASS inside crewOS: refill Open request points at that request
 PASS inside crewOS: medication guide opens and loads
 PASS inside crewOS: New refill request link
-FAIL inside crewOS: lookup by name offers both matches covered or hidden: go
-FAIL inside crewOS: choosing a match shows the patient missing control
-FAIL inside crewOS: referral form fills from lookup
-FAIL inside crewOS: Check insurance shows who to bill first
-FAIL inside crewOS: saved PDF button missing control
-FAIL inside crewOS: what the insurer returned missing control
-FAIL inside crewOS: Yes, update the file missing control
-FAIL inside crewOS: Past checks covered or hidden: Past checks
+PASS inside crewOS: lookup by name offers both matches
+PASS inside crewOS: choosing a match shows the patient
+PASS inside crewOS: referral form fills from lookup
+PASS inside crewOS: Check insurance shows who to bill first
+PASS inside crewOS: saved PDF button
+PASS inside crewOS: what the insurer returned
+PASS inside crewOS: Yes, update the file
+PASS inside crewOS: Past checks
 PASS inside crewOS: visit date clears the old answer
-FAIL inside crewOS: Medicare-only check
-FAIL inside crewOS: Medicare fresh check
+PASS inside crewOS: Medicare-only check
+PASS inside crewOS: Medicare fresh check
 PASS inside crewOS: new patient form asks for the missing fields
 PASS inside crewOS: new patient is added and chosen, no paid check
 PASS inside crewOS: Check insurance for the new patient
@@ -139,7 +149,9 @@ PASS inside crewOS: Fax to specialist
 PASS inside crewOS: reference links
 PASS inside crewOS: page is still not wider than the screen
 PASS inside crewOS: no script errors 
+INFO phone: a myBHW question that isn't a refill shows in the inbox: false
 INFO inside crewOS: a myBHW question that isn't a refill shows in the inbox: false
+INFO computer: a myBHW question that isn't a refill shows in the inbox: false
 PASS computer: look up, press Check insurance, see who to bill
 PASS phone: look up, press Check insurance, see who to bill
 PASS computer: a signed-out tab shows only the sign-in prompt
