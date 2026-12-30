@@ -14,7 +14,7 @@ function workflowType(value) {
   if (["medication", "medication_refill"].includes(type)) return "refill";
   if (["prior_authorization", "priorauthorization", "pa"].includes(type)) return "prior_auth";
   if (["billing", "rcm"].includes(type)) return "billing_rcm";
-  return ["refill", "referral", "prior_auth", "billing_rcm", "general"].includes(type) ? type : "general";
+  return ["refill", "referral", "prior_auth", "billing_rcm", "watchpat", "general"].includes(type) ? type : "general";
 }
 
 function workflowStatus(type, value) {
@@ -128,6 +128,7 @@ export class FirestoreWorkflowRepository extends FirestoreOperationsRepository {
         assignedTo: request.assignedTo,
         taskStatus: "open",
         priority: request.priority,
+        ...(request.requestType === "watchpat" ? { dueAt: request.dueAt, workflowStatus: request.status, synthetic: true } : {}),
         createdAt: request.createdAt,
         updatedAt: request.updatedAt,
         updatedBy: metadata.sub || metadata.id || "system",
@@ -244,6 +245,7 @@ export class FirestoreWorkflowRepository extends FirestoreOperationsRepository {
         taskStatus: request.statusCategory === "completed" ? "done" : request.statusCategory === "escalated" ? "blocked" : "open",
         priority: request.priority,
         workflowStatus: request.status,
+        ...(request.requestType === "watchpat" ? { dueAt: request.dueAt } : {}),
         action,
         updatedAt: request.updatedAt,
         updatedBy: user.sub,

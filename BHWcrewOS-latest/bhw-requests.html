@@ -227,6 +227,7 @@
       <div class="opencount"><span class="n" id="ocN">–</span><span class="l" id="ocL">open<br>requests</span></div>
       <span class="mirror-note">Chat mirror connected</span>
       <a class="backlink" href="/bhw-staff-guide.html#patient-requests-training" target="_blank" rel="noopener">Training guide</a>
+      <a class="backlink" href="/bhw-watchpat.html">WatchPAT Sleep Testing</a>
       <a class="backlink" href="/bhw-front-desk.html">← Front Desk</a>
     </div>
   </header>
@@ -418,6 +419,7 @@ function passFilter(it){
 // ---- render ----
 const UI_WORKFLOWS={
   refill:{label:'Medication request',shortLabel:'medication request',milestones:[['Waiting on clinician','waiting_on_clinician'],['Waiting on pharmacy','waiting_on_pharmacy']],outcomes:[['Complete','refill_completed'],['Needs visit','needs_visit']]},
+  watchpat:{label:'WatchPAT pilot',shortLabel:'WatchPAT pilot',milestones:[],outcomes:[]},
   referral:{label:'Referral request',shortLabel:'referral',milestones:[['Referral sent','referral_sent'],['Ready to schedule','ready_to_schedule'],['Scheduled','scheduled']],outcomes:[['Complete','referral_completed'],['Close','closed_without_scheduling']]},
   prior_auth:{label:'Prior authorization',shortLabel:'prior authorization',milestones:[['PA submitted','pa_submitted']],outcomes:[['Approved','pa_approved'],['Denied','pa_denied']]},
   billing_rcm:{label:'Billing request',shortLabel:'billing request',milestones:[['With RCM','rcm_referred'],['Waiting on payer','waiting_on_payer']],outcomes:[['Resolve','billing_resolved']]},
@@ -433,7 +435,7 @@ function uiType(it){
 }
 function workflowUI(it){return UI_WORKFLOWS[uiType(it)];}
 function requestTypeOptions(selected){
-  return Object.entries(UI_WORKFLOWS).map(([value,definition])=>`<option value="${value}" ${value===selected?'selected':''}>${esc(definition.label)}</option>`).join('');
+  return Object.entries(UI_WORKFLOWS).filter(([value])=>value!=="watchpat").map(([value,definition])=>`<option value="${value}" ${value===selected?'selected':''}>${esc(definition.label)}</option>`).join('');
 }
 function requestMix(rows){
   const counts=rows.reduce((map,item)=>{const type=uiType(item);map[type]=(map[type]||0)+1;return map;},{});
@@ -468,6 +470,7 @@ function render(){
 }
 
 function completionControls(it,isDone){
+  if(it.requestType==='watchpat')return `<a class="btn" href="/bhw-watchpat.html">Open WatchPAT pilot</a>`;
   if(isDone) return `<label class="chk on" title="Completed — click to reopen" onclick="toggleDone('${it.id}',true)">
     <span class="box"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span>Completed</label>`;
   if(it.requestType==='prior_auth') return `<button class="btn done" onclick="resolveWith('${it.id}','pa_approved')">Approved</button>
@@ -495,6 +498,7 @@ function actionButton(label,it,action,details={},klass=''){
   return `<button type="button" class="btn ${klass}" onclick="runRequestAction(decodeURIComponent('${id}'),'${action}',JSON.parse(decodeURIComponent('${encoded}')))">${esc(label)}</button>`;
 }
 function detailActions(it){
+  if(it.requestType==='watchpat')return `<a class="btn p" href="/bhw-watchpat.html">Open WatchPAT pilot</a>`;
   if(stageOf(it.status,it.statusCategory)==='done'){
     if(it.canAct===false)return '<span class="routechip">Workflow complete</span>';
     return `<span class="routechip">Workflow complete</span>${actionButton('Reopen for correction',it,'reopen',{},'p')}`;

@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { WATCHPAT_STAGES, WATCHPAT_REDIRECT, WATCHPAT_BLOCKERS, WATCHPAT_REPORT_OUTCOMES, WATCHPAT_FOLLOWUP_DAYS, WATCHPAT_ROLES } from "./watchpat-workflow.mjs";
+import { normalizeStaffRole } from "./workflow-automation.mjs";
 
 import {
   PATIENT_REQUEST_STATUSES,
@@ -530,6 +532,14 @@ export function createOperationsApp({
       }
 
       const actor = staffActor(request, environment, now);
+      if (url.pathname === "/v1/watchpat/contract" && request.method === "GET") {
+        if (!workflow) throw apiError(503, "workflow_not_configured", "WatchPAT workflow is not configured");
+        const role = normalizeStaffRole(actor.role);
+        if (!WATCHPAT_ROLES.includes(role)) throw apiError(403, "watchpat_role_required", "Authorized sleep workflow staff only");
+        return json(200, { ok: true, mode: "synthetic", patientId: "BHW0000", portalAccessVerified: false, externalSubmissionEnabled: false,
+          canApprove: role === "provider", role, stages: WATCHPAT_STAGES, redirect: WATCHPAT_REDIRECT, blockers: WATCHPAT_BLOCKERS,
+          reportOutcomes: WATCHPAT_REPORT_OUTCOMES, followUpDays: WATCHPAT_FOLLOWUP_DAYS }, cors);
+      }
       if (url.pathname === "/v1/staff-activity/billing-toolkit" && request.method === "POST") {
         if (typeof repository.recordStaffActivity !== "function") {
           throw apiError(503, "staff_activity_not_configured", "staff activity audit is not configured");

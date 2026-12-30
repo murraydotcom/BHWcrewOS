@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { assertBhwPatientId } from "./schema.mjs";
+import { WATCHPAT_TYPE, WATCHPAT_DEFINITION, WATCHPAT_ROLES, isWatchpat, validateWatchpatCreate, initialWatchpat, applyWatchpatAction } from './watchpat-workflow.mjs';
 
 const cleanText = (value, max = 240) => String(value ?? "").trim().slice(0, max);
 const slug = (value) => cleanText(value, 100).toLowerCase().replace(/[\s_]+/g, "-");
@@ -24,15 +25,16 @@ function workflowContext(value = {}) {
   };
 }
 
-export const REQUEST_TYPES = Object.freeze(["refill", "referral", "prior_auth", "billing_rcm", "clinical_review", "general"]);
+export const REQUEST_TYPES = Object.freeze(["refill", "referral", "prior_auth", "billing_rcm", "clinical_review", "general", WATCHPAT_TYPE]);
 export const REQUEST_PRIORITIES = Object.freeze(["routine", "time-sensitive", "urgent", "emergency"]);
-export const REQUEST_ACTIONS = Object.freeze(["assign", "start", "milestone", "resolve", "reopen", "escalate", "unassign", "reclassify", "link-patient"]);
+export const REQUEST_ACTIONS = Object.freeze(["assign", "start", "milestone", "resolve", "reopen", "escalate", "unassign", "reclassify", "link-patient", "watchpat-follow-up"]);
 
 const COMMON_RECEIVED = "BHW Medical Group: We received your request. Your care team will post details securely.";
 const COMMON_IN_PROGRESS = "BHW Medical Group: Your care team is working on your request. Detailed updates stay in your secure BHW page.";
 const COMMON_WAITING = "BHW Medical Group: Your request is still active and is waiting on another party. Detailed updates stay in your secure BHW page.";
 
 export const WORKFLOW_DEFINITIONS = Object.freeze({
+  [WATCHPAT_TYPE]: WATCHPAT_DEFINITION,
   refill: {
     label: "Medication request",
     serviceLine: "clinical",
@@ -196,16 +198,19 @@ export function sanitizePatientRequest(input = {}, { user = {}, now = new Date()
   const requestType = normalizeRequestType(input.requestType || input.type || "general");
   const definition = WORKFLOW_DEFINITIONS[requestType];
   const bhwPatientId = assertBhwPatientId(patientId || input.bhwPatientId);
+  const watchpat = requestType === WATCHPAT_TYPE;
+  if (watchpat) validateWatchpatCreate(input, normalizeStaffRole(user.role), bhwPatientId);
+  else if (cleanText(input.source, 80).toLowerCase() === WATCHPAT_TYPE) throw Object.assign(new Error("reserved WatchPAT source"), { status: 400 });
   const id = cleanText(input.id || input.requestId || crypto.randomUUID(), 100);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{7,99}$/.test(id)) throw Object.assign(new Error("valid request id is required"), { status: 400 });
   const priority = cleanText(input.priority || "routine", 40).toLowerCase();
   if (!REQUEST_PRIORITIES.includes(priority)) throw Object.assign(new Error("valid request priority is required"), { status: 400 });
   const timestamp = nowIso(now);
   const safetyFlags = unique((Array.isArray(input.safetyFlags) ? input.safetyFlags : []).slice(0, 10).map((item) => slug(item))).slice(0, 10);
-  const status = cleanText(input.status || definition.received, 80).toLowerCase();
+  const status = watchpat ? definition.received : cleanText(input.status || definition.received, 80).toLowerCase();
   const state = statusDefinition(requestType, status);
   const actor = cleanText(user.sub || input.createdBy || "system", 200);
-  const source = cleanText(input.source || "staff", 80).toLowerCase();
+  const source = watchpat ? WATCHPAT_TYPE : cleanText(input.source || "staff", 80).toLowerCase();
   const suppliedFollowUp = input.healthCoreFollowUp && typeof input.healthCoreFollowUp === "object"
     ? input.healthCoreFollowUp : null;
   const healthCoreFollowUp = suppliedFollowUp && source === "health-core"
@@ -226,10 +231,10 @@ export function sanitizePatientRequest(input = {}, { user = {}, now = new Date()
     assignedTeam: definition.assignedTeam,
     allowedRoles: [...definition.allowedRoles],
     source,
-    sourceReference: cleanText(input.sourceReference, 200),
-    summary: cleanText(input.summary || input.freeText, 4000),
-    priority,
-    safetyFlags,
+    sourceReference: watchpat ? "" : cleanText(input.sourceReference, 200),
+    summary: watchpat ? "WatchPAT home sleep test — synthetic rehearsal" : cleanText(input.summary || input.freeText, 4000),
+    priority: watchpat ? "routine" : priority,
+    safetyFlags: watchpat ? [] : safetyFlags,
     status,
     statusCategory: state.category,
     statusLabel: state.label,
@@ -241,10 +246,11 @@ export function sanitizePatientRequest(input = {}, { user = {}, now = new Date()
     resolvedAt: state.category === "completed" ? timestamp : "",
     escalatedAt: "",
     escalationReason: "",
-    manualNotifyOnly: input.manualNotifyOnly === true,
-    notificationMode: ["automatic", "manual", "none"].includes(cleanText(input.notificationMode, 20).toLowerCase())
+    manualNotifyOnly: watchpat || input.manualNotifyOnly === true,
+    notificationMode: watchpat ? "none" : ["automatic", "manual", "none"].includes(cleanText(input.notificationMode, 20).toLowerCase())
       ? cleanText(input.notificationMode, 20).toLowerCase() : "automatic",
-    workflowContext: workflowContext(input.workflowContext),
+    workflowContext: workflowContext(watchpat ? {} : input.workflowContext),
+    ...(watchpat ? { watchpat: initialWatchpat(timestamp), dueAt: initialWatchpat(timestamp).dueAt } : {}),
     ...(healthCoreFollowUp ? { healthCoreFollowUp } : {}),
     version: 1,
     processedActionKeys: [],
@@ -317,6 +323,7 @@ export function requiresProviderAttention(request = {}, user = {}) {
 
 export function canActOnRequest(request, user = {}) {
   const role = normalizeStaffRole(user.role);
+  if (isWatchpat(request)) return WATCHPAT_ROLES.includes(role);
   if (role === "system" || NON_PROVIDER_QUEUE_ROLES.has(role)) return true;
   if (isProviderRole(role)) {
     return requiresProviderAttention(request, user)
@@ -361,6 +368,8 @@ export function applyPatientRequestAction(request, input = {}, { user = {}, now 
   const definition = WORKFLOW_DEFINITIONS[request.requestType];
   const actorSub = cleanText(user.sub, 200);
   const actorName = cleanText(user.name || user.email || user.sub || "Staff", 160);
+  if (isWatchpat(request)) return applyWatchpatAction(request, input, { role: normalizeStaffRole(user.role), actorSub, actorName, timestamp, action, actionHash });
+  if (action === 'watchpat-follow-up') throw Object.assign(new Error('WatchPAT action is reserved for WatchPAT cases'), { status: 400 });
   const currentState = statusDefinition(request.requestType, request.status);
 
   if (action === "link-patient") {
@@ -407,6 +416,7 @@ export function applyPatientRequestAction(request, input = {}, { user = {}, now 
       throw Object.assign(new Error("operations role is required to correct a request type"), { status: 403 });
     }
     const requestType = normalizeRequestType(input.requestType || input.type);
+    if (requestType === WATCHPAT_TYPE) throw Object.assign(new Error("Use the dedicated WatchPAT workflow to create a case"), { status: 400 });
     if (requestType === request.requestType) {
       throw Object.assign(new Error("choose a different request type"), { status: 409 });
     }
@@ -553,6 +563,7 @@ export function applyPatientRequestAction(request, input = {}, { user = {}, now 
 export function defaultNotificationRules() {
   const rules = [];
   for (const [requestType, definition] of Object.entries(WORKFLOW_DEFINITIONS)) {
+    if (requestType === WATCHPAT_TYPE) continue; // no external notification rules for the pilot
     for (const [status, state] of Object.entries(definition.statuses)) {
       rules.push({
         id: `${requestType}:${status}:sms`,

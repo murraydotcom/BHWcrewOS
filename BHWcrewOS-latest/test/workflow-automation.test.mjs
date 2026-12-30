@@ -956,3 +956,22 @@ test("a matched START restores consent without creating a patient request", asyn
   assert.equal([...repository.communications.values()].some((item) => item.statusReason === "opt-in"), true);
 });
 
+
+test('WatchPAT rehearsal suppresses external messaging and stays out of the ordinary live queue', async () => {
+  const repository = inMemoryRepository();
+  const externalCalls=[];
+  const service=createWorkflowService(repository,{environment:{PATIENT_WORKFLOW_AUTOMATION_ENABLED:'true',PATIENT_MANUAL_SMS_ENABLED:'true'},
+    chat:{enabled:true,async sendRequestCard(){externalCalls.push('chat');throw new Error('must not send');}},
+    dialpad:{configured:true,async sendSms(){externalCalls.push('sms');throw new Error('must not send');}},clock:()=>NOON});
+  const input={id:'watchpat-synthetic-notifications',requestType:'watchpat',source:'watchpat',bhwPatientId:'BHW0000',notificationMode:'automatic'};
+  const created=await service.createRequest(input,USER);
+  assert.equal(created.request.notificationMode,'none');assert.equal(created.notification.status,'suppressed');
+  const provider={sub:'crew:synthetic-provider',name:'Synthetic Provider',role:'CRNP'};
+  const changed=await service.action(created.request.id,{action:'milestone',status:'wp_provider_approved',attested:true,evidence:'signed-order',idempotencyKey:'synthetic-provider-check',expectedVersion:1},provider);
+  assert.equal(changed.request.status,'wp_provider_approved');assert.equal(changed.chat.status,'suppressed');assert.equal(changed.notification.status,'suppressed');
+  assert.equal((await service.manualNotify(created.request.id,{idempotencyKey:'synthetic-notify'},USER)).status,'suppressed');
+  await assert.rejects(service.sendManualSms(created.request.id,{message:'Synthetic message',noPhiAttestation:true,idempotencyKey:'synthetic-sms'},USER),/Messaging is disabled/);
+  await assert.rejects(service.createTeamNote(created.request.id,{content:'Synthetic note'},USER),/structured WatchPAT/);
+  assert.equal((await service.listRequests({},USER)).length,0);assert.equal((await service.listRequests({source:'watchpat'},USER)).length,1);
+  assert.deepEqual(externalCalls,[]);assert.equal(repository.communications.size,0);assert.ok(repository.audit.length>=2);
+});
