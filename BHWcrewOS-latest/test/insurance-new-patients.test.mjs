@@ -48,7 +48,7 @@ test("Front Desk adds a new person, chooses them, and leaves the paid check to i
   const d = desk(() => Response.json({ ok: true, id: ID, bhwId: ID })); await d.add(); assert.equal(d.calls.length, 0); assert.match(d.$("np-note").textContent, /Enter the legal first name/);
   d.fill(); await d.add(); assert.equal(d.calls.length, 1); assert.equal(d.calls[0][0], "/.netlify/functions/action");
   assert.deepEqual([d.calls[0][1].action, d.calls[0][1].legalFirstName, d.calls[0][1].legalLastName, d.calls[0][1].force], ["patient-create", "Madeup Ann", "New-Comer", false]);
-  assert.deepEqual(d.chosen, [ID]); assert.match(d.$("np-note").textContent, /Press Check insurance below/); assert.equal(d.$("np-first").value, "");
+  assert.deepEqual(d.chosen, [ID]); assert.match(d.$("np-note").textContent, /Press Check insurance\./); assert.equal(d.$("np-first").value, "");
 });
 
 test("a likely match is shown before anyone is added", async () => {

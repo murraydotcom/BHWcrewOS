@@ -17,10 +17,13 @@
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:'Montserrat',sans-serif;background:var(--linen);color:var(--ink);min-height:100vh}
   a{color:inherit}
-  .wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px 16px 60px}
 
   /* header */
-  header{display:flex;align-items:center;gap:14px;padding:6px 2px 18px}
+  header{display:flex;align-items:center;flex-wrap:wrap;gap:12px 14px;padding:6px 2px 14px}
+  .head-links{margin-left:auto;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .head-links .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;min-height:46px}
+  @media(max-width:760px){.head-links{width:100%;margin-left:0;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:8px}.lookuprow .btn{padding:13px 16px;white-space:nowrap}.head-links .btn{padding:10px 12px;font-size:.78rem;letter-spacing:0;line-height:1.3}.head-links .right{grid-column:1/-1;margin-left:0;text-align:left}}
   .sun{width:38px;height:19px;position:relative;overflow:visible;flex:none}
   .sun .disc{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:26px;height:13px;background:var(--clay);border-radius:26px 26px 0 0}
   .sun i{position:absolute;bottom:12px;left:50%;width:2px;height:8px;background:var(--clay);border-radius:2px;transform-origin:bottom center}
@@ -28,8 +31,40 @@
   header .sub{font-size:.7rem;font-weight:600;letter-spacing:.22em;text-transform:uppercase;color:var(--ink-soft)}
   header .right{margin-left:auto;font-size:.72rem;color:var(--ink-soft);font-weight:600;text-align:right}
 
+  /* sign-in prompt: alone on the page until something has loaded, above the work after that */
+  .signin{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;background:var(--white);border:1px solid var(--line);border-left:5px solid var(--clay);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 20px;margin-bottom:14px;position:sticky;top:0;z-index:20}
+  .signin div{flex:1 1 260px} .signin b{display:block;font-size:1.05rem;font-weight:800} .signin p{font-size:.85rem;line-height:1.5;color:var(--ink-soft);margin-top:3px}
+  .signin .btn{min-height:48px;text-decoration:none;display:inline-flex;align-items:center}
+  .signed-out header .head-links,.signed-out .jump,.signed-out section,.signed-out .desk-top{display:none}
+
+  /* jump bar: every part of the page, one tap away, with what is waiting */
+  .jump{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;position:sticky;top:0;z-index:5;background:var(--linen);padding:8px 0;margin-bottom:10px}
+  .jump a{display:flex;flex-direction:column;justify-content:center;min-height:52px;padding:7px 12px;border:1px solid var(--line);border-top:3px solid var(--river);border-radius:11px;background:var(--white);text-decoration:none;font-size:.82rem;font-weight:700;line-height:1.25}
+  .jump a:hover{border-color:var(--river)} .jump a:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+  .jump a.sage{border-top-color:var(--sage)} .jump a.sand{border-top-color:var(--sand)} .jump a.clay{border-top-color:var(--clay)}
+  .jump small{font-size:.7rem;font-weight:600;color:var(--ink-soft);margin-top:1px}
+  section[id],h2[id]{scroll-margin-top:86px}
+  [hidden]{display:none!important}
+  .desk-top{display:grid;grid-template-columns:1fr 1fr;gap:0 18px;align-items:start}
+  .desk-top>*{min-width:0} .desk-top .p-grid{grid-template-columns:1fr} .desk-top .p-col+.p-col{border-left:none;border-top:1px solid var(--line)}
+  @media(max-width:860px){.jump{position:static;grid-template-columns:repeat(3,1fr);padding:0;margin-bottom:14px}.jump a{padding:7px 9px;font-size:.78rem}.desk-top{grid-template-columns:1fr}section[id],h2[id]{scroll-margin-top:12px}}
+
+  /* medication refills: counts in view, the log and the guide open on a tap */
+  .med-head{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+  .med-head p{font-size:.8rem;line-height:1.5;color:var(--ink-soft);flex:1 1 300px}
+  .med-head .btn{display:inline-block;text-decoration:none}
+  .med-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .med-counts div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--linen);font-size:.73rem;font-weight:700;color:var(--ink-soft)}
+  .med-counts b{display:block;font-size:1.25rem;font-weight:800;color:var(--ink)}
+  .med-counts .watch{background:#f8f1e7;border-color:var(--sand)} .med-counts .review{background:#eff3ea;border-color:var(--sage)}
+  .fold{margin-top:12px;border-top:1px solid var(--line);padding-top:8px} .fold summary{cursor:pointer;font-weight:700;font-size:.84rem;padding:9px 0}
+  .fold p{margin:4px 0 11px;color:var(--ink-soft);font-size:.78rem;line-height:1.5}
+  .fold iframe{display:block;width:100%;height:1180px;border:1px solid var(--line);border-radius:10px;background:var(--linen)}
+  #medication-queue-list{display:grid;gap:8px;max-height:420px;overflow:auto}
+  @media(max-width:700px){.med-counts{grid-template-columns:1fr 1fr}}
+
   /* referral cards */
-  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:26px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
   .card{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px 16px;position:relative;overflow:hidden}
   .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--river)}
   .card.clay::before{background:var(--clay)} .card.sage::before{background:var(--sage)} .card.sand::before{background:var(--sand)}
@@ -46,7 +81,7 @@
   /* lookup */
   .lookuprow{display:flex;gap:10px}
   .np-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 12px}.np-grid label{font-weight:700;font-size:.78rem}.np-grid input{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen)}#np-add{min-height:48px}#np-note .btn{display:block;margin-top:8px;min-height:44px;text-align:left}
-  .lookuprow input{flex:1;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
+  .lookuprow input{flex:1;min-width:0;padding:13px 16px;border:1.5px solid var(--line);border-radius:10px;font:inherit;font-size:.95rem;background:var(--linen)}
   .lookuprow input:focus{outline:2px solid var(--river);outline-offset:1px;background:var(--white)}
   .btn{padding:13px 22px;border:none;border-radius:10px;background:var(--river);color:#fff;font:inherit;font-weight:700;font-size:.85rem;letter-spacing:.05em;cursor:pointer}
   .btn:hover{filter:brightness(.95)}
@@ -129,13 +164,13 @@
       <h1>Front Desk</h1>
       <div class="sub">BHW Medical Group · crewOS</div>
     </div>
-    <div style="margin-left:auto;display:flex;align-items:center;gap:12px">
-      <a class="btn" href="/bhw-requests.html" style="position:relative;text-decoration:none;display:inline-flex;align-items:center;gap:8px;background:var(--river)">
+    <div class="head-links">
+      <a class="btn" href="/bhw-requests.html">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H8l-4 3z"/></svg>
         Requests &amp; Communication Log
         <span id="reqBadge" style="display:none;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:var(--urgent);color:#fff;font-size:.66rem;font-weight:800;display:none;align-items:center;justify-content:center"></span>
       </a>
-      <a class="btn" href="/bhw-patient-monitor-list.html" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;background:var(--sage)">
+      <a class="btn" href="/bhw-patient-monitor-list.html" style="background:var(--sage)">
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M6.5 10l2.5 2 2-4 2 5 1.5-3H18"/></svg>
         Patient Monitor
       </a>
@@ -161,73 +196,26 @@
     </script>
   </header>
 
-  <!-- REFERRAL CARDS -->
-  <div class="cards" role="list" aria-label="Referral snapshot">
-    <div class="card" role="listitem"><div class="k" id="c-open">–</div><div class="l">Referrals in progress</div><div class="hint">Sent, not yet scheduled</div></div>
-    <div class="card clay" role="listitem"><div class="k" id="c-await">–</div><div class="l">Awaiting our action</div><div class="hint">Form not yet sent</div></div>
-    <div class="card sage" role="listitem"><div class="k" id="c-spec">–</div><div class="l">Specialists on file</div><div class="hint">In the directory</div></div>
-    <div class="card sand" role="listitem"><div class="k" id="c-pref">–</div><div class="l">⭐ Preferred partners</div><div class="hint">Verified go-tos</div></div>
+  <!-- SIGN-IN PROMPT: CrewHQ keeps a sign-in in the tab it was made in, so a new tab starts signed out. -->
+  <div class="signin" id="signin" role="alert" hidden>
+    <div><b id="signin-title"></b><p id="signin-text"></p></div>
+    <a class="btn" id="signin-go" target="_top">Sign in</a>
   </div>
 
+  <!-- JUMP BAR -->
+  <nav class="jump" aria-label="Parts of this page">
+    <a href="#find-patient">Find a patient<small>Phone or name</small></a>
+    <a href="#insurance-verification">Check insurance<small>Who to bill first</small></a>
+    <a class="sage" href="#inboxsection">Messages<small id="jump-messages">Loading…</small></a>
+    <a class="sand" href="#medication-dashboard">Refills<small id="jump-refills">Loading…</small></a>
+    <a class="clay" href="#referrals">Referrals<small>Find, fill in, fax</small></a>
+    <a class="sand" href="#reference-links">Links<small>Directory, SOP</small></a>
+  </nav>
 
-  <!-- MEDICATION REFILL DASHBOARD -->
-  <section id="medication-dashboard" aria-labelledby="medication-refill-dashboard-title" style="padding:14px 16px 4px">
-    <div style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)">
-      <div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap">
-        <div><h2 id="medication-refill-dashboard-title" style="margin:0;color:var(--ink);font-size:1.02rem">Medication refill log</h2><p style="margin:6px 0 0;color:var(--ink-soft);font-size:.82rem;line-height:1.55">Recent medication requests from Front Desk and myBHW Check In. Open a request to review the medication, pharmacy and status history. CharmHealth remains the prescription record.</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn" href="/medrefill.html" style="display:inline-block;text-decoration:none">New refill request</a><a class="history-link" href="/bhw-requests.html">Open Patient Requests</a></div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px;margin-top:15px" aria-label="Medication refill queue snapshot">
-        <div style="border:1px solid var(--line);border-radius:10px;padding:11px;background:#f8fbfc"><div id="med-queue-received" style="font-size:1.25rem;font-weight:800;color:var(--ink)">–</div><div style="font-size:.73rem;color:var(--ink-soft);font-weight:700">Received</div></div>
-        <div style="border:1px solid #edd595;border-radius:10px;padding:11px;background:#fff8e4"><div id="med-queue-controlled" style="font-size:1.25rem;font-weight:800;color:#734a00">–</div><div style="font-size:.73rem;color:var(--ink-soft);font-weight:700">Controlled / MOUD</div></div>
-        <div style="border:1px solid #edd595;border-radius:10px;padding:11px;background:#fff8e4"><div id="med-queue-followup" style="font-size:1.25rem;font-weight:800;color:#734a00">–</div><div style="font-size:.73rem;color:var(--ink-soft);font-weight:700">Follow-up needed</div></div>
-        <div style="border:1px solid #b8d6c1;border-radius:10px;padding:11px;background:#f0f8f2"><div id="med-queue-review" style="font-size:1.25rem;font-weight:800;color:#21684f">–</div><div style="font-size:.73rem;color:var(--ink-soft);font-weight:700">In clinical review</div></div>
-      </div>
-      <div id="medication-queue-list" style="display:grid;gap:8px;max-height:420px;overflow:auto;margin-top:14px"></div><p id="medication-queue-status" style="margin:10px 0 0;color:var(--ink-soft);font-size:.76rem" aria-live="polite">Loading medication requests from the protected FrontDesk queue…</p>
-      <details open style="margin-top:16px;border-top:1px solid var(--line);padding-top:13px"><summary style="cursor:pointer;font-weight:800;color:var(--ink)">Medication finder, routing guide, and CharmHealth workflow</summary><p style="margin:7px 0 11px;color:var(--ink-soft);font-size:.78rem;line-height:1.5">This embedded dashboard does not save patient information or prescription details. Use <b>New refill request</b> above to create the patient-linked work item.</p><iframe title="BHW medication refill reference dashboard" src="/medication-refill-dashboard.html#directory" loading="lazy" style="display:block;width:100%;height:1180px;border:1px solid var(--line);border-radius:10px;background:#f3f7f8"></iframe></details>
-    </div>
-  </section>
-
-  <!-- LIVE INBOX -->
-  <section aria-labelledby="li" id="inboxsection" style="display:none">
-    <div class="inbox-head">
-      <h2 id="li">Today's inbox <span id="livechip" style="letter-spacing:0;text-transform:none;font-size:.66rem;background:var(--sage);color:#fff;padding:2px 10px;border-radius:20px">live · refreshes every 60s</span></h2>
-      <div class="inbox-links"><a class="history-link" href="/bhw-requests.html">Open communication log</a><a class="history-link" href="/bhw-requests.html?filter=done">Review completed messages</a></div>
-    </div>
-    <div id="inboxcols" style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
-      <div><h3 class="colh">📞 Calls & voicemails</h3><div id="col-voice"></div></div>
-      <div><h3 class="colh">💬 Texts & portal</h3><div id="col-text"></div></div>
-      <div><h3 class="colh">📠 Faxes</h3><div class="fax-tools"><button class="act" id="fax-history" type="button">Review completed</button><button class="act" id="fax-older" type="button" hidden>Load older</button></div><div id="fax-mode-label" class="s"></div><div id="col-fax"></div></div>
-    </div>
-  </section>
-  <style>
-    .colh{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
-    .inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.inbox-head h2{font-size:.78rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);display:flex;align-items:center;gap:10px}.inbox-links{display:flex;gap:12px;flex-wrap:wrap}.history-link{font-size:.72rem;font-weight:800;color:var(--river);text-decoration:none}.history-link:hover{text-decoration:underline}
-    .inb{border:1px solid var(--line);border-left:3px solid var(--sand);border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;font-size:.78rem;background:var(--white)}
-    .inb.request-card{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}.inb.request-card:hover{border-color:var(--river);box-shadow:0 4px 14px rgba(25,68,78,.1);transform:translateY(-1px)}.inb.request-card:focus-visible{outline:3px solid rgba(34,111,121,.28);outline-offset:2px}
-    .inb.breach{border-left-color:var(--urgent);background:#fdf6f6}
-    .inb .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}
-    .inb .t .w{color:var(--ink-soft);font-weight:600;font-size:.68rem;white-space:nowrap}
-    .inb .s{color:var(--ink-soft);margin-top:2px}
-    .inb .done{text-decoration:line-through;opacity:.55}
-    .actrow{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
-    .act{border:1.5px solid var(--line);background:var(--linen);border-radius:8px;padding:4px 12px;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer}
-    .act:hover{border-color:var(--river)}
-    .act.primary{border-color:var(--sage);background:var(--sage);color:#fff}
-    .act[disabled]{opacity:.5;cursor:wait}
-    .act.reply{border-color:var(--river);background:var(--river);color:#fff}.act.open-request{background:var(--white)}
-    .act.reply:hover{filter:brightness(.94)}
-    .replybox{margin-top:8px;padding:8px;background:var(--linen);border-radius:8px;display:flex;flex-direction:column;gap:6px}
-    .replybox textarea{font:inherit;font-size:.76rem;padding:7px 9px;border:1.5px solid var(--line);border-radius:7px;background:var(--white)}
-    .replybox textarea{resize:vertical}
-    .replybox textarea:focus{outline:2px solid var(--river);outline-offset:1px}.quick-replies{display:flex;gap:5px;flex-wrap:wrap}.quick-reply{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:4px 8px;font:inherit;font-size:.67rem;font-weight:750;cursor:pointer}.quick-reply:hover{border-color:var(--river);color:var(--river)}.reply-confirm{display:flex;align-items:flex-start;gap:6px;font-size:.68rem;line-height:1.35;color:var(--ink-soft)}.reply-confirm input{margin-top:2px}.reply-status{min-height:1em;font-size:.68rem;color:var(--ink-soft)}.reply-unavailable{margin-top:5px;font-size:.66rem;color:var(--ink-soft)}
-    .fax-tools{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px}.fax-tools .act{background:var(--white)}#fax-mode-label{font-size:.7rem;margin-bottom:7px}
-    @media(max-width:820px){#inboxcols{grid-template-columns:1fr}}
-  </style>
-
-
+  <!-- Look up a patient and check their insurance side by side; one above the other on a phone. -->
+  <div class="desk-top">
   <!-- PATIENT LOOKUP -->
-  <section aria-labelledby="lk">
+  <section aria-labelledby="lk" id="find-patient">
     <h2 id="lk">Patient lookup</h2>
     <div class="lookuprow">
       <input id="q" type="search" inputmode="tel" placeholder="Phone number or name…" aria-label="Search patient by phone or name">
@@ -277,7 +265,7 @@
   <!-- INSURANCE: one press checks Medicare, the plans on file and any plan they name. -->
   <section aria-labelledby="insurance-verification-title" id="insurance-verification">
     <h2 id="insurance-verification-title">Check insurance</h2>
-    <p class="sub" id="ins-patient">Look up a patient above first.</p>
+    <p class="sub" id="ins-patient">Look up a patient first.</p>
     <div class="ins-row">
       <label for="ins-dos">Visit date <span>(blank means today)</span></label>
       <input id="ins-dos" type="date">
@@ -304,6 +292,7 @@
       </div>
     </details>
   </section>
+  </div>
   <style>
     .ins-row{display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;margin-top:12px}.ins-row label{grid-column:1/-1;font-weight:700;font-size:.78rem}.ins-row label span{font-weight:500;color:var(--ink-soft)}
     .ins-row input{padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen);min-width:0}.ins-row .btn{min-height:48px}
@@ -320,9 +309,76 @@
     @media(max-width:560px){.ins-row{grid-template-columns:1fr}.ins-row .btn{width:100%}}
   </style>
 
+  <!-- LIVE INBOX -->
+  <section aria-labelledby="li" id="inboxsection">
+    <div class="inbox-head">
+      <h2 id="li">Today's inbox <span id="livechip" style="letter-spacing:0;text-transform:none;font-size:.66rem;background:var(--sage);color:#fff;padding:2px 10px;border-radius:20px">live · refreshes every 60s</span></h2>
+      <div class="inbox-links"><a class="history-link" href="/bhw-requests.html">Open communication log</a><a class="history-link" href="/bhw-requests.html?filter=done">Review completed messages</a></div>
+    </div>
+    <p id="inbox-note" role="status">Loading messages…</p>
+    <div id="inboxcols" hidden>
+      <div><h3 class="colh">📞 Calls & voicemails</h3><div id="col-voice"></div></div>
+      <div><h3 class="colh">💬 Texts & portal</h3><div id="col-text"></div></div>
+      <div><h3 class="colh">📠 Faxes</h3><div class="fax-tools"><button class="act" id="fax-history" type="button">Review completed</button><button class="act" id="fax-older" type="button" hidden>Load older</button></div><div id="fax-mode-label" class="s"></div><div id="col-fax"></div></div>
+    </div>
+  </section>
+  <style>
+    .colh{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
+    .inbox-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}.inbox-head h2{font-size:.78rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-soft);display:flex;align-items:center;gap:10px}.inbox-links{display:flex;gap:12px;flex-wrap:wrap}.history-link{font-size:.72rem;font-weight:800;color:var(--river);text-decoration:none}.history-link:hover{text-decoration:underline}
+    .inb{border:1px solid var(--line);border-left:3px solid var(--sand);border-radius:0 10px 10px 0;padding:8px 10px;margin-bottom:8px;font-size:.78rem;background:var(--white)}
+    .inb.request-card{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}.inb.request-card:hover{border-color:var(--river);box-shadow:0 4px 14px rgba(25,68,78,.1);transform:translateY(-1px)}.inb.request-card:focus-visible{outline:3px solid rgba(34,111,121,.28);outline-offset:2px}
+    .inb.breach{border-left-color:var(--urgent);background:#fdf6f6}
+    .inb .t{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+    .inb .t .w{color:var(--ink-soft);font-weight:600;font-size:.68rem;white-space:nowrap}
+    .inb .s{color:var(--ink-soft);margin-top:2px}
+    .inb .done{text-decoration:line-through;opacity:.55}
+    .actrow{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+    .act{border:1.5px solid var(--line);background:var(--linen);border-radius:8px;padding:4px 12px;font:inherit;font-size:.7rem;font-weight:700;cursor:pointer}
+    .act:hover{border-color:var(--river)}
+    .act.primary{border-color:var(--sage);background:var(--sage);color:#fff}
+    .act[disabled]{opacity:.5;cursor:wait}
+    .act.reply{border-color:var(--river);background:var(--river);color:#fff}.act.open-request{background:var(--white)}
+    .act.reply:hover{filter:brightness(.94)}
+    .replybox{margin-top:8px;padding:8px;background:var(--linen);border-radius:8px;display:flex;flex-direction:column;gap:6px}
+    .replybox textarea{font:inherit;font-size:.76rem;padding:7px 9px;border:1.5px solid var(--line);border-radius:7px;background:var(--white)}
+    .replybox textarea{resize:vertical}
+    .replybox textarea:focus{outline:2px solid var(--river);outline-offset:1px}.quick-replies{display:flex;gap:5px;flex-wrap:wrap}.quick-reply{border:1px solid var(--line);background:var(--white);border-radius:999px;padding:4px 8px;font:inherit;font-size:.67rem;font-weight:750;cursor:pointer}.quick-reply:hover{border-color:var(--river);color:var(--river)}.reply-confirm{display:flex;align-items:flex-start;gap:6px;font-size:.68rem;line-height:1.35;color:var(--ink-soft)}.reply-confirm input{margin-top:2px}.reply-status{min-height:1em;font-size:.68rem;color:var(--ink-soft)}.reply-unavailable{margin-top:5px;font-size:.66rem;color:var(--ink-soft)}
+    .fax-tools{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px}.fax-tools .act{background:var(--white)}#fax-mode-label{font-size:.7rem;margin-bottom:7px}
+    #inboxcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+    @media(max-width:820px){#inboxcols{grid-template-columns:1fr}}
+    #inbox-note{font-size:.8rem;color:var(--ink-soft)}
+  </style>
+
+  <!-- MEDICATION REFILLS: counts stay in view; the log and the guide open on a tap, so
+       they don't push the rest of the page down. The guide loads when it is opened. -->
+  <section id="medication-dashboard" aria-labelledby="medication-refill-dashboard-title">
+    <h2 id="medication-refill-dashboard-title">Medication refill log</h2>
+    <div class="med-head">
+      <p>Medication requests from Front Desk and myBHW Check In. CharmHealth remains the prescription record.</p>
+      <a class="btn" href="/medrefill.html">New refill request</a><a class="history-link" href="/bhw-requests.html">Open Patient Requests</a>
+    </div>
+    <div class="med-counts" aria-label="Medication refill queue snapshot">
+      <div><b id="med-queue-received">–</b>Received</div>
+      <div class="watch"><b id="med-queue-controlled">–</b>Controlled / MOUD</div>
+      <div class="watch"><b id="med-queue-followup">–</b>Follow-up needed</div>
+      <div class="review"><b id="med-queue-review">–</b>In clinical review</div>
+    </div>
+    <p class="status" id="medication-queue-status" aria-live="polite">Loading medication requests from the protected FrontDesk queue…</p>
+    <details class="fold" id="medication-log"><summary>Show the refill requests</summary>
+      <div id="medication-queue-list"></div>
+    </details>
+    <details class="fold"><summary>Medication finder, routing guide, and CharmHealth workflow</summary><p>This embedded dashboard does not save patient information or prescription details. Use <b>New refill request</b> above to create the patient-linked work item.</p><iframe title="BHW medication refill reference dashboard" src="/medication-refill-dashboard.html#directory" loading="lazy"></iframe></details>
+  </section>
+
   <!-- REFERRAL FINDER -->
-  <section aria-labelledby="rf">
+  <section aria-labelledby="rf" id="referrals">
     <h2 id="rf">Referral finder</h2>
+    <div class="cards" role="list" aria-label="Referral snapshot">
+      <div class="card" role="listitem"><div class="k" id="c-open">–</div><div class="l">Referrals in progress</div><div class="hint">Sent, not yet scheduled</div></div>
+      <div class="card clay" role="listitem"><div class="k" id="c-await">–</div><div class="l">Awaiting our action</div><div class="hint">Form not yet sent</div></div>
+      <div class="card sage" role="listitem"><div class="k" id="c-spec">–</div><div class="l">Specialists on file</div><div class="hint">In the directory</div></div>
+      <div class="card sand" role="listitem"><div class="k" id="c-pref">–</div><div class="l">⭐ Preferred partners</div><div class="hint">Verified go-tos</div></div>
+    </div>
     <div class="findrow">
       <select id="f-spec" aria-label="Specialty"><option value="">Specialty — any</option></select>
       <select id="f-net" aria-label="Patient's insurance"><option value="">Patient's insurance — any</option></select>
@@ -407,7 +463,7 @@
   </section>
 
   <!-- QUICK LINKS -->
-  <section aria-labelledby="ql">
+  <section aria-labelledby="ql" id="reference-links">
     <h2 id="ql">Reference links</h2>
     <div class="links">
       <a href="https://app.notion.com/p/8ae69b6a2f1a42679848744f3a17acb6" target="_rel">🩺 Specialist Directory</a>
@@ -429,10 +485,29 @@ function crewSessionToken(){
   try{return sessionStorage.getItem('crewos_token')||'';}catch(e){return '';}
 }
 
+/* Signed out is not a lost connection, so it gets its own message and a way back in. */
+let SIGNED_IN=false;
+function askToSignIn(){
+  const ended=Boolean(crewSessionToken()),$=id=>document.getElementById(id);
+  $('signin-title').textContent=ended?'Your sign-in has ended.':'You’re signed out in this tab.';
+  $('signin-text').textContent=SIGNED_IN?'Sign in to keep working. You’ll come back to Front Desk, and anything typed here and not sent will clear.':'Sign in to use Front Desk. You’ll come right back here.';
+  $('signin-go').href='/crewos?next='+encodeURIComponent(location.pathname+location.search+location.hash);
+  $('signin').hidden=false;document.body.classList.toggle('signed-out',!SIGNED_IN);
+  return Object.assign(new Error('Sign in to CrewHQ again.'),{signIn:true});
+}
+function crewSessionEnded(token){
+  try{return Date.now()>JSON.parse(atob(token.split('.')[0].replace(/-/g,'+').replace(/_/g,'/'))).exp;}catch(e){return false;}
+}
+
 async function crewFetch(url,options={}){
   const token=crewSessionToken();
-  if(!token)throw new Error('Sign in to CrewOS again.');
-  return fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}});
+  if(!token)throw askToSignIn();
+  const response=await fetch(url,{...options,headers:{...(options.headers||{}),Authorization:`Bearer ${token}`}});
+  // Only the Front Desk service's own 401, or a sign-in past its time, means signed out.
+  // Another service can pass on a 401 that has nothing to do with this person.
+  if(response.status===401&&(url.startsWith(API)||crewSessionEnded(token)))throw askToSignIn();
+  if(response.ok&&url.startsWith(API)){SIGNED_IN=true;document.getElementById('signin').hidden=true;document.body.classList.remove('signed-out');}
+  return response;
 }
 
 async function faxRequest(body){
@@ -528,9 +603,9 @@ function awaitsFrontDeskAction(it){
   if(category)return category==='received';
   return !/progress|waiting|escalated|done|resolved|complete|closed/i.test(it.status||'');
 }
-let INBOX_ITEMS=[], FAX_ITEMS=[], FAX_NEXT='', FAX_NEXT_ID='', FAX_MODE='open';
+let INBOX_ITEMS=[], FAX_ITEMS=[], FAX_NEXT='', FAX_NEXT_ID='', FAX_MODE='open', FAX_WAITING=0;
 function renderInbox(items,faxItems=FAX_ITEMS){
-  $('inboxsection').style.display='block';
+  $('inboxcols').hidden=false;$('inbox-note').hidden=true;
   const cols={voice:[],text:[],fax:[]};
   const today=new Date().toISOString().slice(0,10);
   // FrontDeskOS is an intake queue. Once staff start, reply, escalate, or
@@ -561,6 +636,8 @@ function renderInbox(items,faxItems=FAX_ITEMS){
       </article>`);
     });
   });
+  if(FAX_MODE==='open')FAX_WAITING=cols.fax.length;
+  $('jump-messages').textContent=`${cols.voice.length+cols.text.length+FAX_WAITING}${FAX_NEXT&&FAX_MODE==='open'?'+':''} waiting`;
   renderMedicationDashboard(items);
   // cards from live data
   const openRef=items.filter(i=>/referral/i.test(i.type||'')&&!/done/i.test(i.status||''));
@@ -581,7 +658,7 @@ function renderMedicationDashboard(items){
   const controlled=/\b(?:controlled|epcs|suboxone|buprenorphine|zubsolv|bunavail|cassipa)\b/i;
   const followUp=/\b(?:screen(?:ing)?|questionnaire|recovery stability|substance[ -]?use|follow[- ]?up)\b/i;
   const received=requests.filter(awaitsFrontDeskAction).length;
-  $('med-queue-received').textContent=received;
+  $('med-queue-received').textContent=received;$('jump-refills').textContent=`${received} received`;
   $('med-queue-controlled').textContent=requests.filter(item=>controlled.test(medicationRequestDetails(item))).length;
   $('med-queue-followup').textContent=requests.filter(item=>followUp.test(medicationRequestDetails(item))).length;
   $('med-queue-review').textContent=requests.filter(item=>!awaitsFrontDeskAction(item)&&item.statusCategory!=='completed').length;
@@ -602,7 +679,7 @@ function renderMedicationDashboard(items){
 async function loadFaxMode(mode,before='',beforeId=''){
   const key=mode==='completed'?'faxHistory=1':'faxPage=1';
   const cursor=before?`&before=${encodeURIComponent(before)}${beforeId?`&beforeId=${encodeURIComponent(beforeId)}`:''}`:'';
-  const res=await crewFetch(withQuery(`${key}${cursor}`));
+  const res=await crewFetch(`${API}?${key}${cursor}`);
   if(!res.ok)throw new Error('Fax list unavailable');
   const d=await res.json(), incoming=d.faxItems||[];
   FAX_ITEMS=before?[...new Map([...FAX_ITEMS,...incoming].map(i=>[i.id,i])).values()]:incoming;
@@ -619,7 +696,10 @@ async function poll(){
       if(FAX_MODE==='open'){FAX_ITEMS=d.faxItems||[];FAX_NEXT=d.faxNextBefore||'';FAX_NEXT_ID=d.faxNextBeforeId||'';}
       renderInbox(INBOX_ITEMS,FAX_ITEMS);
     }
-  }catch(e){$('medication-queue-status').textContent='The medication log could not refresh. Sign in to CrewOS or retry shortly.';}
+  }catch(e){
+    if($('inboxcols').hidden){$('inbox-note').textContent='Messages could not load. This page tries again every minute.';$('jump-messages').textContent=$('jump-refills').textContent='Not loaded';}
+    $('medication-queue-status').textContent='The medication log could not refresh. Sign in to CrewOS or retry shortly.';
+  }
 }
 poll(); setInterval(poll,60000);
 $('fax-history').addEventListener('click',async()=>{try{await loadFaxMode(FAX_MODE==='completed'?'open':'completed');}catch(e){$('fax-mode-label').textContent=String(e.message||e);}});
@@ -888,7 +968,7 @@ async function lookup(){
     if(!matches.length){$('lkstatus').textContent='No match found. Check the spelling, or add them as a new patient below.';$('new-person').open=true;return;}
     if(d.patient){ renderProfile(d.patient,d.requests); return; }   // single hit → straight to the profile
     renderChooser(matches);                                          // multiple → let the desk pick
-  }catch(e){$('lkstatus').textContent='Lookup failed — check the connection or search the Master List directly.';}
+  }catch(e){$('lkstatus').textContent=e.signIn?'Not searched. Sign in first, then look them up again.':'Lookup failed — check the connection or search the Master List directly.';}
 }
 // When a name matches more than one patient (e.g. two "Amaris"), show every
 // match and let the front desk choose the right person.
@@ -908,7 +988,7 @@ async function selectPatient(id){
     const d=await res.json();
     if(!d.patient){$('lkstatus').textContent='Could not load that patient — try again.';return;}
     renderProfile(d.patient,d.requests);
-  }catch(e){$('lkstatus').textContent='Lookup failed — try again.';}
+  }catch(e){$('lkstatus').textContent=e.signIn?'Not opened. Sign in first, then look them up again.':'Lookup failed — try again.';}
 }
 // Render one patient's profile card + their logged requests.
 function renderProfile(p,requests){
@@ -963,7 +1043,7 @@ async function addNewPerson(sure=false){
       note.innerHTML=`<b>Is it one of these?</b>${d.duplicates.map(p=>`<button type="button" class="btn quiet" data-np-use="${esc(p.id)}">${esc(p.name)}${p.dob?` · DOB ${esc(fmtDate(p.dob))}`:''} · ${/^TMP-/.test(p.bhwId||'')?'new patient':esc(p.bhwId||'')}</button>`).join('')}${res.ok?'<button type="button" class="btn quiet" data-np-new>None of these, add them</button>':''}`;return;
     }
     if(!res.ok||!d.id)throw new Error(d.error||'Try again in a few minutes.');
-    await useNewPerson(d.id,'Added and chosen. Press Check insurance below. Link their BHW number later in the Patient Registry.');
+    await useNewPerson(d.id,'Added and chosen. Press Check insurance. Link their BHW number later in the Patient Registry.');
   }catch(e){note.textContent='Not added. '+String(e.message||e).slice(0,200);}
   finally{button.disabled=false;}
 }
@@ -977,6 +1057,13 @@ $('go').addEventListener('click',lookup);
 $('q').addEventListener('keydown',e=>{if(e.key==='Enter')lookup();});
 $('p-link-confirm').addEventListener('click',connectSelectedPatient);
 $('p-link-cancel').addEventListener('click',()=>{PENDING_PATIENT_LINK=null;$('p-link-panel').hidden=true;$('p-link-status').textContent='';});
+/* jump bar: Refills also opens the log, Find a patient puts the cursor in the search box */
+document.querySelector('.jump').addEventListener('click',e=>{
+  const to=e.target.closest('a')?.hash;
+  if(to==='#medication-dashboard')$('medication-log').open=true;
+  if(to==='#find-patient')setTimeout(()=>$('q').focus({preventScroll:true}));
+});
+
 /* ============ REFERRAL GENERATOR ============ */
 const REF_API = API ? API.replace('frontdesk-data','referral-pdf') : '';
 const REF_SYNC_API = '/.netlify/functions/referral-sync';
