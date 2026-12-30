@@ -157,8 +157,11 @@ const REAL_ENV = { ...LIVE_ENV, NUTRITION_INVITE_REAL_PATIENTS_ENABLED: "true", 
 const REGISTRY = "https://crew.example.test/.netlify/functions/patient-registry";
 const syntheticRealPatient = { bhwPatientId: "BHW9001", legalFirstName: "Synthetic", legalLastName: "Picked", email: "picked@example.test" };
 
-function realFetch({ patient = syntheticRealPatient, access = { portalAccessStatus: "invited", consentStatus: "current", preferredChannel: "email" }, registryStatus = 200 } = {}) {
+const CONSENT_ON_FILE = { consentStatus: "current", consentedAt: "2026-12-01T15:00:00.000Z", consentEvidenceReference: "SYNTHETIC-CONSENT-1" };
+
+function realFetch({ patient = syntheticRealPatient, access = { portalAccessStatus: "invited", preferredChannel: "email", ...CONSENT_ON_FILE }, registryStatus = 200, saveResults = [] } = {}) {
   const calls = [];
+  const saves = [];
   const fetchImpl = async (url, init) => {
     calls.push({ url, init });
     if (url === REGISTRY) {
@@ -166,10 +169,15 @@ function realFetch({ patient = syntheticRealPatient, access = { portalAccessStat
       if (registryStatus !== 200) return { ok: false, status: registryStatus, json: async () => ({}) };
       if (body.action === "list") return { ok: true, status: 200, json: async () => ({ patients: patient ? [patient] : [] }) };
       if (body.action === "portal-access") return { ok: true, status: 200, json: async () => ({ access }) };
+      if (body.action === "save-portal-access") {
+        saves.push(body);
+        const result = saveResults[saves.length - 1] || { status: 200, error: "" };
+        return { ok: result.status === 200, status: result.status, json: async () => (result.status === 200 ? { access: body.access } : { error: result.error }) };
+      }
     }
     return { ok: true, status: 200, json: async () => ({ sourceTrackingId: "track-real" }) };
   };
-  return { calls, fetchImpl };
+  return { calls, saves, fetchImpl };
 }
 
 const realBase = { action: "create", patientId: "BHW9001", hours: 72 };
@@ -225,7 +233,7 @@ test("a picked patient needs an email on file and mybhw.com access that can open
   const noConsent = realFetch({ access: { portalAccessStatus: "active", consentStatus: "revoked" } });
   assert.equal((await load({ env: REAL_ENV, fetchImpl: noConsent.fetchImpl }).run(realBase, staffHeaders)).status, 409);
 
-  const text = realFetch({ access: { portalAccessStatus: "active", consentStatus: "current", preferredChannel: "sms" } });
+  const text = realFetch({ access: { portalAccessStatus: "active", preferredChannel: "sms", ...CONSENT_ON_FILE } });
   assert.equal((await load({ env: REAL_ENV, fetchImpl: text.fetchImpl }).run(realBase, staffHeaders)).status, 409);
 
   const missing = realFetch({ patient: null });
@@ -244,4 +252,72 @@ test("BHW0000 keeps the test recipient list", async () => {
   const res = await run({ ...base, recipient: "not-on-list@example.test", send: true });
   assert.equal(res.body.sent, false);
   assert.match(res.body.reason, /test recipient list/);
+});
+
+// ---- Sending turns on mybhw.com access itself ----
+
+const notYetOn = { portalAccessStatus: "approved", preferredChannel: "email", ...CONSENT_ON_FILE };
+
+test("a send to a patient not yet invited turns their access on around the email", async () => {
+  const { calls, saves, fetchImpl } = realFetch({ access: notYetOn });
+  const { run } = load({ env: REAL_ENV, fetchImpl });
+  const preview = await run(realBase, staffHeaders);
+  assert.equal(preview.body.sent, false);
+  assert.match(preview.body.accessNote, /turns on this patient's mybhw.com access/);
+  assert.equal(saves.length, 0, "a preview saves nothing");
+
+  const sent = await run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(sent.status, 200);
+  assert.equal(sent.body.sent, true);
+  assert.equal(sent.body.accessTurnedOn, true);
+  assert.equal(saves.length, 2);
+  assert.deepEqual(saves[0].access, { portalAccessStatus: "approved", allowlisted: true, preferredChannel: "email", contactVerificationConfirmed: true });
+  assert.deepEqual(saves[1].access, { portalAccessStatus: "invited", invitationDeliveryConfirmed: true });
+  const order = calls.map((call) => (call.url === REGISTRY ? JSON.parse(call.init.body).action : "paubox"));
+  assert.deepEqual(order.slice(-3), ["save-portal-access", "paubox", "save-portal-access"], "verified before the email, invited after Paubox takes it");
+});
+
+test("an email that isn't one current contact stops the send before Paubox", async () => {
+  const { calls, fetchImpl } = realFetch({ access: { ...notYetOn, portalAccessStatus: "not-invited" }, saveResults: [{ status: 409, error: "the selected channel must resolve to exactly one current Patient Registry contact" }] });
+  const { run } = load({ env: REAL_ENV, fetchImpl });
+  const res = await run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(res.status, 409);
+  assert.equal(res.body.fix, "registry");
+  assert.match(res.body.error, /Nothing was sent\. The email on this patient's record isn't ready for sign-in/);
+  assert.equal(calls.filter((call) => call.url !== REGISTRY).length, 0);
+});
+
+test("no consent on file, or paused access, stops before anything is saved or sent", async () => {
+  for (const access of [{ portalAccessStatus: "approved", preferredChannel: "email", consentStatus: "current" }, { ...notYetOn, portalAccessStatus: "paused" }]) {
+    const { calls, saves, fetchImpl } = realFetch({ access });
+    const res = await load({ env: REAL_ENV, fetchImpl }).run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+    assert.equal(res.status, 409);
+    assert.equal(res.body.fix, "registry");
+    assert.equal(saves.length, 0);
+    assert.equal(calls.filter((call) => call.url !== REGISTRY).length, 0);
+  }
+});
+
+test("a staff role that can't approve access gets a plain answer and nothing is sent", async () => {
+  const { calls, fetchImpl } = realFetch({ access: notYetOn, saveResults: [{ status: 403, error: "forbidden" }] });
+  const res = await load({ env: REAL_ENV, fetchImpl }).run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(res.status, 403);
+  assert.match(res.body.error, /provider or manager/);
+  assert.equal(calls.filter((call) => call.url !== REGISTRY).length, 0);
+});
+
+test("if marking invited fails after the email went, the answer says the link won't open yet", async () => {
+  const { fetchImpl } = realFetch({ access: notYetOn, saveResults: [{ status: 200 }, { status: 500, error: "down" }] });
+  const res = await load({ env: REAL_ENV, fetchImpl }).run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.sent, true);
+  assert.equal(res.body.accessTurnedOn, false);
+  assert.match(res.body.accessWarning, /The email went out, but mybhw.com access couldn't be turned on/);
+});
+
+test("a patient already invited or active is sent to without touching their access", async () => {
+  const { saves, fetchImpl } = realFetch({ access: { portalAccessStatus: "active", preferredChannel: "email", ...CONSENT_ON_FILE } });
+  const res = await load({ env: REAL_ENV, fetchImpl }).run({ ...realBase, send: true, confirmRecipient: "picked@example.test" }, staffHeaders);
+  assert.equal(res.body.sent, true);
+  assert.equal(saves.length, 0);
 });

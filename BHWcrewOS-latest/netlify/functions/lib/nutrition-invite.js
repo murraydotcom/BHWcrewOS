@@ -14,13 +14,17 @@
 // A real patient that staff pick (BHW####) can be invited only when
 // NUTRITION_INVITE_REAL_PATIENTS_ENABLED is "true". The email address then comes
 // from the Patient Registry on the server, never from the page, and the patient's
-// mybhw.com access has to be approved, invited or active with current consent,
-// so the link can open after they sign in.
+// mybhw.com consent has to be on file already. Sending then turns on the
+// patient's mybhw.com access itself: before the email goes, it saves the access
+// with the registry email verified (so a wrong or shared address stops the send),
+// and once Paubox takes the email it marks the access invited, which is what
+// mybhw.com sign-in looks for.
 const crypto = require("crypto");
 
 const TEST_PATIENT_ID = "BHW0000";
 const REAL_PATIENT_PATTERN = /^BHW\d{4}$/;
-const OPENABLE_PORTAL_STATUSES = new Set(["approved", "invited", "active"]);
+const OPENABLE_PORTAL_STATUSES = new Set(["invited", "active"]);
+const LOCKED_PORTAL_STATUSES = new Set(["paused", "revoked"]);
 const DEFAULT_PAUBOX_URL = "https://api.paubox.com/v1/email/messages";
 const PORTAL_BASE = "https://mybhw.com/patient";
 const ALLOWED_HOURS = new Set([24, 72, 168]);
@@ -28,9 +32,10 @@ const OFFICE_PHONE = "443.762.5343";
 const EMAIL_PATTERN = /^[^\s@<>"',;]{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$/;
 
 class InviteError extends Error {
-  constructor(statusCode, message) {
+  constructor(statusCode, message, fix = "") {
     super(message);
     this.statusCode = statusCode;
+    this.fix = fix;
   }
 }
 
@@ -144,16 +149,35 @@ async function realPatientRecipient(patientId, lookupPatient) {
   if (!EMAIL_PATTERN.test(email)) throw new InviteError(400, "There's no usable email for this patient in the Patient Registry. Add it there first.");
   const access = found.access || {};
   const status = String(access.portalAccessStatus || "not-invited");
-  if (!OPENABLE_PORTAL_STATUSES.has(status) || access.consentStatus !== "current") {
-    throw new InviteError(409, "This patient's mybhw.com access isn't turned on yet, so the link couldn't open for them. Set it up in the Patient Registry first.");
+  if (LOCKED_PORTAL_STATUSES.has(status)) {
+    throw new InviteError(409, `This patient's mybhw.com access is ${status}, so nothing was sent. Open the record if that should change.`, "registry");
+  }
+  if (access.consentStatus !== "current" || !access.consentedAt || !String(access.consentEvidenceReference || "").trim()) {
+    throw new InviteError(409, "There's no mybhw.com consent on file for this patient yet, so nothing was sent. Add the signed consent in the record, then send again.", "registry");
   }
   if (access.preferredChannel && access.preferredChannel !== "email") {
-    throw new InviteError(409, "This patient's mybhw.com sign-in is set to text, not email. Change it in the Patient Registry to email them.");
+    throw new InviteError(409, "This patient's mybhw.com sign-in is set to text, not email. Change it in the record to email them.", "registry");
   }
-  return email;
+  return { email, needsAccess: !OPENABLE_PORTAL_STATUSES.has(status) };
 }
 
-async function createInvite({ session, input, env, store, fetchImpl, lookupPatient, now = () => new Date() }) {
+// Turns a save refusal into one plain line, with where to fix it.
+function accessSaveError(error, sent) {
+  const text = String(error?.message || "");
+  const status = Number(error?.status) || 0;
+  const lead = sent ? "The email went out, but mybhw.com access couldn't be turned on, so the link won't open yet." : "Nothing was sent.";
+  if (status === 401) return new InviteError(401, "Sign in to CrewOS again.");
+  if (status === 403) return new InviteError(403, `${lead} Your CrewHQ role can't turn on mybhw.com access. A provider or manager can send this one.`);
+  if (/exactly one current Patient Registry contact|contact verification/i.test(text)) {
+    return new InviteError(409, `${lead} The email on this patient's record isn't ready for sign-in. Open the record, tap Save once, then send again.`, "registry");
+  }
+  if (/adult/i.test(text)) return new InviteError(409, `${lead} The first mybhw.com pilot is for adult patients only.`);
+  if (/only active patients/i.test(text)) return new InviteError(409, `${lead} This patient's record isn't active. Open the record if that should change.`, "registry");
+  if (/consent/i.test(text)) return new InviteError(409, `${lead} The mybhw.com consent on file isn't complete. Open the record to finish it.`, "registry");
+  return new InviteError(502, `${lead} Try again in a minute.`);
+}
+
+async function createInvite({ session, input, env, store, fetchImpl, lookupPatient, saveAccess, now = () => new Date() }) {
   const patientId = String(input.patientId || "").trim().toUpperCase();
   const isTestPatient = patientId === TEST_PATIENT_ID;
   if (!isTestPatient) {
@@ -164,9 +188,9 @@ async function createInvite({ session, input, env, store, fetchImpl, lookupPatie
   }
   const hours = Number(input.hours);
   if (!ALLOWED_HOURS.has(hours)) throw new InviteError(400, "Choose a link length of 24 hours, 72 hours, or 7 days.");
-  const recipient = isTestPatient
-    ? String(input.recipient || "").trim()
-    : await realPatientRecipient(patientId, lookupPatient);
+  const real = isTestPatient ? null : await realPatientRecipient(patientId, lookupPatient);
+  const recipient = isTestPatient ? String(input.recipient || "").trim() : real.email;
+  const needsAccess = Boolean(real?.needsAccess);
   if (!EMAIL_PATTERN.test(recipient)) throw new InviteError(400, "The recipient email doesn't look right.");
 
   const wantsSend = input.send === true;
@@ -200,12 +224,25 @@ async function createInvite({ session, input, env, store, fetchImpl, lookupPatie
     createdBy: session.staffId || null,
     deliveredVia: dryRunReason ? "none" : "paubox",
   };
+  const accessNote = needsAccess ? "Sending also turns on this patient's mybhw.com access, so they can sign in." : "";
+  if (dryRunReason) {
+    await store.setJSON(tokenKey(token), record);
+    return { sent: false, reason: dryRunReason, recipient, portalUrl, invite: publicRecord(record), pauboxPayload: payload, accessNote };
+  }
+
+  // Before any email leaves: save the access with the registry email verified.
+  // A missing, inactive or shared contact stops the send here.
+  if (needsAccess) {
+    if (typeof saveAccess !== "function") throw new InviteError(503, "mybhw.com access can't be turned on from here, so nothing was sent.");
+    try {
+      await saveAccess(patientId, { portalAccessStatus: "approved", allowlisted: true, preferredChannel: "email", contactVerificationConfirmed: true });
+    } catch (error) {
+      throw accessSaveError(error, false);
+    }
+  }
+
   // Write the binding before any email leaves, so a sent link always resolves.
   await store.setJSON(tokenKey(token), record);
-
-  if (dryRunReason) {
-    return { sent: false, reason: dryRunReason, recipient, portalUrl, invite: publicRecord(record), pauboxPayload: payload };
-  }
 
   let trackingId;
   try {
@@ -219,7 +256,16 @@ async function createInvite({ session, input, env, store, fetchImpl, lookupPatie
   record.sentAt = new Date().toISOString();
   record.pauboxTrackingId = trackingId;
   await store.setJSON(tokenKey(token), record);
-  return { sent: true, recipient, portalUrl, invite: publicRecord(record), pauboxTrackingId: trackingId };
+  const done = { sent: true, recipient, portalUrl, invite: publicRecord(record), pauboxTrackingId: trackingId };
+  if (!needsAccess) return done;
+  // Paubox took the email, so the invitation is delivered: mark the access invited.
+  try {
+    await saveAccess(patientId, { portalAccessStatus: "invited", invitationDeliveryConfirmed: true });
+    return { ...done, accessTurnedOn: true };
+  } catch (error) {
+    const problem = accessSaveError(error, true);
+    return { ...done, accessTurnedOn: false, accessWarning: problem.message, fix: problem.fix };
+  }
 }
 
 async function revokeInvite({ input, store, session }) {
