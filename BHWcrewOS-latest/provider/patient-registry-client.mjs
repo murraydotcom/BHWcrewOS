@@ -84,6 +84,10 @@ export async function createPatientRegistryClient(fetchImpl = fetch, storage = g
     portalAccess(bhwPatientId) {
       return request("portal-access", { bhwPatientId });
     },
+    // The myBHW consent, read from the consent form on the record.
+    paperworkPortal(values) {
+      return request("paperwork-portal", values);
+    },
     savePortalAccess(bhwPatientId, access) {
       return request("save-portal-access", { bhwPatientId, access });
     },

@@ -4,6 +4,8 @@ import {
   normalizeMedicareMbi,
   sanitizeCoverageRecords,
 } from "../../shared/patient-coverage.mjs";
+import { requirePatientPortalApprover } from "../../cloud/operations-api/patient-identity.mjs";
+import { portalPlan } from "../../shared/paperwork-portal.mjs";
 import { deskChange, isClosed, recordView, sameIdentity } from "../../shared/front-desk-record.mjs";
 
 const PATIENT_FIELDS = [
@@ -76,11 +78,13 @@ function cloudToken(session) {
   return `${payload}.${signature}`;
 }
 
+const operationsRole = (session) => String(session.role || session.healthRole || session.access || "staff").trim().toLowerCase().replace(/\s+/g, "-");
+
 function operationsToken(session) {
   const secret = env("CREWOS_OPERATIONS_TOKEN_SECRET");
   if (!secret) throw Object.assign(new Error("CrewHQ patient portal access is not configured"), { status: 503 });
   const now = Math.floor(Date.now() / 1000);
-  const role = String(session.role || session.healthRole || session.access || "staff").trim().toLowerCase().replace(/\s+/g, "-");
+  const role = operationsRole(session);
   const claims = {
     sub: `crew:${session.staffId || "server"}`,
     staffId: session.staffId || "server",
@@ -311,6 +315,25 @@ async function deskRecord(body, session) {
   return { record: recordView(patient), others, practice: false };
 }
 
+// The myBHW consent, from the form on the record. `apply` saves it when the person signed in
+// is a manager or provider; for anyone else it waits. The operations service checks the
+// role again. What the patient marked is read from the registry, never from the page.
+async function paperworkPortal(body, session) {
+  const id = registryId(body.bhwPatientId), identity = { first: body.identity?.first, last: body.identity?.last, dob: body.identity?.dob };
+  const { paperwork } = await cloudRequest(`/v1/patients/${id}/paperwork`, session, { method: "POST", body: { action: "read", identity } });
+  const mark = paperwork?.consents?.portal?.marked || null, removing = String(body.removing || "").slice(0, 60);
+  if (TEMPORARY_ID.test(id)) return { portal: { state: removing ? "keep" : mark?.answer === "agreed" ? "waits-for-number" : mark ? "declined" : "none", mark } };
+  let mayConfirm = true;
+  try { requirePatientPortalApprover({ role: operationsRole(session) }); } catch { mayConfirm = false; }
+  const path = `/v1/patient-portal-access/${id}`, options = { dob: identity.dob, removing };
+  let { change, ...portal } = portalPlan((await operationsRequest(path, session)).access, mark, options), saved = false;
+  if (change && mayConfirm && body.apply === true) {
+    const { access } = await operationsRequest(path, session, { method: "PUT", body: change });
+    ({ change, ...portal } = portalPlan(access, mark, options)); saved = true;
+  }
+  return { portal: { ...portal, mark, mayConfirm, saved } };
+}
+
 async function deskSave(body, session) {
   if (body.bhwPatientId === "BHW0000") return { record: recordView({ ...PRACTICE, ...deskChange(PRACTICE, body.section, body.values) }), practice: true };
   const { patient } = await deskPatient(body, session);
@@ -351,6 +374,8 @@ export default async (request) => {
         return response(200, await deskRecord(body, session));
       case "desk-save":
         return response(200, await deskSave(body, session));
+      case "paperwork-portal":
+        return response(200, await paperworkPortal(body, session));
       case "content-assignments": {
         const id = patientId(body.bhwPatientId);
         const limit = Math.min(100, Math.max(1, Number.parseInt(body.limit, 10) || 100));

@@ -2,7 +2,7 @@
 // Used by Front Desk and the Patient Registry page. The browser talks to the registry's
 // Google Cloud service directly, so pictures never pass through this website's server.
 import { createEncounterCloudClient } from "./provider/cloud-queue.mjs";
-import { cardLine, formLine, formsProblem } from "./shared/patient-paperwork.mjs";
+import { cardLine, consentLines, formLine, formsProblem, PACKET_FROM } from "./shared/patient-paperwork.mjs";
 
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const NOT_ON = "This turns on after the Google Cloud update.";
@@ -44,27 +44,56 @@ async function readable(file) {
 /* ---- one patient's paperwork ---------------------------------------------------- */
 
 // `person`: { id, identity: { first, last, dob } }. `changed(message)` runs after a save,
-// `say(message)` shows a problem without redrawing.
-export function createPaperwork(person, { changed, say }) {
-  const at = { view: null, problem: "", practice: false, second: false, local: new Map(), busy: false };
+// `say(message)` shows a problem without redrawing. `portal(values)` asks this site's
+// function about the myBHW consent, which lives in another service than the forms.
+export function createPaperwork(person, { changed, say, portal = null }) {
+  const at = { view: null, portal: null, problem: "", practice: false, second: false, local: new Map(), busy: false };
   const take = (answer) => { at.view = answer.paperwork; at.practice = answer.practice; at.problem = ""; };
   // BHW0000: shows how it would look, in this tab only.
   const pretend = (action, sent) => {
     const entry = (more) => ({ id: `practice-${Math.random()}`, savedAt: new Date().toISOString(), savedBy: "you", ...more });
     if (action === "save-forms") for (const form of at.view.forms) if (sent.formIds.includes(form.id)) form.entry = entry({ date: sent.formDate });
+    const signed = at.view.forms.find((form) => form.asks)?.entry;
+    if (sent.answers) signed.answers = sent.answers;
     if (action === "save-card") { const card = at.view.cards.find((item) => item.id === sent.kind); card.entry = entry({ mimeType: sent.mimeType }); at.local.set(card.entry.id, sent); }
     if (/^remove/.test(action)) for (const item of [...at.view.forms, ...at.view.cards]) if (item.entry?.id === sent.id) item.entry = null;
+    const kept = at.view.forms.find((form) => form.asks)?.entry, mark = (id) => kept && kept.answers?.[id] !== "blank" ? { answer: kept.answers[id], date: kept.date } : null;
+    at.view.consents = { aiNotes: { marked: mark("aiNotes"), state: mark("aiNotes")?.answer === "agreed" ? "on" : "off", signed: kept?.date }, portal: { marked: mark("portal") } };
+    at.portal = { mark: mark("portal"), state: !mark("portal") ? "none" : mark("portal").answer === "agreed" ? "confirm" : "declined", mayConfirm: false };
   };
+  const askPortal = async (values = {}) => {
+    if (!portal || at.practice || !at.view?.consents) return;
+    try { at.portal = (await portal({ bhwPatientId: person.id, identity: person.identity, ...values })).portal; }
+    catch (error) { at.portal = { state: "", problem: error.message }; }
+  };
+  const isConsentForm = (id) => at.view.forms.some((form) => form.asks && form.entry?.id === id);
   const act = async (action, sent, words) => {
     if (at.busy) return false; at.busy = true;
     try {
-      if (at.practice) pretend(action, sent); else { const { mimeType, ...rest } = sent; take(await send(person, action, rest)); }
-      changed(at.practice ? "Practice record. This is how it would look. Nothing was stored." : words); return true;
+      let trouble = "";
+      if (at.practice) pretend(action, sent);
+      else {
+        const { mimeType, ...rest } = sent, consent = sent.answers || (action === "remove-form" && isConsentForm(sent.id));
+        // The myBHW consent goes off before the form it rests on comes off the record.
+        if (action === "remove-form" && consent && portal) {
+          const { portal: before } = await portal({ bhwPatientId: person.id, identity: person.identity, removing: sent.id, apply: true });
+          if (before.state === "turn-off") throw new Error("myBHW rests on this form. A manager or provider has to take it off.");
+        }
+        const answer = await send(person, action, rest); take(answer); trouble = answer.trouble || "";
+        if (consent) await askPortal({ apply: true });
+      }
+      const now = sent.answers ? consentLines(at.view.consents, at.portal).map((line) => `${line.title}: ${line.words}.`).join(" ") : "";
+      changed(at.practice ? "Practice record. This is how it would look. Nothing was stored." : [trouble || words, now].filter(Boolean).join(" ")); return true;
     } catch (error) { say(`Not saved. ${error.message}`); return false; } finally { at.busy = false; }
   };
   Object.assign(at, {
     async load() { try { take(await send(person, "read")); } catch (error) { at.view = null; at.problem = error.message; } },
-    saveForms: (formIds, formDate) => act("save-forms", { formIds, formDate }, `${formIds.length === 1 ? "Form" : `${formIds.length} forms`} saved to the Patient Registry.`),
+    loadPortal: () => askPortal(),
+    async confirmPortal() {
+      if (at.busy) return; at.busy = true;
+      try { await askPortal({ apply: true }); changed(at.portal.saved ? `myBHW: ${consentLines(at.view.consents, at.portal)[1].words}.` : `Not saved. ${at.portal.problem || "A manager or provider has to do this."}`); } finally { at.busy = false; }
+    },
+    saveForms: (formIds, formDate, answers) => act("save-forms", { formIds, formDate, ...(answers ? { answers } : {}) }, `${formIds.length === 1 ? "Form" : `${formIds.length} forms`} saved to the Patient Registry.`),
     async saveCard(kind, file) {
       const label = at.view.cards.find((card) => card.id === kind).label; say(`Saving ${label}…`);
       try { const blob = await readable(file); return await act("save-card", { kind, mimeType: blob.type || "application/pdf", base64: await base64Of(blob) }, `${label} saved to the Patient Registry.`); }
@@ -82,7 +111,12 @@ const other = (at) => at.view.otherIdentity ? `<p class="pw-warn">${at.view.othe
 
 export function formsEditor(at, close = "") {
   if (!at.view) return `<p class="pw-hint">${esc(at.problem || "Loading…")}</p>`;
-  const line = (form) => `<div class="pw-form${form.entry ? " on" : ""}"><label><input type="checkbox" name="form" value="${esc(form.id)}"><span><b>${esc(form.label)}</b><small>${esc(formLine(form))}</small></span></label>${form.entry ? `<button type="button" class="pw-link" data-pw-remove="form" data-id="${esc(form.entry.id)}" aria-label="Remove ${esc(form.label)}">Remove</button>` : ""}</div>`;
+  const CHOICES = [["agreed", "Agreed"], ["declined", "Declined"], ["blank", "Not marked"]];
+  const EFFECT = { aiNotes: "Agreed turns on AI transcription for their visits.", portal: "Agreed goes to a manager or provider to confirm for myBHW." };
+  const asks = (form) => `<div class="pw-asks" data-pw-asks hidden><p>What did they mark on this form?</p>${form.asks.map((ask) => `<fieldset><legend>${esc(ask.label)} <span>section ${esc(ask.section)}</span></legend><div>${CHOICES.map(([value, words]) => `<label><input type="radio" name="ask-${esc(ask.id)}" value="${value}"><span>${words}</span></label>`).join("")}</div><small>${esc(EFFECT[ask.id] || "")}</small></fieldset>`).join("")}<p class="pw-older" hidden>This date is before the current packet. If the form has no such section, choose Not marked.</p></div>`;
+  const now = (form) => { const lines = form.entry || at.view.consents?.aiNotes.state === "on" || at.portal?.state === "on" ? consentLines(at.view.consents, at.portal) : []; return lines.length ? `<ul class="pw-on">${lines.map((item) => `<li class="${item.on ? "on" : item.act ? "todo" : ""}"><b>${esc(item.title)}: ${esc(item.words)}</b>${item.more ? `<small>${esc(item.more)}</small>` : ""}${item.act && at.portal?.mayConfirm ? `<button type="button" class="pw-pick open" data-pw-confirm>${esc(item.act)}</button>` : ""}</li>`).join("")}</ul>` : ""; };
+  const line = (form) => row(form) + (form.asks ? asks(form) + now(form) : "");
+  const row = (form) => `<div class="pw-form${form.entry ? " on" : ""}"><label><input type="checkbox" name="form" value="${esc(form.id)}" ${form.asks ? "data-pw-consent" : ""}><span><b>${esc(form.label)}</b><small>${esc(formLine(form))}</small></span></label>${form.entry ? `<button type="button" class="pw-link" data-pw-remove="form" data-id="${esc(form.entry.id)}" aria-label="Remove ${esc(form.label)}">Remove</button>` : ""}</div>`;
   const packet = at.view.forms.filter((form) => form.group === "packet"), rest = at.view.forms.filter((form) => form.group !== "packet");
   return `<form class="pw" data-pw-forms>${other(at)}<div class="pw-head"><h4>New patient packet</h4><button type="button" class="pw-link" data-pw-all>Tick all</button></div><div data-pw-packet>${packet.map(line).join("")}</div>
     <details ${rest.some((form) => form.entry) ? "open" : ""}><summary>Other forms</summary>${rest.map(line).join("")}</details>
@@ -112,7 +146,8 @@ export function wirePaperwork(box, get, { say, redraw }) {
   addStyles();
   box.addEventListener("click", async (event) => {
     const at = get(), hit = (name) => event.target.closest(`[data-pw-${name}]`); if (!at?.view) return;
-    if (hit("all")) { box.querySelectorAll("[data-pw-packet] input").forEach((tick) => { tick.checked = true; }); hit("all").dispatchEvent(new Event("input", { bubbles: true })); }
+    if (hit("confirm")) { hit("confirm").disabled = true; await at.confirmPortal(); }
+    else if (hit("all")) { box.querySelectorAll("[data-pw-packet] [name=form]").forEach((tick) => { tick.checked = true; }); hit("all").dispatchEvent(new Event("input", { bubbles: true })); }
     else if (hit("second")) { at.second = true; redraw(); }
     else if (hit("remove")) { const { pwRemove: kind, id } = hit("remove").dataset; if (confirm(kind === "card" ? "Take this picture off the patient's record?" : "Take this form off the patient's record?")) await at.remove(kind, id); }
     else if (hit("open")) {
@@ -120,22 +155,29 @@ export function wirePaperwork(box, get, { say, redraw }) {
       try { const file = await at.open(id); if (get() === at) showPicture(label, file); } catch (error) { say(error.message); } finally { button.disabled = false; }
     }
   });
+  // The two questions show while the consent form is ticked.
+  const questions = (form) => {
+    const tick = form?.querySelector("[data-pw-consent]"), asks = form?.querySelector("[data-pw-asks]"); if (!tick || !asks) return;
+    asks.hidden = !tick.checked; const date = form.elements.formDate.value; asks.querySelector(".pw-older").hidden = !date || date >= PACKET_FROM;
+  };
+  box.addEventListener("input", (event) => questions(event.target.closest("[data-pw-forms]")));
   box.addEventListener("change", (event) => {
     const at = get(), input = event.target.closest("[data-pw-file]"); if (!input) return;
     const file = input.files?.[0]; input.value = ""; if (at?.view && file) void at.saveCard(input.dataset.pwFile, file);
   });
   box.addEventListener("submit", async (event) => {
     const form = event.target.closest("[data-pw-forms]"), at = get(); if (!form) return; event.preventDefault(); if (!at?.view) return;
-    const formIds = [...form.querySelectorAll("[name=form]:checked")].map((tick) => tick.value), formDate = form.elements.formDate.value, problem = formsProblem({ formIds, formDate });
+    const formIds = [...form.querySelectorAll("[name=form]:checked")].map((tick) => tick.value), formDate = form.elements.formDate.value;
+    const asks = at.view.forms.find((item) => item.asks && formIds.includes(item.id))?.asks || [], answers = Object.fromEntries(asks.map(({ id }) => [id, form.elements[`ask-${id}`].value])), problem = formsProblem({ formIds, formDate, asks, answers });
     if (problem) { say(problem); return; }
     const button = form.querySelector("[type=submit]"); button.disabled = true; button.textContent = "Saving…";
-    if (!await at.saveForms(formIds, formDate)) { button.disabled = false; button.textContent = "Save forms"; }
+    if (!await at.saveForms(formIds, formDate, asks.length ? answers : null)) { button.disabled = false; button.textContent = "Save forms"; }
   });
 }
 
 // The Patient Registry page: the same two parts, on one panel. `busy(true)` while ticks
 // wait to be saved, so the page doesn't redraw over them.
-export function showPaperwork(panel, patient, { busy = () => {} } = {}) {
+export function showPaperwork(panel, patient, { busy = () => {}, portal = null, consentsChanged = () => {} } = {}) {
   if (!panel) return Promise.resolve();
   let message = "";
   const say = (words) => { message = words; const note = panel.querySelector("[role=status]"); if (note) note.textContent = words; };
@@ -143,10 +185,10 @@ export function showPaperwork(panel, patient, { busy = () => {} } = {}) {
     busy(false);
     panel.innerHTML = `<div class="pw"><h3>Forms, ID and insurance cards</h3><p class="pw-note" role="status" aria-live="polite">${esc(message)}</p></div>${at.view ? `${formsEditor(at)}<div class="pw-gap"></div>${cardsEditor(at)}` : formsEditor(at)}`;
   };
-  const at = createPaperwork({ id: patient.bhwPatientId, identity: { first: patient.legalFirstName, last: patient.legalLastName, dob: patient.dateOfBirth } }, { say, changed: (words) => { message = words; draw(); } });
+  const at = createPaperwork({ id: patient.bhwPatientId, identity: { first: patient.legalFirstName, last: patient.legalLastName, dob: patient.dateOfBirth } }, { say, portal, changed: (words) => { message = words; draw(); consentsChanged(); } });
   wirePaperwork(panel, () => at, { say, redraw: draw });
   panel.addEventListener("input", (event) => { if (event.target.closest("[data-pw-forms]")) busy(true); });
-  draw(); return at.load().then(draw);
+  draw(); return at.load().then(draw).then(() => at.loadPortal()).then(() => { if (!panel.querySelector("[name=form]:checked")) draw(); });
 }
 
 const STYLES = `
@@ -154,6 +196,9 @@ const STYLES = `
 .pw-head{display:flex;justify-content:space-between;align-items:center;gap:12px} .pw-head h4{font-size:.85rem;margin:0}
 .pw-form{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line)} .pw-form label{display:flex;gap:11px;align-items:center;flex:1;min-width:0;min-height:48px;padding:6px 0;cursor:pointer}
 .pw-form input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--pw-blue)} .pw small{display:block;font-size:.75rem;font-weight:500;color:var(--pw-soft)} .pw-form.on small{color:#5d7050;font-weight:700} [data-theme=dark] .pw-form.on small{color:var(--sage)}
+.pw-asks{background:var(--pw-fill);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px} .pw-asks[hidden],.pw-older[hidden]{display:none} .pw-asks p{margin:0;font-weight:700} .pw-asks fieldset{border:0;padding:0;margin:12px 0 0;min-width:0} .pw-asks legend{padding:0;font-weight:700} .pw-asks legend span{font-weight:500;color:var(--pw-soft)}
+.pw-asks fieldset div{display:flex;gap:8px;flex-wrap:wrap;margin:7px 0 5px} .pw-asks label{position:relative;cursor:pointer} .pw-asks input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer} .pw-asks label span{display:flex;align-items:center;min-height:42px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--white,var(--card));font-weight:700;font-size:.78rem} .pw-asks input:checked+span{border-color:var(--pw-blue);background:var(--pw-blue);color:#22323a} .pw-asks input:focus-visible+span{outline:2px solid var(--ink);outline-offset:1px} .pw-asks .pw-older{margin-top:12px;font-weight:600}
+.pw-on{list-style:none;margin:0 0 12px;padding:0 0 0 31px;display:grid;gap:9px} .pw-on li{border-left:3px solid var(--line);padding-left:11px} .pw-on li.on{border-color:var(--sage)} .pw-on li.todo{border-color:var(--sand,var(--line))} .pw-on .pw-pick{margin-top:7px}
 .pw-link{background:none;border:0;padding:8px 2px;font:inherit;font-size:.78rem;font-weight:600;color:var(--pw-soft);text-decoration:underline;cursor:pointer}
 .pw details{border-top:1px solid var(--line)} .pw summary{font-weight:700;padding:12px 0;cursor:pointer}
 .pw-date{display:block;font-weight:700;font-size:.78rem;margin-top:12px} .pw-date input{display:block;width:100%;max-width:240px;margin-top:5px;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:.86rem;font-weight:500;background:var(--pw-fill);color:var(--ink)}

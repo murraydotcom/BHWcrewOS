@@ -629,7 +629,11 @@ function renderDetail() {
     location.href = "workflow.html";
   };
   void showInsuranceChecks($("insuranceChecksPanel"), patient);
-  void showPaperwork($("paperworkPanel"), patient, { busy: (ticked) => { paperworkTicked = ticked; } });
+  void showPaperwork($("paperworkPanel"), patient, {
+    busy: (ticked) => { paperworkTicked = ticked; }, portal: (values) => client.paperworkPortal(values),
+    // The two consent panels below read the same records the form just changed.
+    consentsChanged: () => { if (selectedId !== patient.bhwPatientId || temporary) return; void renderRecordingConsent(patient.bhwPatientId); void renderPortalAccess(patient.bhwPatientId); },
+  });
   if (temporary) {
     ["portalAccessPanel", "guardianAccessPanel", "recordingConsentPanel", "educationCommunicationPanel"].forEach((id) => { $(id).hidden = true; });
     $("linkNumber").onclick = async () => {

@@ -67,7 +67,7 @@ function draw(at, { focus = "" } = {}) {
   if (at !== state) return;
   const box = $("p-record"), { record } = at;
   if (!record) { box.innerHTML = `<div class="rec-head"><h3>Patient record</h3></div><p class="rec-note" role="status">${esc(at.message || "Loading the registry record…")}</p>`; return; }
-  const rows = [...recordRows(record), ...paperworkRows(at.paperwork.view, at.paperwork.problem)], open = rows.filter((row) => row.tone === "check").length, closed = isClosed(record);
+  const rows = [...recordRows(record), ...paperworkRows(at.paperwork.view, at.paperwork.problem, at.paperwork.portal)], open = rows.filter((row) => row.tone === "check").length, closed = isClosed(record);
   box.innerHTML = `<div class="rec-head"><h3>Patient record</h3><span>${closed ? "Closed record" : open ? `${open} to update` : "Up to date"}${record.lastVerifiedAt ? `, insurance last verified ${esc(usDay(record.lastVerifiedAt))}` : ""}</span></div>
     ${at.practice ? '<p class="rec-note">Practice record. You can try each part. Nothing is stored.</p>' : ""}
     ${at.others.length ? `<p class="rec-note warn">This person also has a record under ${esc(at.others.join(" and "))}. Tell Amaris before updating either one.</p>` : ""}
@@ -113,8 +113,8 @@ document.addEventListener("frontdesk:patient", ({ detail: patient }) => {
   if (box.hidden) { box.innerHTML = ""; return; }
   state = { id, identity: { first: patient.legalFirstName || "", last: patient.legalLastName || "", dob: patient.dob || patient.dateOfBirth || "" }, record: null, others: [], open: "", dirty: false, busy: false, message: "", found: null };
   const at = state;
-  at.paperwork = createPaperwork({ id: at.id, identity: at.identity }, { say: (words) => { if (at === state) say(words); }, changed: (words) => { if (at !== state) return; if (at.dirty && at.open !== "forms") { say(words); return; } at.dirty = false; at.message = words; draw(at); } });
-  draw(at); void load(at); void at.paperwork.load().then(() => { if (!at.dirty) draw(at); });
+  at.paperwork = createPaperwork({ id: at.id, identity: at.identity }, { portal: (values) => registry("paperwork-portal", values), say: (words) => { if (at === state) say(words); }, changed: (words) => { if (at !== state) return; if (at.dirty && at.open !== "forms") { say(words); return; } at.dirty = false; at.message = words; draw(at); } });
+  draw(at); void load(at); void at.paperwork.load().then(() => { if (!at.dirty) draw(at); return at.paperwork.loadPortal(); }).then(() => { if (!at.dirty && at.paperwork.portal) draw(at); });
 });
 document.addEventListener("frontdesk:checked", ({ detail: check }) => {
   if (!state || (check?.patientId && check.patientId !== state.id)) return;
