@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="/crew-provider-gate.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Hours &amp; Schedule | CrewHQ</title>
+<link rel="stylesheet" href="/assets/bhw-tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--page-wash),var(--bg);color:var(--ink);font:15px/1.5 var(--sans)}
+main{max-width:880px;margin:0 auto;padding:18px 16px 120px;display:grid;gap:16px}
+h1{font-size:24px;font-weight:600;margin:0;color:var(--deep)}h2{font-size:17px;font-weight:600;margin:0;color:var(--deep)}h3{font-size:15px;font-weight:600;margin:0}p{margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:10px;border:1px solid #d5cbb9;background:var(--card);padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600}button:disabled{opacity:.55;cursor:default}
+button.main{background:var(--blue-deep);border-color:var(--blue-deep);color:#fff}button.link{background:none;border:0;padding:4px 2px;color:#3b6b7e;text-decoration:underline;text-align:left}
+:focus-visible{outline:3px solid var(--clay);outline-offset:2px}
+label{display:grid;gap:4px;font-size:13px;color:#5d655f}
+.top,.row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}.row{flex-wrap:nowrap}.row>:first-child{min-width:0}
+nav.tabs{display:flex;gap:6px;overflow-x:auto}nav.tabs button{background:none;border-color:transparent;white-space:nowrap}nav.tabs button[aria-current=page]{background:#dfe9ec;border-color:#b9d0d9}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-sm);padding:16px;display:grid;gap:12px}
+.band{background:#e6eef0;border:1px solid #c9dbe1;border-radius:var(--radius-sm);padding:16px;display:grid;gap:12px}
+.note{background:#f3e7da;border:1px solid #e2cbb3;border-radius:10px;padding:10px 12px;color:#5f4028}
+.soft{color:#5d655f;font-size:13.5px}.num{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.big{font-size:32px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.tag{font-size:12.5px;font-weight:600;border-radius:99px;padding:3px 10px;background:#ebe5d9;white-space:nowrap}.tag.sent{background:#dbe8ed}.tag.approved{background:#dde6d6}
+.days>details,.list>*{border-top:1px solid var(--line)}.days>details:first-child,.list>*:first-child{border-top:0}
+summary{cursor:pointer;min-height:48px;padding:10px 0;list-style:none}summary::-webkit-details-marker{display:none}
+.days summary .row span:last-child::after{content:"  ›";color:#8b8f86}.days details[open] summary .row span:last-child::after{content:"  ⌄"}
+.edit{display:grid;gap:12px;padding:4px 0 16px}.shift{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8f3e9;border-radius:10px;padding:12px}.shift .wide{grid-column:1/-1}
+.shift label input{width:100%}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button[aria-pressed=true]{background:#dfe9ec;border-color:var(--blue-deep)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}.list>*{padding:10px 0}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+.stats>div{background:#f3eee3;border-radius:10px;padding:12px}.plan{display:grid;grid-template-columns:62px 1fr 1fr 92px;gap:8px;align-items:end}.plan label input,.plan label select{width:100%;padding:8px 6px}
+.plan .off{grid-column:2/-1;align-self:center}.plan .day{align-self:center;min-height:44px;padding:4px}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:left;padding:8px;border-top:1px solid var(--line);vertical-align:top;white-space:nowrap}th{font-weight:600}
+textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:90px;border-radius:10px;border:1px solid #d5cbb9;padding:10px;background:#fff;color:inherit}
+#say{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:10px;padding:12px 16px;max-width:min(92vw,520px);z-index:50}#say:empty{display:none}
+@media(max-width:560px){.plan{grid-template-columns:1fr 1fr 84px}.plan .day{grid-column:1/-1;text-align:left}.plan .off{grid-column:1/-1}main{padding:14px 12px 140px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><h1>Hours &amp; Schedule</h1><span class="soft" id="who"></span></div>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div id="view"><p class="soft">Loading…</p></div>
+</main>
+<div id="say" role="status" aria-live="polite"></div>
+<script type="module" src="/bhw-hours.mjs"></script>
+<script src="/staff-chat-launcher.js" defer></script>
+</body>
+</html>

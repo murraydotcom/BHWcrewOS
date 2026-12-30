@@ -1,0 +1,45 @@
+name: Crew hours and schedule
+
+on:
+  pull_request:
+    paths:
+      - "BHWcrewOS-latest/bhw-hours.*"
+      - "BHWcrewOS-latest/netlify/functions/crew-hours.mjs"
+      - "BHWcrewOS-latest/netlify/functions/lib/crew-hours*.js"
+      - "BHWcrewOS-latest/netlify/functions/lib/staff-access.js"
+      - "BHWcrewOS-latest/netlify/database/migrations/*crew_hours*.sql"
+      - "BHWcrewOS-latest/test/crew-hours.test.mjs"
+      - ".github/workflows/crew-hours-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  crew-hours:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: crew_hours
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: BHWcrewOS-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-package-lock --no-audit --no-fund
+      - name: Check the page module
+        run: node --check bhw-hours.mjs
+      - name: Rules, privacy and approvals in memory
+        run: node --test test/crew-hours.test.mjs
+      - name: The same checks through the real SQL
+        env:
+          CREW_HOURS_TEST_DB: postgres://postgres@127.0.0.1:5432/crew_hours
+        run: node --test test/crew-hours.test.mjs
