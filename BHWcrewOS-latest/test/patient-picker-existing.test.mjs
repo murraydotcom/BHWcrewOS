@@ -183,3 +183,11 @@ test("new registrations receive a temporary Cloud ID and preserve a suffix", asy
   assert.equal(cloudCalls[0].options.body.nameSuffix.toLowerCase(), "jr");
   assert.equal(notionWrites.length, 0);
 });
+
+test("a new patient's second insurance is saved second, and Medicaid never first", async () => {
+  const send = async (values) => { const action = loadAction({ patients: [] }), r = await action.handler({ httpMethod: "POST", body: JSON.stringify({ action: "patient-create", name: "Synthetic Person", dob: "1991-04-05", ...values }) }); return { code: r.statusCode, error: JSON.parse(r.body).error, saved: action.cloudCalls[0]?.options.body }; };
+  const both = await send({ insurance: "Aetna", memberId: "A1", insurance2: "Maryland Medicaid", memberId2: "M2" });
+  assert.equal(both.code, 200); assert.deepEqual(JSON.parse(JSON.stringify(both.saved.coverageRecords)), [{ coverageOrder: "primary", payerName: "Aetna", memberId: "A1" }, { coverageOrder: "secondary", payerName: "Maryland Medicaid", memberId: "M2" }]);
+  assert.ok(!("coverageRecords" in (await send({ insurance: "Aetna", memberId: "A1" })).saved));
+  for (const [values, words] of [[{ insurance: "Priority Partners", insurance2: "Aetna" }, /Medicaid pays last/], [{ insurance2: "Aetna" }, /first insurance/], [{ insurance: "Aetna", memberId2: "M2" }, /name of the second/]]) { const r = await send(values); assert.equal(r.code, 400); assert.match(r.error, words); assert.equal(r.saved, undefined); }
+});

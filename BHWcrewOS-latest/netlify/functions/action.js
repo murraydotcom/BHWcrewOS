@@ -441,6 +441,18 @@ exports.handler = async (event) => {
         const name = parsedName.name;
         if (!name) return json(400, { error: "Patient name is required" });
         if (!b.dob) return json(400, { error: "Date of birth is required" });
+        // A second plan is saved in order. Medicaid pays after any other plan.
+        const plan = (order, payer, memberId) => ({ coverageOrder: order, payerName: String(payer || "").trim(), memberId: String(memberId || "").trim() });
+        let coverageRecords = null;
+        if (String(b.insurance2 || "").trim() || String(b.memberId2 || "").trim()) {
+          const plans = [plan("primary", b.insurance, b.memberId), plan("secondary", b.insurance2, b.memberId2)];
+          if (!plans[0].payerName) return json(400, { error: "Enter the first insurance before the second one." });
+          if (!plans[1].payerName) return json(400, { error: "Enter the name of the second insurance." });
+          const { payerDirectoryEntry } = await import("../../shared/patient-coverage.mjs");
+          const [first, second] = plans.map((p) => payerDirectoryEntry(p.payerName)?.insuranceType === "medicaid-mco" || /medicaid|medical assistance/i.test(p.payerName));
+          if (first && !second) return json(400, { error: "Medicaid pays last. Put the other insurance first." });
+          coverageRecords = plans;
+        }
         const norm = (s) => (s || "").toLowerCase().replace(/[^a-z]/g, "");
         const lastTok = (s) => { const t = (s || "").trim().toLowerCase().split(/\s+/); return t[t.length - 1] || ""; };
         const dist = (x, y) => { // small edit-distance for near-miss names
@@ -489,6 +501,7 @@ exports.handler = async (event) => {
             primaryPayer: b.insurance || "",
             insurancePlanName: b.insurance || "",
             memberId: b.memberId || "",
+            ...(coverageRecords ? { coverageRecords } : {}),
             medicareMbi: mbi,
             mrn: b.chart || "",
             programEnrollment: Array.isArray(b.programs) ? b.programs : [],

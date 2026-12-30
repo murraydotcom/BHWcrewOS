@@ -206,6 +206,10 @@ export async function createEncounterCloudClient(fetchImpl = fetch) {
         body: JSON.stringify(consent),
       });
     },
+    // Signed forms and card pictures. The name and birth date go in the body, not the address.
+    async patientPaperwork(patientId, body) {
+      return request(`/v1/patients/${encodeURIComponent(patientId)}/paperwork`, { method: "POST", body: JSON.stringify(body) });
+    },
     async remove(id) {
       return request(`/v1/encounters/${encodeURIComponent(id)}`, { method: "DELETE" });
     },

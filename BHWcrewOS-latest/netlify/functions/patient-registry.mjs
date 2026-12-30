@@ -4,7 +4,7 @@ import {
   normalizeMedicareMbi,
   sanitizeCoverageRecords,
 } from "../../shared/patient-coverage.mjs";
-import { consentProblem, deskChange, isClosed, isMinor, isTemporary, recordView, sameIdentity } from "../../shared/front-desk-record.mjs";
+import { deskChange, isClosed, recordView, sameIdentity } from "../../shared/front-desk-record.mjs";
 
 const PATIENT_FIELDS = [
   "bhwPatientId", "legalFirstName", "legalLastName", "nameSuffix", "preferredName", "dateOfBirth",
@@ -288,9 +288,6 @@ const PRACTICE = Object.freeze({
   bhwPatientId: "BHW0000", legalFirstName: "Synthetic", legalLastName: "QA", dateOfBirth: "1980-01-01", patientStatus: "active", updatedAt: "practice", lastVerifiedAt: "",
   phone: "410-555-0100", email: "", coverageRecords: [{ coverageOrder: "primary", payerName: "Practice Health Plan", insuranceType: "commercial", memberId: "PRACTICE1", coverageStatus: "needs-review" }],
 });
-// Who the operations service lets record myBHW consent. It checks this again itself.
-const PORTAL_CONSENT_ROLES = new Set(["admin", "executive", "operations-manager", "provider", "physician", "pmhnp", "crnp", "care-manager"]);
-const operationsRole = (session) => String(session.role || session.healthRole || session.access || "staff").trim().toLowerCase().replace(/\s+/g, "-");
 const DESK_STOPS = {
   gone: "This patient isn't in the Patient Registry now. Look them up again.",
   other: "This number now belongs to a record with a different name or birth date. Nothing was saved. Look the patient up again.",
@@ -308,23 +305,10 @@ async function deskPatient(body, session) {
   return { patient, others };
 }
 
-const recordingView = ({ consent, eligible } = {}) => ({ current: eligible === true, status: consent?.status || "", signedAt: consent?.signedAt || "", sourceType: consent?.sourceType || "", formVersion: consent?.formVersion || "", evidenceReference: consent?.evidenceReference || "", verifiedAt: consent?.verifiedAt || "" });
-const portalView = ({ access } = {}) => ({ current: access?.consentStatus === "current" && Boolean(access.consentedAt && access.consentEvidenceReference), status: access?.consentStatus || "", signedAt: access?.consentedAt || "", evidenceReference: access?.consentEvidenceReference || "" });
-
 async function deskRecord(body, session) {
-  const canPortalConsent = PORTAL_CONSENT_ROLES.has(operationsRole(session));
-  if (body.bhwPatientId === "BHW0000") return { record: recordView(PRACTICE), consents: { recording: recordingView(), portal: portalView() }, others: [], canPortalConsent, practice: true };
+  if (body.bhwPatientId === "BHW0000") return { record: recordView(PRACTICE), others: [], practice: true };
   const { patient, others } = await deskPatient(body, session);
-  let consents = {};
-  if (!isTemporary(patient.bhwPatientId)) {
-    const load = async (read, view) => { try { return view(await read()); } catch { return { failed: true }; } };
-    const [recording, portal] = await Promise.all([
-      load(() => cloudRequest(`/v1/patients/${patient.bhwPatientId}/recording-consent`, session), recordingView),
-      load(() => operationsRequest(`/v1/patient-portal-access/${patient.bhwPatientId}`, session), portalView),
-    ]);
-    consents = { recording, portal };
-  }
-  return { record: recordView(patient), consents, others, canPortalConsent, practice: false };
+  return { record: recordView(patient), others, practice: false };
 }
 
 async function deskSave(body, session) {
@@ -341,25 +325,6 @@ async function deskSave(body, session) {
     throw Object.assign(new Error("The registry didn't keep part of this change. Open the record again and check it."), { status: 502 });
   }
   return { record: recordView(current), practice: false };
-}
-
-async function deskConsent(body, session) {
-  const input = body.consent && typeof body.consent === "object" ? body.consent : {}, withdraw = input.status === "revoked";
-  if (!["recording", "portal"].includes(body.kind) || (withdraw && body.kind !== "recording")) throw Object.assign(new Error("Choose which consent to record."), { status: 400 });
-  const problem = withdraw ? "" : consentProblem(input);
-  if (problem) throw Object.assign(new Error(problem), { status: 400 });
-  const signed = { evidenceReference: String(input.evidenceReference || "").trim().slice(0, 500), signedAt: withdraw ? "" : new Date(input.signedAt).toISOString() };
-  if (body.bhwPatientId === "BHW0000") return { consent: withdraw ? { current: false, status: "revoked" } : { ...signed, current: true, status: "current", sourceType: input.sourceType }, practice: true };
-  const { patient } = await deskPatient(body, session), id = patientId(patient.bhwPatientId);
-  if (isClosed(patient)) throw Object.assign(new Error("This record is closed. Review its status in the Patient Registry first."), { status: 409 });
-  if (body.kind === "recording") {
-    const consent = withdraw ? { status: "revoked" } : { ...signed, sourceType: input.sourceType, formVersion: String(input.formVersion || "").trim() || "recording-ai-consent-v1", status: "current", verificationAttestation: true };
-    return { consent: recordingView(await cloudRequest(`/v1/patients/${id}/recording-consent`, session, { method: "PUT", body: consent })), practice: false };
-  }
-  if (isMinor(patient.dateOfBirth)) throw Object.assign(new Error("For a patient under 18, set up parent access in the Patient Registry."), { status: 409 });
-  // Only the consent changes. Sign-in status, contact and the reason for a pause stay as they are.
-  const { access } = await operationsRequest(`/v1/patient-portal-access/${id}`, session);
-  return { consent: portalView(await operationsRequest(`/v1/patient-portal-access/${id}`, session, { method: "PUT", body: { consentStatus: "current", consentedAt: signed.signedAt, consentEvidenceReference: signed.evidenceReference, ...(access?.disableReason ? { disableReason: access.disableReason } : {}) } })), practice: false };
 }
 
 function pick(source, fields) {
@@ -386,8 +351,6 @@ export default async (request) => {
         return response(200, await deskRecord(body, session));
       case "desk-save":
         return response(200, await deskSave(body, session));
-      case "desk-consent":
-        return response(200, await deskConsent(body, session));
       case "content-assignments": {
         const id = patientId(body.bhwPatientId);
         const limit = Math.min(100, Math.max(1, Number.parseInt(body.limit, 10) || 100));

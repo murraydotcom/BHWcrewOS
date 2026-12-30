@@ -129,48 +129,24 @@ export function deskChange(patient, section, values, now = new Date()) {
   return change;
 }
 
-/* ---- consents ------------------------------------------------------------------ */
-
-// A consent on file points to a signed form that someone can open. The registry takes
-// any words here, so words that point nowhere are stopped before they reach it.
-const POINTS_NOWHERE = /^(yes|y|ok|okay|on ?file|in ?(the )?chart|chart|charm|see chart|verbal|verbally|told me|said yes|signed|paper|form|consent|done|none|na|n\/a|unknown|tbd|pending|x+|[\W_]+)$/i;
-export function consentProblem({ signedAt, evidenceReference, verificationAttestation } = {}, now = new Date()) {
-  const signed = new Date(signedAt || ""), where = text(evidenceReference, 500);
-  if (!signedAt || !Number.isFinite(signed.getTime())) return "Enter the date and time on the signed form.";
-  if (signed > now) return "The signed date is in the future. Check the form.";
-  if (where.length < 4 || POINTS_NOWHERE.test(where)) return "Enter where the signed form is kept, like its document number in the chart.";
-  return verificationAttestation === true ? "" : "Open the signed form first, then tick the box.";
-}
-
 /* ---- what the page shows for each part ------------------------------------------ */
 
-const usDay = (value) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : ""; };
-const localDay = (value) => { const date = new Date(value || ""); return Number.isFinite(date.getTime()) ? date.toLocaleDateString("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }) : ""; };
-const planText = (plan) => [plan.payerName || plan.planName, plan.memberId ? `ID ${plan.memberId}` : "no member ID"].filter(Boolean).join(", ");
-export const isMinor = (dob, now = new Date()) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dob || ""); return Boolean(m) && new Date(Date.UTC(Number(m[1]) + 18, m[2] - 1, m[3])) > now; };
+// A saved time is shown as the day it was in Baltimore, not the day in UTC.
+const usDay = (value) => { if (/T\d/.test(value || "")) { const at = new Date(value); return Number.isFinite(at.getTime()) ? at.toLocaleDateString("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }) : ""; } const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || ""); return m ? `${m[2]}/${m[3]}/${m[1]}` : ""; };
+// Original Medicare has no member ID of its own: the Medicare number has its own line.
+const planText = (plan, mbi) => [plan.payerName || plan.planName, plan.memberId ? `ID ${plan.memberId}` : mbi && plan.insuranceType === "original-medicare" ? "" : "no member ID"].filter(Boolean).join(", ");
 
 /* tone: "good" on file, "check" needs someone, "quiet" nothing to do here */
-export function recordRows(record, consents = {}, now = new Date()) {
+export function recordRows(record) {
   const plans = COVERAGE_ORDERS.map((order) => ({ order, ...record.plans[order] })).filter((plan) => plan.onFile), unverified = plans.filter((plan) => plan.status !== "verified");
   const insurance = !plans.length ? { lines: ["No insurance on file"], badge: "Missing", tone: "check" }
-    : { lines: plans.map((plan) => `${plan.order === "primary" ? "" : plan.order === "secondary" ? "Second: " : "Third: "}${planText(plan)}`),
+    : { lines: plans.map((plan) => `${plan.order === "primary" ? "" : plan.order === "secondary" ? "Second: " : "Third: "}${planText(plan, record.medicareMbi)}`),
       ...(record.flags.length || unverified.length ? { badge: unverified.length ? "Not verified" : "Details missing", tone: "check" } : { badge: "Verified", tone: "good" }) };
+  // Shown in full, as staff read it against the card.
+  if (record.medicareMbi) insurance.lines.push(`Medicare number: ${record.medicareMbi}`);
   const missing = [!record.phone && "phone", !record.address && "address"].filter(Boolean);
   const contact = { lines: [[record.phone || "No phone", record.email || "No email"].join(", "), record.address || "No address"], ...(missing.length ? { badge: missing.length > 1 ? "Phone, address missing" : `${missing[0] === "phone" ? "Phone" : "Address"} missing`, tone: "check" } : { badge: "On file", tone: "good" }) };
-  let consent;
-  if (isTemporary(record.bhwPatientId)) consent = { lines: ["Can be added once they have a BHW number"], badge: "Later", tone: "quiet" };
-  else {
-    const state = { recording: consentState(consents.recording), portal: isMinor(record.dateOfBirth, now) ? { word: "parent access is set in the Patient Registry", tone: "quiet" } : consentState(consents.portal) };
-    const open = Object.values(state).filter((item) => item.tone === "check").length, failed = Object.values(state).some((item) => item.failed);
-    consent = { lines: [`Visit recording: ${state.recording.word}`, `myBHW: ${state.portal.word}`], ...(failed ? { badge: "Didn't load", tone: "quiet" } : open ? { badge: `${open} not on file`, tone: "check" } : { badge: "On file", tone: "good" }) };
-  }
-  return [{ id: "insurance", title: "Insurance", ...insurance }, { id: "contact", title: "Contact", ...contact }, { id: "consents", title: "Consents", ...consent }];
-}
-
-export function consentState(consent) {
-  if (!consent || consent.failed) return { word: "didn't load", tone: "quiet", failed: true };
-  if (consent.current) return { word: `signed ${localDay(consent.signedAt)}`, tone: "good" };
-  return consent.status === "revoked" ? { word: "withdrawn", tone: "check" } : { word: "not on file", tone: "check" };
+  return [{ id: "insurance", title: "Insurance", ...insurance }, { id: "contact", title: "Contact", ...contact }];
 }
 
 /* What the insurer sent that the record lacks, or has differently. */

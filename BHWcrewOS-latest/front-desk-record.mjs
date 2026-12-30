@@ -1,8 +1,10 @@
-// Front Desk: the chosen patient's registry record. Three rows (insurance, contact,
-// consents) say what is on file and what still needs someone; a tap opens one to update.
+// Front Desk: the chosen patient's registry record. Four rows (insurance, contact, forms,
+// ID and cards) say what is on file and what still needs someone; a tap opens one to update.
 // Rules live in shared/front-desk-record.mjs; saving goes through the Patient Registry.
 import { PAYER_DIRECTORY, INSURANCE_TYPES, INSURANCE_TYPE_LABELS, payerDirectoryEntry } from "./shared/patient-coverage.mjs";
-import { ADDRESS_FIELDS, PLAN_FIELDS, consentProblem, insurerSuggestions, isClosed, isMinor, isTemporary, recordRows, usDay } from "./shared/front-desk-record.mjs";
+import { ADDRESS_FIELDS, PLAN_FIELDS, insurerSuggestions, isClosed, recordRows, usDay } from "./shared/front-desk-record.mjs";
+import { paperworkRows } from "./shared/patient-paperwork.mjs";
+import { cardsEditor, createPaperwork, formsEditor, wirePaperwork } from "./patient-paperwork.mjs";
 
 const API = "/.netlify/functions/patient-registry";
 const $ = (id) => document.getElementById(id);
@@ -10,7 +12,6 @@ const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&
 const PERSON_ID = /^(?:BHW\d{4}|TMP-\d{8}-\d{4})$/;
 const ORDER_TITLE = { primary: "Pays first", secondary: "Pays second", other: "Pays third" };
 const PLAN_LABEL = { payerName: "Insurance name", insuranceType: "Kind of plan", planName: "Plan name", memberId: "Member ID", groupNumber: "Group number" };
-const FORM_LABEL = { "new-patient-packet": "New patient packet", "previsit-form": "Previsit form" };
 
 let state = null; // the patient on screen; a late answer for an earlier one is dropped
 
@@ -27,7 +28,8 @@ const registryLink = (at) => `/provider/patient-registry.html?patient=${encodeUR
 
 const input = (name, label, value = "", extra = "") => `<label>${esc(label)}<input name="${name}" value="${esc(value)}" autocomplete="off" ${extra}></label>`;
 const select = (name, label, value, options) => `<label>${esc(label)}<select name="${name}">${options.map(([id, words]) => `<option value="${esc(id)}"${id === value ? " selected" : ""}>${esc(words)}</option>`).join("")}</select></label>`;
-const actions = (at, label) => `<div class="rec-actions"><button class="btn" type="submit">${esc(label)}</button><button class="btn quiet" type="button" data-rec-close>Close</button></div>`;
+const CLOSE = '<button class="btn quiet" type="button" data-rec-close>Close</button>';
+const actions = (at, label) => `<div class="rec-actions"><button class="btn" type="submit">${esc(label)}</button>${CLOSE}</div>`;
 
 function planFields(order, plan) {
   return `<fieldset data-plan="${order}"><legend>${ORDER_TITLE[order]}</legend><div class="rec-grid">
@@ -55,32 +57,17 @@ function contactForm(at) {
     <div class="rec-two">${input("state", "State", record.state, 'maxlength="2"')}${input("postalCode", "ZIP", record.postalCode, 'inputmode="numeric" maxlength="10"')}</div></div>
     <p class="rec-hint">Texts and myBHW sign-in keep using the contact they were set up with.</p>${actions(at, "Save contact")}`;
 }
-function consentForm(at, kind, title, about) {
-  const now = at.consents[kind] || {};
-  if (kind === "portal" && isMinor(at.record.dateOfBirth)) return `<div class="rec-consent"><h4>${title}</h4><p>For a patient under 18, <a href="${registryLink(at)}">set up parent access in the Patient Registry</a>.</p></div>`;
-  if (now.failed) return `<div class="rec-consent"><h4>${title}</h4><p>This didn't load. Close this part and look the patient up again.</p></div>`;
-  if (now.current && at.replacing !== kind) {
-    return `<div class="rec-consent"><h4>${title}</h4><p>Signed ${esc(new Date(now.signedAt).toLocaleDateString())}${now.sourceType ? `, ${esc(FORM_LABEL[now.sourceType] || now.sourceType)}` : ""}. Kept at: ${esc(now.evidenceReference)}</p>
-      <button class="ins-link" type="button" data-rec-replace="${kind}">Record a newer form</button>${kind === "recording" ? '<button class="ins-link" type="button" data-rec-withdraw>Patient withdrew this consent</button>' : ""}</div>`;
-  }
-  if (kind === "portal" && !at.canPortalConsent) return `<div class="rec-consent"><h4>${title}</h4><p>Not on file. A manager, care manager or provider records this one.</p></div>`;
-  return `<form class="rec-consent" data-rec-form="consent" data-kind="${kind}"><h4>${title}</h4><p class="rec-hint">${about}</p><div class="rec-grid">
-    ${kind === "recording" ? select("sourceType", "Signed form", "new-patient-packet", Object.entries(FORM_LABEL)) : ""}${input("signedAt", "Date and time on the form", "", 'type="datetime-local"')}
-    ${input("evidenceReference", "Where the signed form is kept", "", 'placeholder="Chart document number" maxlength="500"')}</div>
-    <label class="rec-tick"><input type="checkbox" name="reviewed"><span>${kind === "recording" ? "I opened the signed form, and it covers visit recording and AI transcription" : "I opened the signed form, and it covers myBHW access"}</span></label>${actions(at, "Save consent")}</form>`;
-}
 function editor(at) {
   if (at.open === "insurance") return `<form data-rec-form="insurance">${insuranceForm(at)}</form>`;
   if (at.open === "contact") return `<form data-rec-form="contact">${contactForm(at)}</form>`;
-  if (isTemporary(at.id)) return `<p>Consents are kept under the BHW number. <a href="${registryLink(at)}">Link their number in the Patient Registry</a> once they have one.</p>`;
-  return consentForm(at, "recording", "Visit recording and AI transcription", "From the signed previsit form or new patient packet.") + consentForm(at, "portal", "myBHW access", "From the signed myBHW consent. This doesn't send an invitation.");
+  return at.open === "forms" ? formsEditor(at.paperwork, CLOSE) : cardsEditor(at.paperwork, CLOSE);
 }
 
 function draw(at, { focus = "" } = {}) {
   if (at !== state) return;
   const box = $("p-record"), { record } = at;
   if (!record) { box.innerHTML = `<div class="rec-head"><h3>Patient record</h3></div><p class="rec-note" role="status">${esc(at.message || "Loading the registry record…")}</p>`; return; }
-  const rows = recordRows(record, at.consents), open = rows.filter((row) => row.tone === "check").length, closed = isClosed(record);
+  const rows = [...recordRows(record), ...paperworkRows(at.paperwork.view, at.paperwork.problem)], open = rows.filter((row) => row.tone === "check").length, closed = isClosed(record);
   box.innerHTML = `<div class="rec-head"><h3>Patient record</h3><span>${closed ? "Closed record" : open ? `${open} to update` : "Up to date"}${record.lastVerifiedAt ? `, insurance last verified ${esc(usDay(record.lastVerifiedAt))}` : ""}</span></div>
     ${at.practice ? '<p class="rec-note">Practice record. You can try each part. Nothing is stored.</p>' : ""}
     ${at.others.length ? `<p class="rec-note warn">This person also has a record under ${esc(at.others.join(" and "))}. Tell Amaris before updating either one.</p>` : ""}
@@ -124,8 +111,10 @@ document.addEventListener("frontdesk:patient", ({ detail: patient }) => {
   state = null; $("profile").classList.remove("has-record"); $("ins-found").innerHTML = "";
   box.hidden = !PERSON_ID.test(id);
   if (box.hidden) { box.innerHTML = ""; return; }
-  state = { id, identity: { first: patient.legalFirstName || "", last: patient.legalLastName || "", dob: patient.dob || patient.dateOfBirth || "" }, record: null, consents: {}, others: [], open: "", dirty: false, busy: false, message: "", found: null };
-  draw(state); void load(state);
+  state = { id, identity: { first: patient.legalFirstName || "", last: patient.legalLastName || "", dob: patient.dob || patient.dateOfBirth || "" }, record: null, others: [], open: "", dirty: false, busy: false, message: "", found: null };
+  const at = state;
+  at.paperwork = createPaperwork({ id: at.id, identity: at.identity }, { say: (words) => { if (at === state) say(words); }, changed: (words) => { if (at !== state) return; if (at.dirty && at.open !== "forms") { say(words); return; } at.dirty = false; at.message = words; draw(at); } });
+  draw(at); void load(at); void at.paperwork.load().then(() => { if (!at.dirty) draw(at); });
 });
 document.addEventListener("frontdesk:checked", ({ detail: check }) => {
   if (!state || (check?.patientId && check.patientId !== state.id)) return;
@@ -147,7 +136,7 @@ async function submit(at, form, work) {
   if (at.busy) return;
   const button = form.querySelector("[type=submit]"), label = button.textContent;
   at.busy = true; button.disabled = true; button.textContent = "Saving…"; say("");
-  try { at.message = await work(); at.dirty = false; at.open = ""; at.replacing = ""; if (at === state) { draw(at); refreshPage(at); found(at); $("rec-message")?.scrollIntoView?.({ block: "nearest" }); } }
+  try { at.message = await work(); at.dirty = false; at.open = ""; if (at === state) { draw(at); refreshPage(at); found(at); $("rec-message")?.scrollIntoView?.({ block: "nearest" }); } }
   catch (error) { if (at === state) { say(`Not saved. ${error.message}`); button.disabled = false; button.textContent = label; } }
   finally { at.busy = false; }
 }
@@ -159,45 +148,33 @@ async function save(at, section, sent, words) {
 
 function openPart(at, id) {
   if (at.dirty && !confirm("Close this part without saving what you typed?")) return;
-  at.dirty = false; at.replacing = ""; at.message = "";
+  at.dirty = false; at.message = "";
   at.open = at.open === id ? "" : id; draw(at, { focus: `[data-rec-open="${id}"]` });
 }
 
-$("p-record").addEventListener("click", async (event) => {
+$("p-record").addEventListener("click", (event) => {
   const at = state, hit = (name) => event.target.closest(`[data-rec-${name}]`); if (!at?.record) return;
   if (hit("open")) openPart(at, hit("open").dataset.recOpen);
   else if (hit("close")) openPart(at, at.open);
-  else if (hit("replace")) { at.replacing = hit("replace").dataset.recReplace; draw(at); }
   else if (hit("plan")) {
     const add = hit("plan"), order = add.dataset.recPlan, orders = Object.keys(ORDER_TITLE);
     add.insertAdjacentHTML("beforebegin", planFields(order, { insuranceType: "" }));
     const next = orders[orders.indexOf(order) + 1]; if (next) add.dataset.recPlan = next; else add.remove();
     at.dirty = true;
-  } else if (hit("withdraw")) {
-    if (at.busy || !confirm("Record that the patient withdrew this consent? Visit recording stops for this patient right away.")) return;
-    at.busy = true;
-    try { at.consents.recording = (await registry("desk-consent", { ...target(at), kind: "recording", consent: { status: "revoked" } })).consent; at.message = stored(at, "Consent marked withdrawn. Visit recording is off for this patient."); draw(at); }
-    catch (error) { say(`Not saved. ${error.message}`); } finally { at.busy = false; }
   }
 });
 $("p-record").addEventListener("input", (event) => {
-  if (!state) return; state.dirty = true;
+  if (!state || event.target.type === "file") return; state.dirty = true;
   const name = /^(\w+)-payerName$/.exec(event.target.name || ""), entry = name && payerDirectoryEntry(event.target.value);
   if (entry?.insuranceType) event.target.form.elements[`${name[1]}-insuranceType`].value = entry.insuranceType;
 });
 $("p-record").addEventListener("submit", (event) => {
+  const at = state, form = event.target, section = form.dataset.recForm; if (!section) return;
   event.preventDefault();
-  const at = state, form = event.target, section = form.dataset.recForm;
-  if (section !== "consent") {
-    const sent = values(form, section);
-    void submit(at, form, () => save(at, section, sent, section === "contact" ? "Contact saved to the Patient Registry." : sent.confirmed ? "Insurance saved and marked verified." : "Insurance saved. Press Check insurance to verify it with the insurer."));
-    return;
-  }
-  const kind = form.dataset.kind, read = (name) => form.elements[name]?.value.trim() || "";
-  const consent = { signedAt: read("signedAt") ? new Date(read("signedAt")).toISOString() : "", evidenceReference: read("evidenceReference"), sourceType: read("sourceType"), verificationAttestation: form.elements.reviewed.checked };
-  const problem = consentProblem(consent); if (problem) { say(problem); return; }
-  void submit(at, form, async () => { at.consents[kind] = (await registry("desk-consent", { ...target(at), kind, consent })).consent; return stored(at, "Consent saved to the Patient Registry."); });
+  const sent = values(form, section);
+  void submit(at, form, () => save(at, section, sent, section === "contact" ? "Contact saved to the Patient Registry." : sent.confirmed ? "Insurance saved and marked verified." : "Insurance saved. Press Check insurance to verify it with the insurer."));
 });
+wirePaperwork($("p-record"), () => state?.paperwork, { say, redraw: () => { if (state) draw(state); } });
 
 /* ---- what the insurance check found about the person ------------------------------ */
 

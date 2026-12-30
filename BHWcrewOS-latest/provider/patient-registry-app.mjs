@@ -1,3 +1,4 @@
+import { showPaperwork } from "../patient-paperwork.mjs";
 import { createInsurancePanel } from "./insurance-check-panel.mjs";
 import { createPatientRegistryClient } from "./patient-registry-client.mjs";
 import {
@@ -47,6 +48,7 @@ let patients = [];
 // Front Desk links here with the patient it has open.
 let selectedId = /^(?:BHW\d{4}|TMP-[\d-]+)$/.exec(new URLSearchParams(location.search).get("patient") || "")?.[0] || "";
 let registryFormDirty = false;
+let paperworkTicked = false; // forms ticked but not saved yet
 let registryRefreshPromise = null;
 let registryLoaded = false;
 let insuranceImportPlan = null;
@@ -577,8 +579,9 @@ function renderDetail() {
   const temporary = /^TMP-/.test(patient.bhwPatientId);
   const link = temporary ? `<div class="notice" style="margin-top:14px"><b>New patient with no BHW number yet.</b> Insurance can be checked now. The checks, PDFs and insurance move to the BHW number when you link it.<div class="actions" style="margin-top:9px"><label for="linkId" class="privacy" style="margin:0">BHW number</label><input id="linkId" class="search" placeholder="BHW####" maxlength="7" autocomplete="off"><button class="btn primary" id="linkNumber" type="button">Link this number</button></div></div>` : "";
   const displayedLastName = `${patient.legalLastName}${patient.nameSuffix ? ` ${patient.nameSuffix}` : ""}`;
-  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions">${temporary ? "" : `<a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a>`}<button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter" ${temporary ? "disabled" : ""}>Create encounter</button></div>${link}<div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="insuranceChecksPanel"></div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="guardianAccessPanel"><div class="privacy">Loading parent access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
+  $("detail").innerHTML = `<div class="card-head"><div><h3>${esc(patient.bhwPatientId)} · ${esc(displayedLastName)}, ${esc(patient.preferredName || patient.legalFirstName)}</h3><div class="privacy">Last verified ${patient.lastVerifiedAt ? new Date(patient.lastVerifiedAt).toLocaleString() : "not recorded"}</div></div><span class="badge ${patient.coverageStatus === "verified" ? "complete" : "warning"}">${esc(patient.coverageStatus)}</span></div><div class="detail"><div class="formgrid" id="patientMasterFields">${patientFields(patient)}</div><div class="actions">${temporary ? "" : `<a class="btn" href="patient-360.html?patient=${encodeURIComponent(patient.bhwPatientId)}">Open Patient 360</a>`}<button class="btn primary" id="savePatient">Save verified changes</button><button class="btn" id="startEncounter" ${temporary ? "disabled" : ""}>Create encounter</button></div>${link}<div class="privacy">Patient-reported changes must be verified before they replace this authoritative record. This registry supports operations; CharmHealth remains the legal medical record.</div><div class="consent-panel" id="insuranceChecksPanel"></div><div class="consent-panel" id="paperworkPanel"></div><div class="consent-panel" id="portalAccessPanel"><div class="privacy">Loading Care Connect pilot access…</div></div><div class="consent-panel" id="guardianAccessPanel"><div class="privacy">Loading parent access…</div></div><div class="consent-panel" id="recordingConsentPanel"><div class="privacy">Loading signed consent status…</div></div><div class="communication-panel" id="educationCommunicationPanel"><div class="privacy">Loading education and interactive communication history…</div></div></div>`;
   registryFormDirty = false;
+  paperworkTicked = false;
   document.querySelectorAll("#patientMasterFields input, #patientMasterFields select").forEach((control) => {
     control.addEventListener("input", () => { registryFormDirty = true; });
     control.addEventListener("change", () => { registryFormDirty = true; });
@@ -626,6 +629,7 @@ function renderDetail() {
     location.href = "workflow.html";
   };
   void showInsuranceChecks($("insuranceChecksPanel"), patient);
+  void showPaperwork($("paperworkPanel"), patient, { busy: (ticked) => { paperworkTicked = ticked; } });
   if (temporary) {
     ["portalAccessPanel", "guardianAccessPanel", "recordingConsentPanel", "educationCommunicationPanel"].forEach((id) => { $(id).hidden = true; });
     $("linkNumber").onclick = async () => {
@@ -792,7 +796,7 @@ async function applyInsuranceImport() {
 
 async function refreshPatients({ force = false, selectId = selectedId, announce = false } = {}) {
   if (!client) return false;
-  if (registryFormDirty && !force) {
+  if ((registryFormDirty || paperworkTicked) && !force) {
     if (announce) showToast("Save or discard the patient changes before refreshing the registry list.");
     return false;
   }

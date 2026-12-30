@@ -140,7 +140,7 @@
   .rec-grid label{font-weight:700;font-size:.76rem;min-width:0} .rec-grid input,.rec-grid select{display:block;width:100%;min-width:0;margin-top:5px;padding:11px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:.86rem;font-weight:500;background:var(--linen);color:var(--ink)}
   .rec-tick{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:.82rem;font-weight:600;line-height:1.45;cursor:pointer} .rec-tick input{width:20px;height:20px;flex:none;accent-color:var(--river)} .rec-tick small{display:block;font-weight:500;color:var(--ink-soft)}
   .rec-hint{font-size:.76rem;color:var(--ink-soft)} .rec-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px} .record .btn{min-height:46px;letter-spacing:0;text-decoration:none} .btn.quiet{background:var(--white);color:var(--ink);border:1px solid var(--line)}
-  .rec-consent{padding:10px 0} .rec-consent+.rec-consent{border-top:1px solid var(--line)} .rec-consent h4{font-size:.85rem} .record .ins-link{margin-right:16px}
+  .record .ins-link{margin-right:16px}
   .rec-flags{margin:0 0 10px 18px;color:var(--ink-soft)} .rec-note{font-size:.8rem;font-weight:600;line-height:1.5;margin-top:6px} .rec-note:empty{display:none} .rec-note.warn{background:#f8f1e7;border:1px solid var(--sand);border-radius:10px;padding:9px 12px;margin:4px 0 8px}
   .rec-foot{font-size:.74rem;color:var(--ink-soft);margin-top:8px;line-height:1.6} .ins-card.found{background:#eef4f6;border-color:var(--river)} .ins-card.found .rec-tick{padding:6px 0}
   @media(max-width:560px){.rec-tap{grid-template-columns:1fr auto;padding:11px 2px}.rec-lines{grid-column:1/-1;grid-row:2}.rec-actions .btn{flex:1 1 130px}.record{padding:14px 14px 12px}}
@@ -250,6 +250,8 @@
         <label>Date of birth<input id="np-dob" type="date"></label>
         <label>Insurance on the card<input id="np-payer" autocomplete="off"></label>
         <label>Member ID<input id="np-member" autocomplete="off"></label>
+        <label>Second insurance, if any (Medicaid too)<input id="np-payer2" autocomplete="off"></label>
+        <label>Second member ID<input id="np-member2" autocomplete="off"></label>
         <label>Medicare number, if they have one<input id="np-mbi" autocomplete="off"></label>
       </div>
       <button class="btn" type="button" id="np-add">Add and choose</button>
@@ -267,7 +269,7 @@
         <div class="actions"><button class="act primary" id="p-link-confirm" type="button">Confirm and connect</button><button class="act" id="p-link-cancel" type="button">Cancel</button></div>
         <div class="status" id="p-link-status" role="status" aria-live="polite"></div>
       </div>
-      <!-- Insurance, contact and consents from the Patient Registry, updated a part at a time. -->
+      <!-- Insurance, contact, signed forms and card pictures from the Patient Registry, updated a part at a time. -->
       <div id="p-record" class="record" hidden></div>
       <div class="p-grid">
         <div class="p-col">
@@ -291,10 +293,13 @@
       <input id="ins-dos" type="date">
       <button class="btn" type="button" id="ins-run">Check insurance</button>
     </div>
+    <label class="ins-medicaid"><input id="ins-medicaid" type="checkbox"><span>Also ask Maryland Medicaid<small>Adds 1 or 2 paid checks. Use it when a second plan is possible but not on file.</small></span></label>
     <div id="ins-result" role="status" aria-live="polite"></div>
     <div id="ins-found"></div>
+    <!-- New patients only: one paid search for plans nobody mentioned. -->
+    <div id="ins-discover" class="ins-discover" hidden></div>
     <details class="ins-more" id="ins-history" hidden><summary>Past checks</summary><div id="ins-past" role="status" aria-live="polite"></div></details>
-    <p class="sub ins-cost">Each plan asked is one paid Stedi check, usually 1 to 3 a patient.</p>
+    <p class="sub ins-cost">Each plan asked is one paid Stedi check, usually 1 to 3 a patient. Medicaid is asked when it is on file or ticked above.</p>
     <details class="ins-more"><summary>Wellness visit date and other tools</summary>
       <p class="sub">This part asks Medicare only.</p>
       <label for="verify-kind" style="display:block;margin:12px 0 6px;font-weight:700;font-size:.78rem">What to show</label>
@@ -326,6 +331,9 @@
     .ins-past{padding:11px 0;border-top:1px solid var(--line);font-size:.82rem;line-height:1.5}.ins-past:first-child{border-top:0}.ins-past b{display:block}.ins-link{background:none;border:0;padding:6px 0;font:inherit;font-weight:700;color:var(--blue-deep,#4f7f92);text-decoration:underline;cursor:pointer;min-height:32px}
     .ins-all{margin-top:12px}.ins-all summary{cursor:pointer;font-weight:700;font-size:.85rem;padding:10px 0}.ins-all h4{margin:12px 0 0;font-size:.95rem}.ins-all details{border-top:1px solid var(--line)}.ins-all dl{display:block;margin:0 0 8px}.ins-all dt{margin-top:8px}.ins-all dd{margin:0;font-weight:500;font-size:.82rem;line-height:1.5;overflow-wrap:anywhere}
     @media(max-width:560px){.ins-saved .btn{width:100%}.ins-saved .btn+.btn{margin-left:0}}
+    .ins-medicaid{display:flex;gap:11px;align-items:flex-start;margin-top:12px;min-height:44px;font-weight:700;font-size:.82rem;cursor:pointer}.ins-medicaid input{width:20px;height:20px;flex:none;margin:1px 0 0;accent-color:var(--river)}.ins-medicaid small{display:block;font-weight:500;font-size:.74rem;color:var(--ink-soft)}
+    .ins-discover{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;font-size:.84rem}.ins-discover h3{margin:0 0 6px;font-size:.95rem}.ins-discover h3 span{font-size:.74rem;font-weight:600;color:var(--ink-soft);margin-left:6px}.ins-discover p{margin:6px 0}.dis-start{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}.dis-start label{font-weight:700;font-size:.78rem}.dis-start input{display:block;width:110px;margin-top:5px;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--linen);text-transform:uppercase}
+    .dis-plan{display:flex;gap:12px;align-items:center;min-height:52px;padding:9px 0;border-top:1px solid var(--line)}label.dis-plan{cursor:pointer}.dis-plan input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--river)}.dis-plan>span:nth-last-child(2){flex:1;min-width:0}.dis-plan small{display:block;font-size:.75rem;color:var(--ink-soft)}.ins-discover form .btn{margin-top:12px}
     .ins-cost{margin-top:10px;font-size:.72rem}.ins-more{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.ins-more summary{cursor:pointer;font-weight:700;font-size:.8rem;padding:6px 0}
     @media(max-width:560px){.ins-row{grid-template-columns:1fr}.ins-row .btn{width:100%}}
   </style>
@@ -905,14 +913,14 @@ async function openEverything(panel){
   try{const d=await insuranceRecords({action:'details',checkId:panel.dataset.insAll});box.innerHTML=everythingHtml(d.insurers||[])+(d.note?`<p class="when">${esc(d.note)}</p>`:'');}
   catch(e){delete panel.dataset.loaded;box.innerHTML=`<p class="when">${esc(String(e.message||e).slice(0,200))} Close this and open it again to retry.</p>`;}
 }
-async function checkInsurance(){
+async function checkInsurance({discovered}={}){
   const button=document.getElementById('ins-run'),p=window.lastPatient,id=String(p?.ctl||p?.bhwPatientId||'').toUpperCase();
   if(button.disabled)return;
   if(!INSURANCE_ID.test(id)){insuranceMessage('unknown','Look up a patient first, or add a new one.','');return;}
   const asked=insuranceSelection(),dos=document.getElementById('ins-dos').value;
   button.disabled=true;button.textContent='Checking…';insuranceMessage('','Asking the insurers…','This can take up to 40 seconds.');
   try{
-    const response=await crewFetch(INSURANCE_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:id,...(dos?{dos}:{})})});
+    const response=await crewFetch(INSURANCE_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({patientId:id,...(dos?{dos}:{}),...(document.getElementById('ins-medicaid').checked?{askMedicaid:true}:{}),...(discovered?{discovered}:{})})});
     const data=await response.json().catch(()=>({}));
     if(insuranceSelection()!==asked){insuranceMessage('unknown','The patient or date changed.','That answer was for the earlier choice, so it isn’t shown.');return;}
     if(!response.ok||data.error)throw new Error(data.error||'The check didn’t finish. Try again in a few minutes.');
@@ -967,7 +975,7 @@ document.getElementById('insurance-verification').addEventListener('click',event
 });
 document.getElementById('ins-history').addEventListener('toggle',loadPastChecks);
 document.getElementById('insurance-verification').addEventListener('toggle',event=>{if(event.target.matches?.('[data-ins-all]'))openEverything(event.target);},true);
-document.getElementById('ins-run').addEventListener('click',checkInsurance);
+document.getElementById('ins-run').addEventListener('click',()=>checkInsurance());
 document.getElementById('ins-dos').addEventListener('change',()=>{INSURANCE_SHOWN=null;document.getElementById('ins-result').innerHTML='';document.getElementById('ins-found').innerHTML='';});
 
 /* patient lookup */
@@ -1014,7 +1022,7 @@ async function selectPatient(id){
 // Render one patient's profile card + their logged requests.
 function renderProfile(p,requests){
   VERIFIED_RESPONSE=null;
-  INSURANCE_SHOWN=null;PAST_CHECKS=[];document.getElementById('ins-result').innerHTML='';document.getElementById('ins-past').innerHTML='';
+  INSURANCE_SHOWN=null;PAST_CHECKS=[];document.getElementById('ins-medicaid').checked=false;document.getElementById('ins-result').innerHTML='';document.getElementById('ins-past').innerHTML='';
   {const history=document.getElementById('ins-history');history.open=false;history.hidden=!INSURANCE_ID.test(p.ctl||'');}
   document.getElementById('ins-patient').textContent=[p.name,p.dob?`DOB ${fmtDate(p.dob)}`:'DOB not on file',/^TMP-/.test(p.ctl||'')?'New patient, no BHW number yet':p.ctl].filter(Boolean).join(' · ');
   document.getElementById('verify-result').textContent='Patient selected. Check coverage or resume the same response when switching to wellness.';
@@ -1055,7 +1063,7 @@ function renderProfile(p,requests){
 /* Add a person who has no BHW number yet, then choose them. */
 async function addNewPerson(sure=false){
   const value=id=>$(id).value.trim(),note=$('np-note'),button=$('np-add');if(button.disabled)return;
-  const person={legalFirstName:value('np-first'),legalLastName:value('np-last'),dob:value('np-dob'),insurance:value('np-payer'),memberId:value('np-member'),mbi:value('np-mbi')};
+  const person={legalFirstName:value('np-first'),legalLastName:value('np-last'),dob:value('np-dob'),insurance:value('np-payer'),memberId:value('np-member'),insurance2:value('np-payer2'),memberId2:value('np-member2'),mbi:value('np-mbi')};
   if(!person.legalFirstName||!person.legalLastName||!/^\d{4}-\d{2}-\d{2}$/.test(person.dob)||person.dob>new Date().toLocaleDateString('en-CA')){note.textContent='Enter the legal first name, last name and date of birth.';return;}
   button.disabled=true;note.textContent='Adding…';
   try{
@@ -1071,7 +1079,7 @@ async function addNewPerson(sure=false){
 }
 async function useNewPerson(id,message){
   await selectPatient(id);
-  ['np-first','np-last','np-dob','np-payer','np-member','np-mbi'].forEach(field=>{$(field).value='';});$('np-note').textContent=message;
+  ['np-first','np-last','np-dob','np-payer','np-member','np-payer2','np-member2','np-mbi'].forEach(field=>{$(field).value='';});$('np-note').textContent=message;
 }
 $('np-add').addEventListener('click',()=>addNewPerson());
 $('np-note').addEventListener('click',e=>{const use=e.target.closest('[data-np-use]');if(use)useNewPerson(use.dataset.npUse,'Chosen.');else if(e.target.closest('[data-np-new]'))addNewPerson(true);});
@@ -1257,6 +1265,7 @@ $('g-fax').addEventListener('click', async ()=>{
 });
 </script>
 <script type="module" src="/front-desk-record.mjs"></script>
+<script type="module" src="/front-desk-discovery.mjs"></script>
 <script src="/staff-chat-launcher.js" defer></script>
 </body>
 </html>
