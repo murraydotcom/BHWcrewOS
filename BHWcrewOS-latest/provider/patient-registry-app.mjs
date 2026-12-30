@@ -1,4 +1,5 @@
 import { createInsurancePanel } from "./insurance-check-panel.mjs";
+import { createInsuranceToConfirm } from "./insurance-to-confirm.mjs";
 import { createPatientRegistryClient } from "./patient-registry-client.mjs";
 import {
   COVERAGE_ORDERS,
@@ -51,8 +52,18 @@ let registryLoaded = false;
 let insuranceImportPlan = null;
 let insuranceImportRunning = false;
 const showInsuranceChecks = createInsurancePanel({
-  client: { list: (id) => client.insuranceChecks("list", { patientId: id }), pdf: (checkId) => client.insuranceChecks("pdf", { checkId }), details: (checkId) => client.insuranceChecks("details", { checkId }), answer: (checkId, answer) => client.insuranceChecks("decide", { checkId, answer }) },
+  client: { list: (id) => client.insuranceChecks("list", { patientId: id }), pdf: (checkId) => client.insuranceChecks("pdf", { checkId }), details: (checkId) => client.insuranceChecks("details", { checkId }), answer: async (checkId, answer) => { const saved = await client.insuranceChecks("decide", { checkId, answer }); void refreshInsuranceToConfirm(); return saved; } },
   mayChange: () => !registryFormDirty, onChanged: () => refreshPatients({ force: true }),
+});
+
+const refreshInsuranceToConfirm = createInsuranceToConfirm({
+  slot: $("insuranceToConfirm"), load: () => client.insuranceChecks("waiting"),
+  open: (id) => {
+    if (registryFormDirty) { showToast("Save or discard the changes on the open record first."); return; }
+    if (!patients.some((patient) => patient.bhwPatientId === id)) { showToast("Refresh the registry list, then open this patient."); return; }
+    selectedId = id; render();
+    $("insuranceChecksPanel")?.scrollIntoView({ block: "center" });
+  },
 });
 
 function showToast(message) {
@@ -835,7 +846,7 @@ async function refreshPatients({ force = false, selectId = selectedId, announce 
 
 $("search").oninput = renderRows;
 $("statusFilter").onchange = renderRows;
-$("refreshPatients").onclick = () => { void refreshPatients({ announce: true }); };
+$("refreshPatients").onclick = () => { void refreshPatients({ announce: true }); void refreshInsuranceToConfirm(); };
 $("insuranceReportFiles").onchange = () => {
   insuranceImportPlan = null;
   syncInsuranceFileControls();
@@ -871,6 +882,7 @@ async function initialize() {
     const refreshed = await refreshPatients({ force: true });
     if (!refreshed) throw new Error("The protected Patient Registry could not be refreshed.");
     $("newPatient").disabled = false;
+    void refreshInsuranceToConfirm();
   } catch (error) {
     $("cloudStatus").className = "badge warning";
     $("cloudStatus").textContent = "Cloud unavailable";

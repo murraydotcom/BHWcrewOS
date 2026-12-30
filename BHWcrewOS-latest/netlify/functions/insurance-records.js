@@ -2,6 +2,7 @@
 //
 // POST (signed-in CrewHQ staff only; nothing here contacts an insurer)
 //   { action:"list", patientId }           saved checks, newest first
+//   { action:"waiting" }                   checks that wait for a person, all patients
 //   { action:"pdf", checkId }              one check's PDF as base64
 //   { action:"details", checkId }          what each insurer returned, in plain words
 //   { action:"decide", checkId, answer }   "apply" puts the plans on the patient's
@@ -27,6 +28,16 @@ exports.handler = async (event) => {
       if (!/^(?:BHW\d{4}|TMP-\d{8}-\d{4})$/.test(id) || id === "BHW0000") return json(400, { error: "Choose a patient first." });
       const { checks, otherIdentity, bhwPatientId } = await cloudRequest(`/v1/insurance-checks?bhwPatientId=${id}`, { actor: session });
       return json(200, { patientId: bhwPatientId, checks, otherIdentity });
+    }
+    if (body.action === "waiting") {
+      try {
+        const { waiting, more } = await cloudRequest("/v1/insurance-checks?waiting=1", { actor: session });
+        return json(200, { waiting: Array.isArray(waiting) ? waiting : null, more: Number(more) || 0 });
+      } catch (error) {
+        // An earlier version of the Cloud API reads this as a missing patient number.
+        if (error.status === 400 || error.status === 404) return json(200, { waiting: null, more: 0 });
+        throw error;
+      }
     }
     if (!CHECK_ID.test(String(body.checkId || ""))) return json(400, { error: "Choose a saved check." });
     if (body.action === "pdf") {
