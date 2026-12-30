@@ -4,6 +4,9 @@ import {
   normalizeMedicareMbi,
   sanitizeCoverageRecords,
 } from "../../shared/patient-coverage.mjs";
+import { requirePatientPortalApprover } from "../../cloud/operations-api/patient-identity.mjs";
+import { portalPlan } from "../../shared/paperwork-portal.mjs";
+import { deskChange, isClosed, recordView, sameIdentity } from "../../shared/front-desk-record.mjs";
 
 const PATIENT_FIELDS = [
   "bhwPatientId", "legalFirstName", "legalLastName", "nameSuffix", "preferredName", "dateOfBirth",
@@ -75,11 +78,13 @@ function cloudToken(session) {
   return `${payload}.${signature}`;
 }
 
+const operationsRole = (session) => String(session.role || session.healthRole || session.access || "staff").trim().toLowerCase().replace(/\s+/g, "-");
+
 function operationsToken(session) {
   const secret = env("CREWOS_OPERATIONS_TOKEN_SECRET");
   if (!secret) throw Object.assign(new Error("CrewHQ patient portal access is not configured"), { status: 503 });
   const now = Math.floor(Date.now() / 1000);
-  const role = String(session.role || session.healthRole || session.access || "staff").trim().toLowerCase().replace(/\s+/g, "-");
+  const role = operationsRole(session);
   const claims = {
     sub: `crew:${session.staffId || "server"}`,
     staffId: session.staffId || "server",
@@ -280,6 +285,71 @@ async function createProviderReviewAlert(receipt, provider, session) {
   return { requestId: requestRecord.id, providerStaffId: provider.crewStaffId, providerName: provider.name };
 }
 
+/* ---- Front Desk: one person's record, shown and updated a part at a time ---------- */
+
+// BHW0000 is the practice record. The registry doesn't hold it, so nothing is stored.
+const PRACTICE = Object.freeze({
+  bhwPatientId: "BHW0000", legalFirstName: "Synthetic", legalLastName: "QA", dateOfBirth: "1980-01-01", patientStatus: "active", updatedAt: "practice", lastVerifiedAt: "",
+  phone: "410-555-0100", email: "", coverageRecords: [{ coverageOrder: "primary", payerName: "Practice Health Plan", insuranceType: "commercial", memberId: "PRACTICE1", coverageStatus: "needs-review" }],
+});
+const DESK_STOPS = {
+  gone: "This patient isn't in the Patient Registry now. Look them up again.",
+  other: "This number now belongs to a record with a different name or birth date. Nothing was saved. Look the patient up again.",
+  changed: "This record changed after you opened it. Nothing was saved. Close this part and open it again to see the latest.",
+};
+const deskStop = (why, status = 409) => { throw Object.assign(new Error(DESK_STOPS[why]), { status }); };
+
+async function deskPatient(body, session) {
+  const id = registryId(body.bhwPatientId);
+  const { patients } = await cloudRequest("/v1/patients", session);
+  const all = Array.isArray(patients) ? patients : [], patient = all.find((row) => row.bhwPatientId === id);
+  if (!patient) deskStop("gone", 404);
+  if (!sameIdentity(patient, body.identity)) deskStop("other");
+  const others = all.filter((row) => row !== patient && !isClosed(row) && sameIdentity(row, body.identity)).map((row) => row.bhwPatientId);
+  return { patient, others };
+}
+
+async function deskRecord(body, session) {
+  if (body.bhwPatientId === "BHW0000") return { record: recordView(PRACTICE), others: [], practice: true };
+  const { patient, others } = await deskPatient(body, session);
+  return { record: recordView(patient), others, practice: false };
+}
+
+// The myBHW consent, from the form on the record. `apply` saves it when the person signed in
+// is a manager or provider; for anyone else it waits. The operations service checks the
+// role again. What the patient marked is read from the registry, never from the page.
+async function paperworkPortal(body, session) {
+  const id = registryId(body.bhwPatientId), identity = { first: body.identity?.first, last: body.identity?.last, dob: body.identity?.dob };
+  const { paperwork } = await cloudRequest(`/v1/patients/${id}/paperwork`, session, { method: "POST", body: { action: "read", identity } });
+  const mark = paperwork?.consents?.portal?.marked || null, removing = String(body.removing || "").slice(0, 60);
+  if (TEMPORARY_ID.test(id)) return { portal: { state: removing ? "keep" : mark?.answer === "agreed" ? "waits-for-number" : mark ? "declined" : "none", mark } };
+  let mayConfirm = true;
+  try { requirePatientPortalApprover({ role: operationsRole(session) }); } catch { mayConfirm = false; }
+  const path = `/v1/patient-portal-access/${id}`, options = { dob: identity.dob, removing };
+  let { change, ...portal } = portalPlan((await operationsRequest(path, session)).access, mark, options), saved = false;
+  if (change && mayConfirm && body.apply === true) {
+    const { access } = await operationsRequest(path, session, { method: "PUT", body: change });
+    ({ change, ...portal } = portalPlan(access, mark, options)); saved = true;
+  }
+  return { portal: { ...portal, mark, mayConfirm, saved } };
+}
+
+async function deskSave(body, session) {
+  if (body.bhwPatientId === "BHW0000") return { record: recordView({ ...PRACTICE, ...deskChange(PRACTICE, body.section, body.values) }), practice: true };
+  const { patient } = await deskPatient(body, session);
+  if (String(body.expectedUpdatedAt || "") !== String(patient.updatedAt || "")) deskStop("changed");
+  const change = deskChange(patient, body.section, body.values);
+  // The registry refuses this save if someone else saves the record in the same moment.
+  const saved = await cloudRequest(`/v1/patients/${patient.bhwPatientId}`, session, { method: "PUT", body: { ...change, bhwPatientId: patient.bhwPatientId, expectedUpdatedAt: patient.updatedAt } });
+  const kept = saved.patient || {};
+  // Read again for the saved time. If only that read fails, the change is still saved.
+  const { patient: current } = await deskPatient(body, session).catch(() => ({ patient: { ...patient, ...kept, updatedAt: "" } }));
+  if (Object.keys(change).some((field) => typeof change[field] === "string" && String(kept[field] ?? "") !== change[field] && field !== "payerId")) {
+    throw Object.assign(new Error("The registry didn't keep part of this change. Open the record again and check it."), { status: 502 });
+  }
+  return { record: recordView(current), practice: false };
+}
+
 function pick(source, fields) {
   return Object.fromEntries(fields.filter((field) => source?.[field] !== undefined).map((field) => [field, source[field]]));
 }
@@ -300,6 +370,12 @@ export default async (request) => {
     switch (body.action) {
       case "list":
         return response(200, await cloudRequest("/v1/patients", session));
+      case "desk-record":
+        return response(200, await deskRecord(body, session));
+      case "desk-save":
+        return response(200, await deskSave(body, session));
+      case "paperwork-portal":
+        return response(200, await paperworkPortal(body, session));
       case "content-assignments": {
         const id = patientId(body.bhwPatientId);
         const limit = Math.min(100, Math.max(1, Number.parseInt(body.limit, 10) || 100));

@@ -95,3 +95,13 @@ test("a payer that is down isn't an answer to keep; \"no such member\" is", asyn
     assert.equal(!saveable(result), kept, code);
   }
 });
+
+test("Medicaid through a managed care plan: the plan is billed, not the state", async () => {
+  const names = { contactFollowingEntityForInformation: [{ service: { system: "STC", value: "30" }, relatedEntities: [{ type: "MANAGED_CARE_ORGANIZATION", name: { organization: "MARYLAND PHYSICIANS CARE" } }] }] };
+  const state = answer("ACTIVE_COVERAGE", { plan: "Medicaid", memberId: "SYNMCD", benefits: names }), coverages = [{ payerName: "Maryland Medicaid", memberId: "SYNMCD" }];
+  const { result } = await run({ coverages, answers: { YSPCP: state, ZIJHE: answer("ACTIVE_COVERAGE", { plan: "HealthChoice", memberId: "SYNMPC" }) } });
+  assert.equal(result.billFirst.payer, "Maryland Physicians Care"); assert.deepEqual(result.thenBill, []); assert.match(result.notes.join(" "), /Bill that plan, not Maryland Medicaid/);
+  const alone = (await run({ coverages, answers: { YSPCP: state } })).result; assert.equal(alone.billFirst.payer, "Maryland Medicaid"); assert.doesNotMatch(alone.notes.join(" "), /Bill that plan/);
+  const job = (await run({ coverages: [{ payerName: "Aetna", memberId: "SYN1" }, ...coverages], answers: { 60054: answer("ACTIVE_COVERAGE", { plan: "PPO", memberId: "SYN1" }), YSPCP: state, ZIJHE: answer("ACTIVE_COVERAGE", { memberId: "SYNMPC" }) } })).result;
+  assert.equal(job.billFirst.payer, "Aetna"); assert.deepEqual(job.thenBill.map((x) => x.payer), ["Maryland Physicians Care"]);
+});

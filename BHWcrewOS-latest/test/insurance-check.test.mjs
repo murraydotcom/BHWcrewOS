@@ -25,7 +25,7 @@ function load({ patients = [base], answers = {}, session = { staffId: "synthetic
   const cloudPatients = { cloudRequest: async (path, options) => { cloud.push({ path, body: options.body }); if (path === "/v1/insurance-checks") return saving ? saving() : { check: { id: "saved-1" } }; return {}; }, listCloudPatients: async () => patients, resolveMedicareMbi: (p) => p.medicareMbi || "", normalizeMedicareMbi: (v) => v, isValidMedicareMbi: () => true };
   const run = (path, extra = {}) => { const exports = {};
     vm.runInNewContext(read(path), { Buffer, exports, console: { log() {} }, URL, encodeURIComponent, setTimeout, clearTimeout, process: { env: { STEDI_KEY_PREFIX: "synthetic-", STEDI_KEY_SUFFIX: "key" } },
-      require: (id) => ({ https, "./_lib": lib, "./lib/cloud-patients": cloudPatients, "./lib/hets-preventive": hets, "./lib/coverage-check": coverage, "./lib/medicare-wellness": require("../netlify/functions/lib/medicare-wellness.js"), ...extra })[id] }); return exports; };
+      require: (id) => ({ https, "./_lib": lib, "./lib/cloud-patients": cloudPatients, "./lib/hets-preventive": hets, "./lib/coverage-check": coverage, "./lib/medicare-wellness": require("../netlify/functions/lib/medicare-wellness.js"), "./lib/insurer-person": require("../netlify/functions/lib/insurer-person.js"), "./lib/insurance-discovery": {}, ...extra })[id] }); return exports; };
   const keep = { module: {} };
   vm.runInNewContext(read("../netlify/functions/lib/insurance-check-save.js"), { ...keep, console: { log() {} }, setTimeout, clearTimeout, require: (id) => ({ "./cloud-patients": cloudPatients, "./coverage-check": coverage })[id] });
   const stedi = run("../netlify/functions/stedi.js", { "./lib/insurance-check-save": keep.module.exports });
@@ -100,7 +100,7 @@ test("a payer-directory lookup carries the plan name and no patient details", as
 const page = read("../bhw-front-desk.html");
 function ui(fetcher, patient = { ctl: "BHW0999", name: "Synthetic Patient", dob: "1950-01-02" }) {
   const fields = new Map(), get = (id) => { if (!fields.has(id)) fields.set(id, { value: "", innerHTML: "", textContent: "", disabled: false, on: {}, addEventListener(t, f) { this.on[t] = f; } }); return fields.get(id); };
-  const context = { document: { getElementById: get, querySelectorAll: () => [] }, window: { lastPatient: patient }, crewFetch: fetcher, Date };
+  const context = { document: { getElementById: get, querySelectorAll: () => [], dispatchEvent() {} }, CustomEvent, window: { lastPatient: patient }, crewFetch: fetcher, Date };
   vm.runInNewContext(page.match(/^const esc=.*$/m)[0] + "\n" + page.match(/^function fmtDate.*$/m)[0] + "\n" + page.slice(page.indexOf("const INSURANCE_API="), page.indexOf("/* patient lookup */")), context);
   return { get, context, press: () => get("ins-run").on.click(), saved: () => get("ins-saved").innerHTML, answer: (a) => get("insurance-verification").on.click({ target: { closest: (q) => q === "[data-ins-answer]" ? { dataset: { insAnswer: a } } : null } }), html: () => get("ins-result").innerHTML };
 }
@@ -163,4 +163,15 @@ test("the Medicare-only check goes on the patient's record too, and the whole an
   assert.equal(named.cloud.find((c) => c.path === "/v1/insurance-checks").body.result.billFirst.confirmed, false, "the plan Medicare names isn't confirmed by Medicare alone");
   const other = load({ answers: { CMS: active({}, { ...sub, dateOfBirth: "1971-07-07" }) } }), wrong = await other.medicare({ action: "check", patientId: "BHW0999" });
   assert.equal(wrong.error, "Different person"); assert.ok(!("answer" in wrong)); assert.equal(other.cloud.length, 0);
+});
+
+test("Maryland Medicaid is asked for a patient without it on file only when staff tick it", async () => {
+  const one = { ...base, medicareMbi: "", coverageRecords: [{ coverageOrder: "primary", payerName: "Aetna", memberId: "SYN1" }] }, answers = { 60054: active({}, { ...sub, memberId: "SYN1" }), YSPCP: active({}, { ...sub, memberId: "SYNMCD" }) };
+  const plain = load({ patients: [one], answers }); await plain.post({ patientId: "BHW0999" }); assert.deepEqual(plain.sent.map((c) => c.payload.payerId), ["60054"]);
+  const odd = load({ patients: [one], answers }); await odd.post({ patientId: "BHW0999", askMedicaid: "yes" }); assert.equal(odd.sent.length, 1);
+  const ticked = load({ patients: [one], answers }), r = await ticked.post({ patientId: "BHW0999", askMedicaid: true });
+  assert.deepEqual(ticked.sent.map((c) => c.payload.payerId), ["60054", "YSPCP"]); assert.equal(r.billFirst.payer, "Aetna"); assert.equal(r.thenBill[0].payer, "Maryland Medicaid");
+  const already = load({ patients: [base], answers }); await already.post({ patientId: "BHW0999", askMedicaid: true }); assert.equal(already.sent.filter((c) => c.payload.payerId === "YSPCP").length, 1, "one paid Medicaid check, not two");
+  const full = { ...one, coverageRecords: ["Aetna", "Cigna", "Humana"].map((payerName, i) => ({ coverageOrder: ["primary", "secondary", "other"][i], payerName, memberId: `S${i}` })) };
+  const three = load({ patients: [full], answers }), t = await three.post({ patientId: "BHW0999", askMedicaid: true }); assert.ok(!three.sent.some((c) => c.payload?.payerId === "YSPCP")); assert.match(t.notes.join(" "), /Medicaid wasn't asked/);
 });

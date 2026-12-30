@@ -198,6 +198,9 @@ function readAnswer(data, { payer, patient, medicare = false }) {
   return row;
 }
 
+// Maryland Medicaid itself. Most members get their care through a managed care plan
+// (HealthChoice), and that plan is the one that pays an office visit.
+const STATE_MEDICAID = "YSPCP";
 const ORDER = { commercial: 1, "medicare-advantage": 2, "original-medicare": 2, supplement: 3, medicaid: 9 };
 // What a saved check needs to compare plans later, beside the label staff read.
 const planDetail = (row) => ({ payerId: row.payerId, kind: row.kind, planName: row.plan || "", groupNumber: row.groupNumber || "", begins: row.begins || "", ends: row.ends || "", personConfirmed: row.personConfirmed === true });
@@ -212,6 +215,9 @@ function decide(rows, { onFilePrimary = "" } = {}) {
   const advantage = active.find((r) => r.kind === "medicare-advantage");
   const named = medicare?.advantage || "";
   let billable = active.filter((r) => !(r === medicare && (named || advantage)));
+  const carePlan = billable.find((r) => r.kind === "medicaid" && r.payerId !== STATE_MEDICAID && r.payerId !== "KLYNE");
+  const throughPlan = Boolean(carePlan && billable.some((r) => r.payerId === STATE_MEDICAID));
+  if (throughPlan) billable = billable.filter((r) => r.payerId !== STATE_MEDICAID);
   billable = billable.sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
   const inactive = rows.filter((r) => r.state === "inactive").map((r) => ({ plan: label(r), payer: r.payer, memberId: r.kind === "original-medicare" ? "" : r.memberId, ...planDetail(r) }));
   const problems = rows.filter((r) => ["error", "mismatch", "unknown", "not-checked"].includes(r.state)).map((r) => ({ plan: r.payer, payer: r.payer, reason: r.reason, answered: ABOUT_PATIENT.test(r.errorCode || "") || r.state === "unknown" }));
@@ -233,6 +239,7 @@ function decide(rows, { onFilePrimary = "" } = {}) {
     out.billFirst = { plan: label(first), payer: first.payer, memberId: first.memberId, ...planDetail(first), confirmed: true };
     out.thenBill = rest.map((r) => ({ plan: label(r), payer: r.payer, memberId: r.memberId, ...planDetail(r) }));
     if (advantage) out.notes.push("This is a Medicare Advantage plan. Bill the plan, not Original Medicare.");
+    if (throughPlan) out.notes.push(`Their Medicaid is through ${label(carePlan)}. Bill that plan, not Maryland Medicaid.`);
     const commercial = billable.filter((r) => r.kind === "commercial").length;
     const primaryNamed = medicare?.namedPayers.some((p) => p.role === "primary");
     if (commercial > 1 || (commercial && (medicare || advantage)) || primaryNamed) {
