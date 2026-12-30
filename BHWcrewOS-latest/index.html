@@ -104,8 +104,13 @@ nav.rail{position:sticky;top:22px;align-self:start;display:flex;flex-direction:c
 .btn:disabled{opacity:.5;cursor:default;transform:none}
 
 /* ---- Inbox cards ---- */
-.inbox-banner{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;border:1px solid rgba(168,88,70,.3);border-left:4px solid var(--alert);background:rgba(168,88,70,.07);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:12px}
-.inbox-banner.ack{border-color:rgba(176,122,85,.35);border-left-color:var(--clay);background:rgba(176,122,85,.08)}
+.attention-strip{margin:0 0 20px}
+.attention-strip h2{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:8px}
+.attn-card{display:flex;align-items:center;gap:12px;border:1px solid rgba(176,122,85,.35);border-left:4px solid var(--clay);border-radius:12px;padding:12px 14px;background:rgba(176,122,85,.08)}
+.attn-num{font-size:26px;font-weight:300;line-height:1}
+.attn-copy{flex:1;min-width:0}
+.attn-label{font-size:13px;font-weight:700}
+.attn-card .meta{font-size:12px;color:var(--ink-soft)}
 .inbox{display:flex;flex-direction:column;gap:12px}
 .hcard{border:1px solid var(--line);border-left:4px solid var(--alert);border-radius:14px;padding:15px 17px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#fffdf9,#fdfaf4)}
 .hcard.ack{border-left-color:var(--clay)}
@@ -315,16 +320,26 @@ function statusPill(s){
   const map={"Sent":"warn","Received":"info","In Progress":"warn","Completed":"ok","Complete":"ok","Abandoned":"alert","Declined/Redirect":"alert","New":"alert","Acknowledged":"warn","Scheduled":"info","Cancelled":"alert","Urgent":"alert","Routine":"gray","Graduated — Independent":"ok","Discharged — Other":"gray","Extended Stay":"info"};
   return pill(s, map[s]||"gray");
 }
-// Counts only: no patient names or IDs. Pass the same list the inbox draws, so
-// the numbers match the cards. Not a live region, because every save redraws it.
-function handoffBanner(inbox){
-  const open = inbox.length;
-  if(!open) return "";
-  const fresh = inbox.filter(h=>h.status==="New").length;
-  const detail = fresh
-    ? `${open} open handoff${open===1?"":"s"} in this inbox.`
-    : "All acknowledged. Handoffs stay here until they are completed.";
-  return `<div class="inbox-banner${fresh?"":" ack"}">${pill(fresh?`${fresh} new`:`${open} open`, fresh?"alert":"warn")}<b>${fresh?"Action needed:":"In progress:"}</b><span>${esc(detail)}</span></div>`;
+// "Needs attention today" strip at the top of a division page. It takes the same
+// open handoffs the inbox draws, shows a count only (no patient names), and shows
+// nothing when none are new. Urgent clinical reviews are not in this page's data:
+// the alert bell in the header loads those, so do not present this as all clear.
+function attentionStrip(inbox){
+  const fresh = inbox.filter(h=>h.status==="New");
+  if(!fresh.length) return "";
+  const label = `New warm handoff${fresh.length===1?"":"s"}`;
+  return `<section class="attention-strip" aria-label="Needs attention today"><h2>Needs attention today</h2><div class="attn-card">
+      <span class="attn-num">${fresh.length}</span>
+      <div class="attn-copy"><div class="attn-label">${label}</div><div class="meta">Not acknowledged yet</div></div>
+      <button type="button" class="btn sm sec" data-show="${esc(fresh[0].id)}" aria-label="Show in inbox: ${label}" onclick="showHandoff(this)">Show</button>
+    </div></section>`;
+}
+function showHandoff(button){
+  const record = [...button.closest(".view").querySelectorAll(".inbox [data-request-id]")].find(node=>node.dataset.requestId===button.dataset.show);
+  if(!record) return;
+  revealRecord(record);
+  record.tabIndex = -1;
+  record.focus({preventScroll:true});
 }
 const patLabel = id => (D && D.patientLabel[id]) || "—";
 const staffLabel = id => (D && D.staffName[id]) || "—";
@@ -558,6 +573,10 @@ function focusRequestedRecord(){
   const requestId = new URLSearchParams(location.search).get("request") || "";
   if(!requestId) return;
   const record = [...document.querySelectorAll("[data-request-id]")].find(node=>node.dataset.requestId===requestId && node.closest(".view.active"));
+  revealRecord(record);
+}
+
+function revealRecord(record){
   if(!record) return;
   const collapsedCard = record.closest(".collapsible-card.is-collapsed");
   if(collapsedCard) setDivisionCardCollapsed(collapsedCard, false);
@@ -649,6 +668,7 @@ function divisionView(div){
     ${div==="Care Management"?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:-8px 0 18px"><button class="btn sm" style="background:var(--alert,#B4544B)" onclick="activate('pg-caredue')">⏰ Due This Week — follow-ups, TCM &amp; requests</button><button class="btn sm" style="background:var(--ok,#1F6961)" onclick="activate('pg-carelog')">📋 Care Management Log — time, activities &amp; follow-up</button><button class="btn sm" style="background:var(--ok,#1F6961)" onclick="activate('pg-billing')">Billing Toolkit — care management &amp; billing codes</button><button class="btn sm" style="background:var(--blue,#80abbd)" onclick="activate('pg-discharges')">CRISP Flow</button></div>`:""}
     ${div!=="Admin Master"?`<div style="display:flex;gap:10px;flex-wrap:wrap;margin:-8px 0 18px"><a class="btn sm" style="text-decoration:none;background:var(--pc);color:#fff" href="/bhw-careplan.html?program=${encodeURIComponent(div)}" target="_blank" rel="noopener">📄 Start a care plan — branded &amp; patient-ready</a></div>`:""}
     ${PATIENT_PAGES[div]?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:-4px 0 18px;padding:12px 14px;background:var(--card,#fff);border-radius:12px"><span style="font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:.65">Patient pages</span><a class="btn sm sec" style="text-decoration:none" href="${PATIENT_PAGES[div]}" target="_blank" rel="noopener">View patient page</a><a class="btn sm sec" style="text-decoration:none" href="https://app.notion.com/p/3a1580758d3081c48b90fdab7b442fcb" target="_blank" rel="noopener">Manage content ↗</a><a class="btn sm sec" style="text-decoration:none" href="https://app.notion.com/p/3a1580758d3081c48b90fdab7b442fcb" target="_blank" rel="noopener">Sign-up steps</a></div>`:""}
+    ${attentionStrip(inbox)}
     <div class="kpis">
       <div class="kpi" style="--kc:var(--alert)"><div class="n">${c.rIn}</div><div class="l">Incoming referrals open</div></div>
       <div class="kpi" style="--kc:var(--warn)"><div class="n">${c.hIn}</div><div class="l">Warm handoffs in inbox</div></div>
@@ -683,7 +703,6 @@ function divisionView(div){
     <div class="card">
       <h2>Warm handoff inbox <span class="grow"></span>${inbox.length ? pill(`${inbox.length} open`, inbox.some(h=>h.status==="New")?"alert":"warn") : ""}<button class="btn sm" onclick="openHandoffForm('${esc(div)}')">+ New warm handoff</button></h2>
       <p class="lede">Handoffs stay on this page until completed — nothing disappears unacknowledged.</p>
-      ${handoffBanner(inbox)}
       <div class="inbox">${inbox.length ? inbox.map(handoffCard).join("") : `<div class="empty">No open handoffs. New ones from other divisions land here.</div>`}</div>
     </div>
 
