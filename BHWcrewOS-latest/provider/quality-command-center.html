@@ -33,6 +33,15 @@
 <div class="metric"><div class="k">CMS submission</div><b>Locked</b><small>Analysis and operations only</small></div>
 </section>
 
+<section class="card" aria-labelledby="ahead-heading">
+<div class="section-head"><div><h2 id="ahead-heading">Maryland AHEAD · 2027 readiness</h2><div class="sub">Synthetic Health Core evidence only. Clinical reporting and Medicaid claims performance are separate. Official denominators, rates, attribution, QRDA validation and submissions remain locked.</div></div><span class="status locked">Shadow</span></div>
+<p id="ahead-status" role="status">Waiting for protected summary.</p>
+<p id="ahead-evidence" class="sub"></p>
+<div id="ahead-measures"></div>
+<div class="tools" style="margin-top:12px;flex-wrap:wrap"><button class="btn" id="ahead-refresh" type="button">Refresh evidence</button><button class="btn" id="ahead-download" type="button" disabled>Download synthetic readiness JSON</button></div>
+<p class="footer-note">Refreshes every five minutes while visible. A readiness report is not a DAVE or CMS submission. No patient roster is loaded for this section.</p>
+</section>
+
 <div class="grid">
 <section>
 <section class="card"><div class="section-head"><div><h2>Eligibility &amp; Low-Volume Threshold</h2><div class="sub">Final 2026 low-volume and special-status result verified December 16, 2026; initial 2027 result is also opt-in eligible. CMS determines official eligibility; APM/QP updates may still affect the result.</div></div><span class="status info">CMS source of truth</span></div>
@@ -107,6 +116,7 @@ function renderTimeline(){const now=new Date();$("timeline").innerHTML=BHW_QUALI
 async function loadRegistryAggregate(){try{const client=await createPatientRegistryClient();const patients=await client.listPatients();const active=patients.filter((p)=>String(p.patientStatus||"active").toLowerCase()==="active").length;const medicare=patients.filter((p)=>/medicare/i.test(String(p.primaryPayer||""))).length;$("registryTotal").textContent=patients.length.toLocaleString();$("registryActive").textContent=active.toLocaleString();$("registryMedicare").textContent=medicare.toLocaleString();$("registryStatus").textContent="Protected Registry aggregate loaded. These counts are operational signals only and are not substituted for CMS eligibility or measure denominators."}catch(error){$("registryStatus").textContent=error?.code==="CREWHQ_SESSION_EXPIRED"?"CrewHQ session expired; sign in again to load registry aggregates.":"Registry aggregate unavailable. Quality calculations remain disconnected until the protected feed is available."}}
 loadState();renderMeasures();renderRates();renderGapGrid();bindLvt();bindImprovementActivity();renderInterop();renderTimeline();loadRegistryAggregate();
 </script>
+<script type="module" src="./ahead-quality-shadow.mjs"></script>
 <script src="/staff-chat-launcher.js" defer></script>
 </body>
 </html>
